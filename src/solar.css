@@ -1,0 +1,56 @@
+.solar { display: grid; grid-template-rows: minmax(478px, 1fr) max-content max-content; isolation: isolate; background: #060c14 }
+.sky { position: absolute; inset: 0; background: linear-gradient(180deg, #02060c00 51%, #060c14 90%), url('/planets/stars.webp') center / cover; opacity: .66; z-index: -2; pointer-events: none }
+.sky-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 64% center; z-index: -1; opacity: .87; mask-image: linear-gradient(#0009,black 30%,transparent 90%) }
+.space { display: flex; flex-direction: column; position: relative; justify-content: space-between }
+.system-head { display: flex; align-items: center; justify-content: space-between; padding: clamp(22px, 4.7dvh, 68px) var(--edge) 10px; z-index: 2; cursor: default }
+.system-head h1 { font-size: clamp(38px, 3.8vw, 75px); margin: 4px 0 12px; font-weight: 570 }
+.note { color: #b5c3d1; font-weight: 420; text-align: left }
+.note:hover { color: white }
+.note svg.lucide { width: 16px; height: 16px }
+.units { display: flex; padding: 4px; background: #101923; border-radius: 11px; border: 1px solid var(--line) }
+.units button { width: 57px; height: 32px; font-size: 15px; border-radius: 7px; color: var(--muted) }
+.units .on { background: #5ce0cb22; color: var(--mint) }
+.diagram { position: relative; flex: 1; margin: 0 0 20px; isolation: isolate }
+.zone { position: absolute; height: 100%; top: 0; border-inline: 1px dashed #7ec9d629; background: linear-gradient(#528aaf00, #457f9f23 20%, #5f98b22a 70%, #76adcd00) }
+.belt { background: linear-gradient(transparent, #a5a7c92b 42%, transparent) }
+.zone-name { position: absolute; color: #adcbdd; left: 50%; transform: translateX(-50%); font-size: 14px; gap: 3px; white-space: nowrap; border-radius: 20px; padding: 6px 10px; z-index: 1; background: #0d1c28d1 }
+.zone-name:hover { color: white }
+.zone-name svg.lucide { width: 14px; height: 14px }
+.dust { position: absolute; inset: 0; mask-image: linear-gradient(transparent, black 27%, black 70%, transparent); overflow: hidden }
+.dust i { position: absolute; border-radius: 40%; background: #d4ced7 }
+.beam { position: absolute; left: 0; right: 0; height: 1px; top: 46%; background: #98b3ca55 }
+.globe { display: block; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 2px 12px #0007) }
+.globe.earth { filter: drop-shadow(0 0 12px #3489ec66) }
+.globe.photo-body { mix-blend-mode: screen; border-radius: 50%; filter: none }
+.marker:has(.photo-body) { mix-blend-mode: screen; background: radial-gradient(circle closest-side, #02080c, transparent) }
+.globe.sun { border-radius: 50%; filter: none; box-shadow: 0 0 12px 3px #ffd958c9, 0 0 50px #ff8a30cd, 0 0 122px 25px #ff651776, 0 0 210px 60px #ef480c3b }
+.globe.glyph { color: #aff1eb; padding: 4px; width: 100%; height: 100%; max-height: 90px; max-width: 90px }
+.globe.stone { border-radius: 100%; background: radial-gradient(ellipse at 29% 27%, #d2ccc1, #736d66 42%, #191f29 63%, #03070a 82%); box-shadow: inset 1px 1px 8px #fff3 }
+.globe.asteroid { border-radius: 70% 48% 70% 56%; transform: rotate(35deg) }
+.globe.star { background: #ef7944; box-shadow: 0 0 30px #ff4500 }
+.globe.dwarf { background: radial-gradient(ellipse at 29% 27%, #f5dbc6, #a9836b 42%, #3a2a27 63%, #080808 82%) }
+.marker { position: absolute; transform: translate(-50%, -50%); z-index: 2; pointer-events: none }
+.planet { position: relative; display: block; width: 100%; height: 100%; pointer-events: auto }
+.planet .globe { transition: scale .3s }
+.planet:hover .globe { scale: 1.075 }
+.planet:hover .body-title b { color: var(--mint) }
+.body-title { position: absolute; top: calc(100% + 15px); left: calc(50% + var(--offset)); transform: translateX(-50%); text-align: center; white-space: nowrap; display: grid; gap: 3px; text-shadow: 0 1px 8px black, 0 2px 4px black }
+.body-title b { font-size: clamp(13px, 1.22vw, 21px); font-weight: 580; letter-spacing: -.015em }
+.body-title small { font-size: clamp(11px, .94vw, 16px); color: #b8c5cd }
+.body-title { top: calc(100% + 8px); width: max-content; max-width: 129px; pointer-events: auto }
+.body-title b, .body-title small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.compact .body-title { left: calc(100% + 8px); top: 50%; transform: translateY(-50%) }
+.compact .body-title b { font-size: 13px }
+.compact .body-title small { display: none }
+.projection { position: absolute; bottom: 0; height: 54%; width: 1px; background: linear-gradient(transparent, #7a9aac2e); pointer-events: none }
+.projection:after { content: ''; bottom: -3px; left: -2px; position: absolute; width: 5px; height: 5px; border-radius: 50%; background: var(--tone) }
+.cluster { position: absolute; top: -12px; left: calc(70% + var(--offset)); text-align: center; color: var(--mint); font-size: 13px; border-radius: 16px; background: #123035; border: 1px solid #5affde66; padding: 4px 8px; pointer-events: auto }
+.cluster:hover { background: #1c514f }
+.space-empty { position: absolute; top: 50%; left: 50%; width: 320px; transform: translate(-50%, -50%); height: auto; background: #08111ce3; border-radius: 10px }
+.space-empty button { color: var(--mint) }
+.distance-nav { display: flex; align-items: center; justify-content: center; padding: clamp(16px, 3dvh, 32px) var(--edge); border-top: 1px solid var(--line); gap: 15px; background: #0a121b; cursor: default }
+.distance-nav nav { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center }
+.distance-nav nav button { color: #b7c6d3; font-weight: 460; line-height: 1.2; min-height: 39px; padding-inline: clamp(13px, 1.25vw, 22px); border-radius: 20px; background: #ffffff05; border: 1px solid var(--line) }
+.distance-nav nav button:hover { background: #ffffff12 }
+.distance-nav nav .active { color: var(--mint); border-color: #63e4ca65; background: #61e6cc15 }
+.distance-menu { display: none }

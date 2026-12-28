@@ -1,0 +1,117 @@
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type MouseEvent } from 'react'
+import { clamp, limit, zoom, type Domain, type Frame, type View } from './scale'
+
+export function useWidth() {
+  const [width, setWidth] = useState(window.innerWidth)
+  useEffect(() => {
+    const resize = () => setWidth(window.innerWidth)
+    window.addEventListener('resize', resize)
+    return () => window.removeEventListener('resize', resize)
+  }, [])
+  return width
+}
+
+type Point = { x: number; y: number }
+const midpoint = (a: Point, b: Point) => (a.x + b.x) / 2
+const separation = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
+
+export function useNavigation(view: Frame, domain: Domain, change: (v: View) => void, blocked: boolean) {
+  const element = useRef<HTMLElement>(null)
+  const points = useRef(new Map<number, Point>())
+  const dragged = useRef(false)
+  const origin = useRef(0)
+  const latest = useRef({ view, domain })
+  latest.current = { view, domain }
+
+  function go(next: View) {
+    const value = limit(next, domain)
+    latest.current = { view: { ...view, ...value }, domain }
+    change(value)
+  }
+
+  useEffect(() => {
+    const node = element.current
+    if (!node || blocked) return
+    const wheel = (e: WheelEvent) => {
+      e.preventDefault()
+      const { view: f, domain: d } = latest.current
+      const scale = e.deltaMode === 1 ? 17 : 1
+      if (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
+        const dx = (e.shiftKey ? e.deltaY || e.deltaX : e.deltaX) * scale
+        go({ focus: f.focus + f.span * dx / node.clientWidth, span: f.span })
+      } else {
+        const factor = Math.exp(clamp(e.deltaY * scale * (e.ctrlKey ? 0.016 : 0.0037), -1, 1))
+        go(zoom(f, d, factor, (e.clientX - node.getBoundingClientRect().left) / node.clientWidth))
+      }
+    }
+    const key = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || e.target instanceof HTMLInputElement) return
+      const { view: f, domain: d } = latest.current
+      const inc = f.span * (e.shiftKey ? 0.5 : 0.1)
+      switch (e.key) {
+        case 'ArrowLeft': go({ ...f, focus: f.focus - inc }); break
+        case 'ArrowRight': go({ ...f, focus: f.focus + inc }); break
+        case 'Home': go({ ...f, focus: d.min }); break
+        case 'End': go({ ...f, focus: d.max }); break
+        case '+': case '=': go(zoom(f, d, 0.5)); break
+        case '-': go(zoom(f, d, 2)); break
+        default: return
+      }
+      e.preventDefault()
+    }
+    node.addEventListener('wheel', wheel, { passive: false })
+    window.addEventListener('keydown', key)
+    return () => {
+      node.removeEventListener('wheel', wheel)
+      window.removeEventListener('keydown', key)
+      points.current.clear()
+    }
+  }, [blocked, domain.min, domain.max, domain.minSpan, change])
+
+  function down(e: ReactPointerEvent<HTMLElement>) {
+    if (e.button !== 0 || (e.target as Element).closest('[data-controls]')) return
+    const active = points.current
+    if (!active.size) {
+      dragged.current = false
+      origin.current = e.clientX
+    }
+    if (active.size >= 2) return
+    active.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    // Capture on the original target so that a click still belongs to the event button.
+    ;(e.target as Element).setPointerCapture(e.pointerId)
+  }
+
+  function move(e: ReactPointerEvent<HTMLElement>) {
+    const active = points.current
+    const prev = active.get(e.pointerId)
+    if (!prev) return
+    const f = latest.current.view
+    const other = [...active.entries()].find(([id]) => id !== e.pointerId)?.[1]
+    if (!dragged.current && !other && Math.abs(e.clientX - origin.current) < 4) return
+    if (!dragged.current) e.currentTarget.setPointerCapture(e.pointerId)
+    dragged.current = true
+    const width = e.currentTarget.clientWidth
+    const now = { x: e.clientX, y: e.clientY }
+    active.set(e.pointerId, now)
+    if (other) {
+      const factor = Math.max(12, separation(other, prev)) / Math.max(12, separation(other, now))
+      const next = zoom(f, domain, factor, midpoint(prev, other) / width)
+      go({ focus: next.focus + (prev.x - now.x) / 2 / width * next.span, span: next.span })
+    } else {
+      go({ focus: f.focus + (prev.x - now.x) / width * f.span, span: f.span })
+    }
+  }
+
+  function end(e: ReactPointerEvent) {
+    points.current.delete(e.pointerId)
+  }
+
+  function click(e: MouseEvent) {
+    if (e.detail && dragged.current && !(e.target as Element).closest('[data-controls]')) {
+      e.stopPropagation()
+      e.preventDefault()
+    }
+  }
+
+  return { ref: element, onPointerDown: down, onPointerMove: move, onPointerUp: end, onPointerCancel: end, onClickCapture: click }
+}

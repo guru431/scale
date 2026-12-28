@@ -1,0 +1,21 @@
+{
+  "name": "Шкала мира",
+  "short_name": "Шкала мира",
+  "description": "Исследуйте историю Земли от её истоков до наших дней и расстояния от Солнца до окраин Солнечной системы.",
+  "lang": "ru",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "theme_color": "#080f15",
+  "background_color": "#080f15",
+  "display": "standalone",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icon-mask.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "История Земли", "url": "/#history" },
+    { "name": "Расстояния", "url": "/#distances" }
+  ]
+}

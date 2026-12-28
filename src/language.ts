@@ -1,0 +1,225 @@
+export type Language = 'ru' | 'en'
+
+const labels = {
+  brand: ['Шкала мира', 'World Scale'],
+  description: ['Исследуйте историю Земли от её истоков до наших дней и расстояния от Солнца до окраин Солнечной системы.', 'Explore Earth’s history from its origins to today and travel from the Sun to the edges of the Solar System.'],
+  language: ['Язык', 'Language'],
+  home: ['Начальный вид', 'Home'],
+  sections: ['Разделы', 'Sections'],
+  history: ['История', 'History'],
+  distances: ['Расстояния', 'Distances'],
+  search: ['Поиск', 'Search'],
+  saved: ['Закладки', 'Bookmarks'],
+  help: ['Справка', 'Help'],
+  fullscreen: ['На весь экран', 'Full screen'],
+  exitFullscreen: ['Выйти из полноэкранного режима', 'Exit full screen'],
+  close: ['Закрыть', 'Close'],
+  detail: ['Подробнее', 'Details'],
+  period: ['О периоде', 'About this period'],
+  periods: ['Периоды истории', 'Geologic periods'],
+  choosePeriod: ['Выбрать период', 'Choose a period'],
+  nextPeriod: ['Следующий период', 'Next period'],
+  previousPeriod: ['Предыдущий период', 'Previous period'],
+  timeline: ['Шкала времени', 'Timeline'],
+  fullTimeline: ['Навигация по всей истории', 'Explore the full timeline'],
+  first: ['К началу', 'Beginning'],
+  firstTitle: ['К началу истории', 'Go to the beginning'],
+  today: ['Сегодня', 'Today'],
+  list: ['События на шкале', 'Events on the timeline'],
+  asList: ['Показать списком', 'Show list'],
+  scale: ['Масштаб', 'Scale'],
+  chooseScale: ['Перейти к масштабу', 'Choose a scale'],
+  tickSpacing: ['Шаг шкалы · Выбрать масштаб', 'Tick spacing · Choose a scale'],
+  zoomOut: ['Отдалить', 'Zoom out'],
+  zoomIn: ['Приблизить', 'Zoom in'],
+  resetView: ['Сбросить вид', 'Reset view'],
+  filters: ['Фильтры', 'Filters'],
+  all: ['Все категории', 'All categories'],
+  apply: ['Применить', 'Apply'],
+  reset: ['Сбросить', 'Reset'],
+  clearFilters: ['Сбросить фильтры', 'Clear filters'],
+  noEvents: ['В этом интервале нет подходящих событий', 'No matching events in this interval'],
+  nearest: ['К ближайшему событию', 'Go to the nearest event'],
+  noItems: ['В этом диапазоне нет объектов. Попробуйте отдалить шкалу или изменить фильтры.', 'No items in this range. Try zooming out or changing the filters.'],
+  noResults: ['Ничего не найдено', 'No results found'],
+  noBookmarks: ['Откройте событие или объект и нажмите на закладку, чтобы сохранить его здесь.', 'Open an event or object and tap the bookmark icon to save it here.'],
+  addBookmark: ['В закладки', 'Add bookmark'],
+  removeBookmark: ['Удалить из закладок', 'Remove bookmark'],
+  find: ['Период, событие или объект', 'Period, event or object'],
+  findInList: ['Поиск в списке', 'Search this list'],
+  more: ['Показать ещё', 'Show more'],
+  chart: ['Шкала ICS, 2024/12', 'ICS chart, 2024/12'],
+  periodEvents: ['События периода', 'Events in this period'],
+  source: ['Источник', 'Source'],
+  photo: ['Снимок', 'Image'],
+  illustration: ['Художественная иллюстрация', 'Artist’s impression'],
+  schematic: ['Условное изображение', 'Schematic illustration'],
+  onScale: ['На шкалу', 'Show on scale'],
+  onTimeline: ['На шкалу', 'Show on timeline'],
+  inSpace: ['На шкале расстояний', 'Explore distances'],
+  inHistory: ['В истории Земли', 'Explore Earth’s history'],
+  fullHistory: ['Вся история Земли', 'All Earth history'],
+  mesozoic: ['Мезозойская эра', 'Mesozoic Era'],
+  toPeriod: ['Перейти к периоду', 'Go to a period'],
+  interval: ['Интервал на экране', 'Visible time span'],
+  toDate: ['Перейти к дате', 'Go to date'],
+  calendarDate: ['Календарная дата', 'Calendar date'],
+  yearsAgo: ['Лет назад', 'Years ago'],
+  toValue: ['Перейти к значению', 'Go to value'],
+  earth: ['Геология', 'Geology'],
+  life: ['Эволюция жизни', 'Evolution of life'],
+  climate: ['Климат', 'Climate'],
+  extinction: ['Вымирания', 'Extinctions'],
+  human: ['Человек', 'Human history'],
+  space: ['Космос', 'Space'],
+  star: ['Звёзды', 'Stars'],
+  planet: ['Планеты', 'Planets'],
+  moon: ['Спутники', 'Moons'],
+  dwarf: ['Карликовые планеты', 'Dwarf planets'],
+  asteroid: ['Астероиды', 'Asteroids'],
+  comet: ['Кометы', 'Comets'],
+  region: ['Пояса и границы', 'Belts and boundaries'],
+  probe: ['Космические аппараты', 'Spacecraft'],
+  system: ['Системы спутников', 'Moon systems'],
+  solarSystem: ['Солнечная система', 'Solar System'],
+  customScale: ['Свой масштаб', 'Custom scale'],
+  toSun: ['К Солнцу', 'Back to the Sun'],
+  solarNote: ['Расстояния в масштабе, размеры условны', 'Only distances are shown to scale'],
+  linearScale: ['Линейная шкала расстояний', 'Linear distance scale'],
+  reference: ['Точка отсчёта', 'Origin'],
+  nearby: ['Рядом на шкале', 'Nearby on the scale'],
+  emptySpace: ['На этом отрезке нет объектов', 'No objects in this range'],
+  changeScale: ['Изменить масштаб', 'Change scale'],
+  objects: ['Объекты на шкале', 'Objects on the scale'],
+  systemScales: ['Масштабы системы', 'System views'],
+  innerOrbits: ['Ближние орбиты', 'Inner orbits'],
+  wholeSystem: ['Вся система', 'Full system'],
+  systemObjects: ['Объекты системы', 'Objects in this system'],
+  countList: ['Список', 'List'],
+  distanceScales: ['Масштабы расстояний', 'Distance views'],
+  innerPlanets: ['Ближние планеты', 'Inner planets'],
+  rockyPlanets: ['Планеты земной группы', 'Terrestrial planets'],
+  asteroidBelt: ['Пояс астероидов', 'Asteroid belt'],
+  allPlanets: ['Все планеты', 'All planets'],
+  kuiper: ['Пояс Койпера', 'Kuiper Belt'],
+  heliopause: ['Гелиопауза', 'Heliopause'],
+  oort: ['Облако Оорта', 'Oort Cloud'],
+  proxima: ['До Проксимы', 'To Proxima'],
+  openSystem: ['Открыть систему', 'Open system'],
+  systemCount: ['Объектов в системе', 'Objects in system'],
+  center: ['Центральное тело', 'Parent body'],
+  fromSun: ['Расстояние от Солнца', 'Distance from the Sun'],
+  fromCenter: ['Расстояние от центра тела, км', 'Distance from the center, km'],
+  distance: ['Расстояние', 'Distance'],
+  radius: ['Радиус', 'Radius'],
+  orbitalPeriod: ['Период обращения', 'Orbital period'],
+  lightTravel: ['Время в пути для света', 'Light travel time'],
+  km: ['км', 'km'],
+  au: ['а.е.', 'AU'],
+  days: ['сут.', 'days'],
+  map: ['Карта событий', 'Event map'],
+  loadingMap: ['Загрузка карты…', 'Loading map…'],
+  mapDisabled: ['Карта доступна при охвате до 10 млн лет', 'Zoom in to a span of 10 million years or less to use the map'],
+  selectRegion: ['Выбрать область на карте', 'Select a region on the map'],
+  world: ['Вся Земля', 'Worldwide'],
+  europe: ['Европа', 'Europe'],
+  asia: ['Азия', 'Asia'],
+  africa: ['Африка', 'Africa'],
+  northAmerica: ['Сев. Америка', 'North America'],
+  southAmerica: ['Юж. Америка', 'South America'],
+  oceania: ['Океания', 'Oceania'],
+  australia: ['Австралия', 'Australia'],
+  antarctica: ['Антарктида', 'Antarctica'],
+  customRegion: ['Своя область', 'Custom region'],
+  mapClose: ['Закрыть карту', 'Close map'],
+  mapPresets: ['Быстрый выбор области', 'Region presets'],
+  mapAction: ['Действие на карте', 'Map action'],
+  select: ['Выделить', 'Select'],
+  pan: ['Двигать', 'Pan'],
+  mapScale: ['Масштаб карты', 'Map zoom'],
+  mapZoomOut: ['Отдалить карту', 'Zoom out on map'],
+  mapZoomIn: ['Приблизить карту', 'Zoom in on map'],
+  mapReset: ['Показать всю карту', 'Show the whole map'],
+  mapKeys: ['Карта мира. Стрелки перемещают карту, плюс и минус меняют масштаб.', 'World map. Pan with the arrow keys. Use plus and minus to zoom.'],
+  hideNames: ['Скрыть названия', 'Hide names'],
+  mapDraw: ['Потяните от угла до угла, чтобы задать рамку.', 'Drag from corner to corner to select an area.'],
+  mapDrag: ['Перемещайте карту мышью или пальцем.', 'Drag the map to move it.'],
+  mapTap: ['Нажмите на метку для просмотра.', 'Select a marker to see events.'],
+  modern: ['Современные границы', 'Modern borders'],
+  mapped: ['События с координатами', 'Mapped events'],
+  of: ['из', 'of'],
+  unmapped: ['Нет событий с координатами', 'No events with coordinates'],
+  offline: ['Доступно без интернета', 'Available offline'],
+  install: ['Установить', 'Install'],
+  offlineError: ['Офлайн-режим недоступен', 'Offline mode unavailable'],
+  move: ['Сдвиг', 'Pan'],
+  zoom: ['Масштаб', 'Zoom'],
+  earthHistory: ['История Земли', 'Earth’s history'],
+  credits: ['Данные и графика', 'Data and images'],
+  licenses: ['Лицензии библиотек и шрифта', 'Library and font licenses'],
+  app: ['Приложение', 'App'],
+  gestures: [
+    'Перетаскивайте шкалу влево и вправо. Для приближения к нужной точке прокрутите над ней колесо мыши или разведите два пальца. Нажмите на дату в центре, чтобы выбрать интервал.',
+    'Drag the scale left or right. Zoom in by scrolling over a point or spreading two fingers. Select the date or distance in the center to choose a range.',
+  ],
+  timelineHelp: [
+    'Нажмите на название эры для перехода к другому периоду. При приближении появляются более подробные события. Кнопка списка открывает все события видимого интервала. Даты в далёком прошлом приблизительны.',
+    'Select the era name to jump to another period. Zoom in for more detail or open the list to see all events in the visible interval. Dates in the distant past are approximate.',
+  ],
+  mapHelp: [
+    'При охвате до 10 млн лет доступен фильтр по карте. Он учитывает только события с координатами. Контуры современные, древние точки показывают места находок. При отдалении фильтр сбрасывается.',
+    'The map filter is available when the timeline spans 10 million years or less. It includes only events with coordinates. The map uses modern boundaries and marks ancient finds where they were discovered. Zooming out beyond the limit clears the filter.',
+  ],
+  solarHelp: [
+    'По горизонтали отложены большие полуоси орбит или характерные расстояния. Это не текущие положения на небе. Вертикальный сдвиг разделяет подписи. Малые тела объединяются в группы. Нажмите на «+» у объекта или откройте список. Для орбит спутников отсчёт начинается в центре родительского тела.',
+    'The horizontal axis shows orbital semimajor axes or representative distances. Actual positions in the sky vary. Vertical offsets keep labels apart. Tap the + beside an object or open the list to explore a group. Moon orbits are measured from the center of their parent body.',
+  ],
+  accuracy: [
+    'Границы поясов, гелиопауза и область притяжения Солнца показаны приблизительно. Некоторые изображения небесных тел схематичны. Панорамы эпох и иллюстрации событий созданы с помощью ИИ.',
+    'Belt boundaries, the heliopause and the extent of the Sun’s gravitational influence are approximate. Some objects are shown schematically. Panoramas and event illustrations are AI-generated.',
+  ],
+  sources: ['В каждой карточке есть ссылка на источник. Границы периодов взяты из', 'Each entry links to its source. Period boundaries follow the'],
+  ics: ['таблицы ICS', 'ICS chart'],
+  mapCredit: ['Карта основана на данных', 'Map data from'],
+  textures: ['Сферические проекции и звёздный фон созданы по текстурам', 'Globe projections and star field based on textures by'],
+  license: ['по лицензии', 'under'],
+  attribution: ['Авторы научных снимков указаны в карточках.', 'Each scientific image is credited in its entry.'],
+  installHelp: [
+    'Установите «Шкалу мира» через меню браузера. На iPhone откройте «Поделиться» и выберите «На экран Домой». Закладки хранятся на этом устройстве.',
+    'Install World Scale from your browser menu. On iPhone, tap Share and choose Add to Home Screen. Bookmarks are saved on this device.',
+  ],
+} satisfies Record<string, [string, string]>
+
+function dictionary(lang: Language) {
+  return Object.fromEntries(Object.entries(labels).map(([key, pair]) =>
+    [key, pair[lang === 'ru' ? 0 : 1]])) as Record<keyof typeof labels, string>
+}
+
+export const words = { ru: dictionary('ru'), en: dictionary('en') }
+export const languageKey = 'world-scale-language'
+
+export function preferredLanguage(explicit: string | null, saved: string | null, browser: readonly string[]): Language {
+  if (explicit === 'ru' || explicit === 'en') return explicit
+  if (saved === 'ru' || saved === 'en') return saved
+  for (const tag of browser) {
+    const code = tag.split('-')[0].toLowerCase()
+    if (code === 'ru' || code === 'en') return code
+  }
+  return 'ru'
+}
+
+export function initialLanguage() {
+  let saved = null
+  try { saved = localStorage.getItem(languageKey) } catch { /* Storage is optional. */ }
+  return preferredLanguage(new URLSearchParams(location.search).get('lang'), saved, navigator.languages)
+}
+
+export function applyLanguage(lang: Language) {
+  const { brand, description } = words[lang]
+  document.documentElement.lang = lang
+  document.title = brand
+  document.querySelector<HTMLMetaElement>('meta[name="description"]')!.content = description
+  document.querySelector<HTMLMetaElement>('meta[name="apple-mobile-web-app-title"]')!.content = brand
+  const manifest = document.querySelector<HTMLLinkElement>('link[rel="manifest"]')!
+  manifest.href = lang === 'ru' ? '/manifest.webmanifest' : '/manifest.en.webmanifest'
+}

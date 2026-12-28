@@ -1,0 +1,69 @@
+import { MA, periodFor, periodsFor } from './data/periods'
+import type { Language } from './language'
+import { DAY_MS, YEAR, absoluteTime, historyDomain, type Frame } from './scale'
+
+// Subdivisions are nested in the periods from data/periods.ts (same ICS chart).
+const epochs: [number, string, string][] = [
+  [251.902, 'Ранний триас', 'Early Triassic'], [246.7, 'Средний триас', 'Middle Triassic'], [237, 'Поздний триас', 'Late Triassic'],
+  [201.4, 'Ранняя юра', 'Early Jurassic'], [174.7, 'Средняя юра', 'Middle Jurassic'], [161.5, 'Поздняя юра', 'Late Jurassic'],
+  [143.1, 'Ранний мел', 'Early Cretaceous'], [100.5, 'Поздний мел', 'Late Cretaceous'],
+  [66, 'Палеоцен', 'Paleocene'], [56, 'Эоцен', 'Eocene'], [33.9, 'Олигоцен', 'Oligocene'],
+  [23.04, 'Миоцен', 'Miocene'], [5.333, 'Плиоцен', 'Pliocene'], [2.58, 'Плейстоцен', 'Pleistocene'], [.0117, 'Голоцен', 'Holocene'],
+]
+const stages: [number, string, string][] = [
+  [201.4, 'Геттангский', 'Hettangian'], [199.5, 'Синемюрский', 'Sinemurian'], [192.9, 'Плинсбахский', 'Pliensbachian'],
+  [184.2, 'Тоарский', 'Toarcian'], [174.7, 'Ааленский', 'Aalenian'], [170.9, 'Байосский', 'Bajocian'],
+  [168.2, 'Батский', 'Bathonian'], [165.3, 'Келловейский', 'Callovian'], [161.5, 'Оксфордский', 'Oxfordian'],
+  [154.8, 'Кимериджский', 'Kimmeridgian'], [149.2, 'Титонский', 'Tithonian'],
+]
+const tints = ['#7ddac8', '#95bddf', '#c4b1f1', '#b6d790']
+const centuries = 'I II III IV V VI VII VIII IX X XI XII XIII XIV XV XVI XVII XVIII XIX XX XXI'.split(' ')
+
+function centuryName(n: number, lang: Language) {
+  if (lang === 'ru') return (centuries[n - 1] ?? n) + ' век'
+  const ending = n >= 11 && n <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'
+  return n + ending + ' century'
+}
+
+function calendarBands(view: Frame, today: number, lang: Language) {
+  const start = new Date(absoluteTime(-view.start, today))
+  const y = start.getUTCFullYear()
+  const step = view.span > 28 ? 100 : view.span > 1.5 ? 1 : 0
+  const toAge = (d: Date) => (today - d.getTime()) / DAY_MS / YEAR
+  const cursor = new Date(0)
+  cursor.setUTCFullYear(step === 100 ? Math.floor((y - 1) / 100) * 100 + 1 : y, step === 0 ? start.getUTCMonth() : 0, 1)
+  const bands = []
+  while (toAge(cursor) >= -view.end) {
+    const year = cursor.getUTCFullYear()
+    const century = (year - 1) / 100
+    const name = step === 100 ? centuryName(century + 1, lang) : step === 1 ? year + (lang === 'ru' ? ' год' : '')
+      : cursor.toLocaleDateString(lang, { month: 'long', year: 'numeric', timeZone: 'UTC' }).replace(/ г\.$/, '')
+    const title = name[0].toUpperCase() + name.slice(1)
+    const index = step ? Math.floor((year - 1) / step) : cursor.getUTCMonth()
+    const age = toAge(cursor)
+    if (step) cursor.setUTCFullYear(year + step)
+    else cursor.setUTCMonth(cursor.getUTCMonth() + 1)
+    const end = Math.max(0, toAge(cursor))
+    bands.push({ start: age, end, title, short: step === 1 ? String(year) : title, color: tints[index % 4] })
+  }
+  return bands
+}
+
+export function subdivisions(view: Frame, today: number, lang: Language = 'ru') {
+  const periods = periodsFor(lang)
+  if (-view.start < 2000 && view.span <= 1800) return calendarBands(view, today, lang)
+  if (view.span > 90 * MA || -view.end > 251.902 * MA) return periods
+  const rows = view.span > 23 * MA ? epochs : [...epochs.slice(0, 3), ...stages, ...epochs.slice(6)]
+  const bands = rows.map(([age, ru, en], i) => {
+    const name = lang === 'ru' ? ru : en
+    const start = age * MA
+    const { color } = periodFor(start)
+    const title = view.span <= 23 * MA && age <= 201.4 && age > 143.1 ? name + (lang === 'ru' ? ' век' : ' Age') : name
+    return { start, end: (rows[i + 1]?.[0] ?? 0) * MA, color: i % 2 ? color : tints[i % 4], title, short: name }
+  })
+  return [...periods.filter(p => p.end >= 251.902 * MA), ...bands]
+}
+
+export function bandView(start: number, end: number) {
+  return { focus: -(start + end) / 2, span: Math.min(historyDomain.max - historyDomain.min, (start - end) * 2.45) }
+}

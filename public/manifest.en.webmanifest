@@ -1,0 +1,40 @@
+{
+  "name": "World Scale",
+  "short_name": "World Scale",
+  "description": "Explore Earth’s history from its origins to today and travel from the Sun to the edges of the Solar System.",
+  "lang": "en",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "theme_color": "#080f15",
+  "background_color": "#080f15",
+  "display": "standalone",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-mask.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Earth history",
+      "url": "/#history"
+    },
+    {
+      "name": "Distances",
+      "url": "/#distances"
+    }
+  ]
+}

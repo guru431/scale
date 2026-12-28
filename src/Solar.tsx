@@ -1,0 +1,209 @@
+import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { ArrowLeft, ChevronDown, ChevronRight, CircleDashed, Info, Orbit, Satellite, Sparkles } from 'lucide-react'
+import type { SolarObject } from './data/solar'
+import { photos } from './data/photos'
+import { distance } from './catalog'
+import { useLocale } from './locale'
+import { colorVar, Ruler, Toolbar } from './Controls'
+import { useNavigation } from './navigation'
+import { AU_KM, clamp, number, position, ruler, type Domain, type Frame, type View } from './scale'
+
+const diameters: Record<string, number> = {
+  sun: 237, mercury: 61, venus: 91, earth: 96, mars: 74, jupiter: 145,
+  saturn: 223, uranus: 102, neptune: 102, moon: 72, ceres: 50, haumea: 54, eris: 55, makemake: 54,
+}
+
+export function Globe({ body }: { body: SolarObject }) {
+  if (photos[body.id] && !['ariel', 'miranda', 'deimos', 'phobos'].includes(body.id))
+    return <img className="globe photo-body" src={'/photos/' + body.id + '.webp'} draggable={false} alt="" />
+  if (diameters[body.id]) return <img className={'globe ' + body.id} src={'/planets/' + body.id + '.webp'} draggable={false} alt="" />
+  if (body.kind === 'probe') return <Satellite className="globe glyph" />
+  if (body.kind === 'region') return <CircleDashed className="globe glyph" />
+  if (body.kind === 'comet') return <Sparkles className="globe glyph" />
+  return <i className={'globe stone ' + body.kind} />
+}
+
+export function visibleBodies(items: SolarObject[], f: Frame) {
+  return items.filter(b => b.au <= f.end && (b.toAu ?? b.au) >= f.start)
+}
+
+// Label boxes are tested for collisions. Only the vertical coordinate can change.
+type Group = { members: SolarObject[]; x: number; d: number; y: number; compact?: boolean }
+function layout(items: SolarObject[], f: Frame, width: number, height: number, parent?: string) {
+  const size = clamp(Math.min(width / 1210, height / 420), 0.46, 1)
+  const groups: Group[] = []
+  const planets = items.filter(b => b.kind !== 'region')
+  const compact = width >= 920 && f.start === 0 && !parent && f.span >= 12 && f.span <= 36
+  const labelWidth = width < 680 ? 101 : 133
+  const priority = (b: SolarObject) => {
+    if (b.id === parent || b.id === 'sun') return -3
+    if (Math.abs(b.au - f.focus) < f.span * 1e-8) return -2
+    if (b.kind === 'planet') return -1
+    return b.rank
+  }
+  planets.sort((a, b) => priority(a) - priority(b) || (b.radiusKm ?? 0) - (a.radiusKm ?? 0))
+  const inner = ['mercury', 'venus', 'earth', 'mars']
+  const ready = (x: number) => clamp(x, labelWidth / 2, width - labelWidth / 2)
+  for (const body of planets) {
+    const x = position(body.au, f) * width
+    const base = (diameters[body.id] || (photos[body.id] ? 82 : body.kind === 'moon' ? 50 : 39)) * size
+    const slot = inner.indexOf(body.id)
+    if (compact && slot >= 0) {
+      groups.push({ members: [body], x, d: 24, y: height * [0.11, 0.23, 0.76, 0.88][slot], compact: true })
+      continue
+    }
+    const scaled = !parent && f.span > 3 && f.span <= 65 ? base * .8 : base
+    const d = body.id === 'sun' && compact ? Math.min(115, height * .23) : Math.min(height * .53, scaled)
+    const neighbors = groups.filter(g => Math.abs(ready(g.x) - ready(x)) < Math.max(labelWidth, (d + g.d) / 2 + 14))
+    const primary = height * .46
+    const choices = [{ y: primary, diameter: d }]
+    const small = Math.min(d, height * .12)
+    if (body.rank < 3 || planets.length < 10) {
+      choices.push({ y: 42 + small / 2, diameter: small }, { y: height - 52 - small / 2, diameter: small })
+    }
+    const crowded = compact && x < 155 && body.kind !== 'planet' && body.id !== 'sun'
+    const found = choices.find(({ y, diameter }) => !crowded && neighbors.every(g => {
+      const room = (diameter + g.d) / 2 + (width < 700 ? 48 : 64)
+      return Math.abs(y - g.y) > room && Math.abs(x - g.x) > 16
+    }))
+    if (found || !groups.length) groups.push({ members: [body], x, d: found?.diameter ?? d, y: found?.y ?? primary })
+    else {
+      const candidates = groups.filter(g => !g.compact)
+      const nearest = (candidates.length ? candidates : groups).reduce((a, b) => Math.abs(a.x - x) <= Math.abs(b.x - x) ? a : b)
+      nearest.members.push(body)
+    }
+  }
+  return groups
+}
+
+function zoneLabels(items: SolarObject[], f: Frame, width: number) {
+  const labels = new Map<string, number>()
+  const used: { left: number; right: number }[] = []
+  for (const r of [...items].sort((a, b) => a.rank - b.rank)) {
+    const x1 = Math.max(0, position(r.au, f) * width)
+    const x2 = Math.min(width, position(r.toAu ?? r.au, f) * width)
+    const half = r.title.length * 4.1 + 27
+    if (x2 - x1 < 4 || (x2 - x1 < half && r.rank > 1)) continue
+    const center = clamp((x1 + x2) / 2, half, width - half)
+    if (used.some(u => u.left < center + half && u.right > center - half)) continue
+    used.push({ left: center - half, right: center + half })
+    labels.set(r.id, center - x1)
+  }
+  return labels
+}
+
+const dust = Array.from({ length: 240 }, (_, n) => ({
+  left: (n * 0.61803398875 % 1) * 100 + '%',
+  top: (n * 0.14159 % 1) * 100 + '%',
+  opacity: 0.18 + (n % 11) / 17,
+  width: 1 + (n % 4), height: 1 + (n % 3),
+}))
+
+type SolarProps = {
+  width: number; view: Frame; domain: Domain; parent?: string; filtered: boolean; blocked: boolean
+  objects: SolarObject[]; change: (v: View) => void; preset: (v: View) => void; reset: () => void
+  open: (id: 'filters' | 'scale' | 'system' | 'help') => void; detail: (b: SolarObject) => void
+  list: (members: SolarObject[], title: string) => void; clear: () => void; exit: () => void
+}
+
+export function Solar({ width, view: f, domain, change, preset, reset, parent, filtered, blocked, open, objects, detail, list, clear, exit }: SolarProps) {
+  const { t, lang, byId, kinds, solarViews } = useLocale()
+  const nav = useNavigation(f, domain, change, blocked)
+  const [unit, setUnit] = useState<'au' | 'km'>(parent ? 'km' : 'au')
+  const km = unit === 'km'
+  const center = byId.get(parent ?? 'sun')!
+  const visible = useMemo(() => visibleBodies(objects, f), [objects, f.start, f.end])
+  const diagram = useRef<HTMLDivElement>(null)
+  const [height, setHeight] = useState(340)
+  useLayoutEffect(() => {
+    const node = diagram.current!
+    const resize = () => setHeight(node.clientHeight)
+    const observer = new ResizeObserver(resize)
+    observer.observe(node)
+    resize()
+    return () => observer.disconnect()
+  }, [])
+  const groups = layout(visible, f, width, height, parent)
+  const regions = visible.filter(b => b.kind === 'region')
+  const labels = zoneLabels(regions, f, width)
+  const divisions = ruler(f, width, 0, km ? 1 / AU_KM : 1, lang)
+  const present = solarViews.find(v => v.span === f.span && v.focus === f.focus)
+  const selected = parent ? t.moon : present?.title ?? t.customScale
+  const backdrop = parent ? undefined : f.focus >= 1e3 ? 'oort' : f.focus >= 2.1 && f.focus <= 3.3 && f.span <= 3 ? 'asteroids' : undefined
+  const focusLabel = km ? number(f.focus * AU_KM, f.span < 1 / 1e5 ? 2 : 0, lang) + ' ' + t.km : number(f.focus, f.span < 1 ? 8 : 3, lang) + ' ' + t.au
+  return <main className="solar" {...nav}>
+    <section className="space">
+      <div className="sky" />
+      {backdrop && <img className="sky-art" draggable={false} src={'/scenes/' + backdrop + '.webp'} alt="" />}
+      <div className="system-head" data-controls>
+        <div>
+          {parent ? <button className="eyebrow" onClick={exit}><ArrowLeft /> {t.toSun}</button>
+            : <button className="eyebrow" onClick={() => open('system')}><Orbit />{t.system}<ChevronDown /></button>}
+          <h1>{parent ? (lang === 'en' ? center.title + ' system' : 'Система · ' + center.title) : t.solarSystem}</h1>
+          <button className="note" onClick={() => open('help')}><Info /> {t.solarNote}</button>
+        </div>
+        <div className="units">
+          <button className={!km ? 'on' : ''} onClick={() => setUnit('au')}>{t.au}</button>
+          <button className={km ? 'on' : ''} onClick={() => setUnit('km')}>{t.km}</button>
+        </div>
+      </div>
+      <div className="diagram" ref={diagram} aria-label={t.linearScale}>
+        {regions.map(r => {
+          const left = Math.max(0, position(r.au, f))
+          const right = Math.min(1, position(r.toAu ?? r.au, f))
+          const w = Math.max(2, (right - left) * width)
+          const isBelt = /belt|ring|oort/.test(r.id)
+          return <div key={r.id} className={'zone ' + (isBelt ? 'belt' : '')} style={{ left: left * width, width: w }}>
+            {isBelt && w > 15 && <div className="dust">{dust.map((s, j) => <i key={j} style={s} />)}</div>}
+            {labels.has(r.id) && <button className="zone-name" style={{ left: labels.get(r.id) }} onClick={() => detail(r)}>{r.title}<ChevronRight /></button>}
+          </div>
+        })}
+        <div className="beam" />
+        {visible.map(b => <i className="projection" key={b.id} title={b.title}
+          style={{ ...colorVar(kinds[b.kind].color), left: position(b.au, f) * width }} />)}
+        {groups.map(({ members, x, d, y, compact }) => {
+          const b = members[0]
+          const inset = width < 680 ? 50 : 64
+          const offset = clamp(x, inset, width - inset) - x
+          const exact = b.id === parent ? byId.get(parent)! : b
+          const label = b.au === 0 ? t.reference : distance(b.au, km, lang)
+          const style = { left: x, top: y, width: d, height: d, '--offset': offset + 'px' } as CSSProperties
+          return <div key={b.id} className={'marker' + (compact ? ' compact' : '')} style={style}>
+            <button className="planet" title={b.title + ' · ' + label} onClick={() => detail(exact)}>
+              <Globe body={b} />
+              <span className="body-title"><b>{b.title}</b><small>{label}</small></span>
+            </button>
+            {members.length > 1 && <button className="cluster" style={{ left: clamp(d * .78, d / 2 - x + 5, width - x + d / 2 - 46) }}
+              onClick={() => list(members.map(m => byId.get(m.id)!), t.nearby)}>+{members.length - 1}</button>}
+          </div>
+        })}
+        {!visible.length && <div className="space-empty">
+          <span>{t.emptySpace}</span>
+          {filtered ? <button onClick={clear}>{t.clearFilters}</button> : <button onClick={() => open('scale')}>{t.changeScale}</button>}
+        </div>}
+      </div>
+    </section>
+    <section className="timeline">
+      <Toolbar view={f} domain={domain} change={change} reset={reset} showFilters={() => open('filters')}
+        showList={() => list(visible.map(b => byId.get(b.id)!), t.objects)} filtered={filtered}
+        focus={focusLabel} scaleLabel={distance(divisions.step, km, lang)} showScale={() => open('scale')}>
+        <button className="tool systems" onClick={() => open('system')} title={t.system}><Orbit /><span>{t.moon}</span><ChevronDown /></button>
+      </Toolbar>
+      <Ruler view={f} change={change} divisions={divisions} />
+    </section>
+    <div className="distance-nav" data-controls>
+      <button className="tool distance-menu" onClick={() => open('scale')}>{selected}<ChevronDown /></button>
+      {parent && <nav className="local-nav" aria-label={t.systemScales}>
+        <button onClick={exit}>{t.toSun}</button>
+        <button onClick={reset}>{t.innerOrbits}</button>
+        <button onClick={() => change({ focus: domain.max / 2, span: domain.max })}>{t.wholeSystem}</button>
+        <button onClick={() => list(objects.slice().sort((a, b) => a.au - b.au).map(b => byId.get(b.id)!), t.systemObjects)}>{t.countList} · {objects.length}</button>
+      </nav>}
+      {!parent && <nav aria-label={t.distanceScales}>
+        {solarViews.map((v, i) => <button key={v.title} onClick={() => preset(v)} className={!parent && v === present ? 'active' : ''}>
+          {i === 0 ? t.innerPlanets : v.title}
+        </button>)}
+      </nav>}
+    </div>
+  </main>
+}
