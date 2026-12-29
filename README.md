@@ -5,7 +5,7 @@
 <h1 align="center">World Scale</h1>
 
 <p align="center">
-  <strong>Explore 4.567 billion years of history and distances from the Sun to the observable horizon.</strong><br>
+  <strong>Explore 4.567 billion years of history, cosmic distances and the microworld from cells to elementary particles.</strong><br>
   Follow Galileo’s observations to the orbits of Jupiter’s moons, then take the atlas offline.
 </p>
 
@@ -31,7 +31,8 @@
 - **Find events on a map.** Choose **Today → Worldwide → Europe → Apply**, then open the list. You can draw your own rectangle or use **Pan** to move the map. Only events with coordinates match a region. Zooming out past 10 million years clears the filter. The map uses modern boundaries and marks fossil discovery sites.
 - **Compare orbits.** In **Distances**, switch from **All planets** to **Heliopause** or **Oort Cloud**. Select Jupiter and choose **Open system** to see its rings and moons. Use **Inner orbits**, **Full system** or **List**. A numbered button reveals nearby objects.
 - **Explore deep space.** In **Distances**, choose **Universe** or use the scale menu at the bottom on mobile. Search for M31, Sirius, NGC 4486 or the Boötes Void. Select **3D** to explore seven scenes. Drag to rotate, scroll or pinch to zoom and select a label to open a card. Try the Oort Cloud cutaway and compare galaxy shapes in the Milky Way scene.
-- **Keep discoveries together.** Press `/`, `Ctrl+K` or `⌘K` to search both scales by name in either language. Bookmark a find and switch **RU / EN** without reloading. The selected date, filters and bookmarks stay in place.
+- **Dive into the microworld.** Choose **Microworld → Cell nucleus → Chromosome** using the labels on the illustrations. Step through topics with `←` and `→` or swipe the picture. Use **All topics** to jump to DNA, RNA or the proton. **Atoms** includes a periodic table of all 118 elements. **Fermions** and **Bosons** include an interactive Standard Model chart.
+- **Keep discoveries together.** Press `/`, `Ctrl+K` or `⌘K` to search all three sections by name in either language. Bookmark a find and switch **RU / EN** without reloading. The selected date, filters and bookmarks stay in place.
 - **Narrow the timeline.** Under **Filters**, expand any category and select one or more subcategories. Try **Climate → Storms and cyclones** together with **Geology → Volcanoes**. Each event links to Wikipedia in the selected language.
 
 Click the overview strip to move the time window or drag its edges when the frame is wide enough. On either scale, use `←` and `→` to move, hold `Shift` for larger steps and use `+` or `−` to zoom. `Home` and `End` move to the limits. Select the central distance to enter a value.
@@ -45,6 +46,8 @@ An empty search offers two guided tours. Choose **Compare** in an entry, then pi
 ## Gallery
 
 Select any screenshot to open the full PNG. [How to reproduce these views](docs/screenshots/README.md#english)
+
+[![Animal cell with labelled organelles and eight Microworld chapters](docs/screenshots/en/micro.png)](docs/screenshots/en/micro.png)
 
 <table>
   <tr>
@@ -115,7 +118,7 @@ Direct links also open [Distances in English](http://127.0.0.1:4173/?lang=en#dis
 
 ## Offline use
 
-Open **View → Offline** and wait for **Available offline** before disconnecting. The panel verifies file contents and web resource types. It shows progress, the active and waiting versions and a reason if a download fails. **Copy diagnostics** excludes the page URL and your library. Updates reuse validated cached files. If files are missing, reconnect and select **Retry**. To activate a waiting update, close all atlas windows and reopen the app. Both scales, search, the map, readings in both languages and local illustrations are cached. Additional Commons thumbnails and external sources need a connection. A location map or topic diagram stands in for an unavailable image. Language and bookmarks use the browser’s `localStorage` for this origin.
+Open **View → Offline** and wait for **Available offline** before disconnecting. The panel verifies file contents and web resource types. It shows progress, the active and waiting versions and a reason if a download fails. **Copy diagnostics** excludes the page URL and your library. Updates reuse validated cached files. If files are missing, reconnect and select **Retry**. To activate a waiting update, close all atlas windows and reopen the app. All three sections, search, the map, readings in both languages and local illustrations are cached. Additional Commons thumbnails and external sources need a connection. A location map or topic diagram stands in for an unavailable image. Language and bookmarks use the browser’s `localStorage` for this origin.
 
 [Install the PWA](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Making_PWAs_installable) from a supporting browser’s menu. On iPhone, choose **Share → Add to Home Screen**. Close all tabs and app windows running the old version to let an update activate.
 
@@ -146,11 +149,13 @@ npm exec -- playwright install chromium --only-shell
 | --- | --- |
 | [App](src/App.tsx) · [Panels](src/Panels.tsx) · [Search](src/search.ts) · [Collections](src/library.tsx) · [Offline](src/offline.tsx) | React manages navigation, filters, search, details and saved entries. [Language](src/language.ts) switches labels and the PWA manifest. |
 | [History](src/History.tsx) · [Solar](src/Solar.tsx) | Both views use [scale calculations](src/scale.ts) and [input handling](src/navigation.ts). The [vector map](src/map) loads on demand. |
+| [Microworld](src/Micro.tsx) · [Tables](src/MicroTables.tsx) | Eight chapters with 45 [topics and sources](src/data/micro.ts). Stable `micro/` keys preserve the topic in bookmarks and links. |
 | [Catalogue](src/catalog.ts) · [Data](src/data) | TypeScript joins translations, dates, orbital data and cross-links by stable IDs. |
 | [Entry point](src/main.tsx) · [Offline build](scripts/offline.mjs) | Vite packages [local assets](public). The build adds `dist/licenses.txt` and generates `dist/sw.js` from the [worker template](scripts/worker.js). |
 
 ## Data and limits
 
+- **Microworld** opens at the [cell](http://127.0.0.1:4173/?lang=en#micro) or an individual topic such as the [proton](http://127.0.0.1:4173/?lang=en#micro/proton). The sequence follows connections between ideas. Labels give physical dimensions where applicable. Every topic links to both language editions of Wikipedia.
 - **History** covers 23300 events in 49 subcategories from the protoplanetary disk to the device’s local date. Of these, 14625 have map coordinates, 11767 specify a day, 10370 specify a year only, 774 specify a month and 8 have approximate calendar dates. The catalogue includes 377 BCE entries and 218 fossil occurrences dated from individual deposits. [Period boundaries](src/data/periods.ts) follow the [ICS chart, December 2024](https://stratigraphy.org/ICSchart/ChronostratChart2024-12.pdf). Geological dates are approximate. The map uses local [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/) vectors.
 - **Distances** contains 60000 entries including 45432 stars, 8 planets, 5 dwarf planets, 486 moons, 10021 other minor planets, 9 comets, 5 spacecraft and 25 regions. It also covers 3943 galaxies, nebulae, clusters, groups, quasars, filaments, a void and the observable horizon. [Catalogue notes](docs/solar.md) cover sources, selection, precision and the limits of the 3D models. For objects without individual Wikipedia articles, cards link to a list or parent system in the selected language and offer a search by designation.
 
@@ -160,6 +165,7 @@ Horizontal position represents an orbital semi-major axis or a characteristic di
 
 - [Codex](https://github.com/codex) and [Claude](https://github.com/claude) helped develop this project.
 - ImageGen produced 20 panoramas and 66 event illustrations. [Prompts](docs/illustrations.md) document these artistic reconstructions. Landscapes, animals and spacecraft may differ from their real counterparts.
+- ImageGen produced 45 [Microworld illustrations](public/micro). [Sources and prompts](docs/micro.md) explain the use of symbolic colours and scales.
 - The [timeline index](src/data/timeline.json) uses [Wikidata](https://www.wikidata.org/) and [Paleobiology Database](https://paleobiodb.org/) occurrence data. Shortened [Russian](public/history/ru) and [English](public/history/en) readings by Wikipedia contributors are licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Each card links to the revision used. Check the original sources for dating and interpretation.
 - Wikimedia Commons images have individual licences. File links, authors and terms appear on the cards and in the [local](src/data/media.json) and [online](public/history/media) image records.
 - [23 NASA images and mosaics](docs/photos.md) are stored in [public/photos](public/photos). The cards link to image records and credit their creators.

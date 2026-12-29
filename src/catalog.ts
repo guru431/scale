@@ -5,18 +5,20 @@ import { lateEN } from './data/late.en'
 import { bodies as originalBodies, type SolarKind, type SolarObject } from './data/solar'
 import { translateBody } from './data/solar.en'
 import { additionalBodies } from './data/universe'
+import { microFor, type MicroTopic } from './data/micro'
 import { LY, horizon, unitName } from './scale'
 import { periodsFor } from './data/periods'
 import { words, type Language } from './language'
 import { normalizeDates, AU_KM, number } from './scale'
 
-export type Item = HistoryEvent | SolarObject
-export const keyFor = (item: Item) => ('kind' in item ? 'solar/' : 'history/') + item.id
-export function itemByKey(key: string, history: Map<string,HistoryEvent>, space: Map<string,SolarObject>) {
+export type Item = HistoryEvent | SolarObject | MicroTopic
+export const keyFor = (item: Item) => ('kind' in item ? 'solar/' : 'chapter' in item ? 'micro/' : 'history/') + item.id
+export function itemByKey(key: string, history: Map<string,HistoryEvent>, space: Map<string,SolarObject>, micro: Map<string,MicroTopic>) {
   if (key.startsWith('solar/')) return space.get(key.slice(6))
   if (key.startsWith('history/')) return history.get(key.slice(8))
+  if (key.startsWith('micro/')) return micro.get(key.slice(6))
 }
-export type Section = 'history' | 'distances'
+export type Section = 'history' | 'distances' | 'micro'
 
 // Each pair can be followed in both directions. IDs are local to a section.
 export const links: Record<string, string[]> = {
@@ -29,6 +31,7 @@ export const links: Record<string, string[]> = {
   bennu: ['bennu'], change6: ['moon'], parker: ['sun'], 'blue-ghost': ['moon'],
   artemis2: ['moon'], eclipse: ['moon', 'sun'],
 }
+const microLinks: Record<string, string[]> = { eukaryotes: ['cell', 'nucleus'], dna: ['dna', 'nucleotide'] }
 
 export const hasSatellites = new Set(originalBodies.map(b => b.parent).filter(Boolean))
 export const solarDomain = { min: 0, max: horizon, minSpan: 1 / AU_KM }
@@ -48,6 +51,8 @@ function createCatalog(lang: Language) {
   const bodies = [...solar, ...additionalBodies(lang)]
   const main = bodies.filter(b => !b.parent).sort((a,b) => a.au - b.au)
   const byId = new Map(bodies.map(b => [b.id, b]))
+  const micro = microFor(lang)
+  const microById = new Map(micro.map(entry => [entry.id, entry]))
   const eventById = new Map(entries.map(e => [e.id, e]))
   const chronology = (today: number) => entries.map(e => normalizeDates(e, today)).sort((a, b) => b.age - a.age)
   const satellites = (parent: string) => solar.filter(b => b.parent === parent)
@@ -108,11 +113,15 @@ function createCatalog(lang: Language) {
   }
 
   function related(item: Item, history: HistoryEvent[]): Item[] {
-    if ('age' in item) return (links[item.id] ?? []).map(id => byId.get(id)!)
+    if ('chapter' in item) return history.filter(e => microLinks[e.id]?.includes(item.id))
+    if ('age' in item) return [
+      ...(links[item.id] ?? []).map(id => byId.get(id)!),
+      ...(microLinks[item.id] ?? []).map(id => microById.get(id)!),
+    ]
     return history.filter(e => links[e.id]?.includes(item.id))
   }
 
-  return { lang, t, categories, kinds, solarViews, periods: periodsFor(lang), chronology, eventById, bodies, byId, satellites, system, related }
+  return { lang, t, categories, kinds, solarViews, periods: periodsFor(lang), chronology, eventById, bodies, byId, micro, microById, satellites, system, related }
 }
 
 export const catalogs = { ru: createCatalog('ru'), en: createCatalog('en') }

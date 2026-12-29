@@ -51,7 +51,7 @@ for (const lang of ['ru','en']) test('buttons, labels, light horizon and small s
     await expect(page.locator('.hero .eyebrow')).toHaveCSS('background-color', 'rgba(7, 19, 29, 0.93)')
     await expect(page.locator('.focus-value')).toHaveText(lang === 'ru' ? 'Сегодня':'Today')
   }
-  await page.locator('.sections button').last().click()
+  await page.locator('.sections').getByRole('button', { name: lang === 'ru' ? 'Расстояния' : 'Distances' }).click()
   await page.locator('.distance-nav nav button').nth(2).click()
   await page.locator('.units button').last().click()
   for (const [w,h] of sizes) {

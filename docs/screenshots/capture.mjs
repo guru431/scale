@@ -90,6 +90,9 @@ async function capture(browser, lang, phone) {
       await button(en ? 'Inner orbits' : 'Ближние орбиты').click()
       await expect(page.locator('.planet')).toHaveCount(5)
       await shoot('jupiter')
+      await button(en ? 'Microworld' : 'Микромир').click()
+      await expect(page.locator('h1')).toHaveText(en ? 'Animal cell' : 'Животная клетка')
+      await shoot('micro')
     }
   } finally {
     await context.close()

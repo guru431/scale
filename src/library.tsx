@@ -7,8 +7,8 @@ import { includesEvent, validTopics } from './topics'
 import { useLocale } from './locale'
 import { examples, levels, type Model } from './space/scene'
 
-export type Snapshot = View & {
-  section: Section
+export type Snapshot = { section: 'micro'; target: string; model?: never } | View & {
+  section: Exclude<Section, 'micro'>
   parent?: string
   km?: boolean
   day?: number
@@ -23,10 +23,11 @@ export type SavedView = { name: string; view: Snapshot }
 const base = 'scale-bookmarks'
 const views = 'scale-views-v1'
 const key = (name: string) => name ? base + ':' + name : base
-const known = (key: unknown) => typeof key === 'string' && !!itemByKey(key, catalogs.ru.eventById, catalogs.ru.byId)
+const known = (key: unknown) => typeof key === 'string' && !!itemByKey(key, catalogs.ru.eventById, catalogs.ru.byId, catalogs.ru.microById)
 const keys = (value: unknown): value is string[] => Array.isArray(value) && value.every(k => typeof k === 'string')
 
 export function validView(v: Snapshot, today = 0) {
+  if (v?.section === 'micro') return v.model === undefined && known(v.target) && v.target.startsWith('micro/')
   if (!v || !['history', 'distances'].includes(v.section) || !Number.isFinite(v.focus) ||
     !Number.isFinite(v.span) || v.span <= 0 || !keys(v.filters) || !v.filters.length) return false
   if (new Set(v.filters).size !== v.filters.length || (v.target !== undefined && !known(v.target))) return false
@@ -337,7 +338,7 @@ export function LibraryTools({ library, restore }: { library: Library; restore: 
 }
 
 function LibraryContents({ library, restore }: { library: Library; restore: (view: Snapshot) => void }) {
-  const { t, byId, eventById } = useLocale()
+  const { t, byId, eventById, microById } = useLocale()
   const { name, collections, setName, saved, readable, merge, snapshots, backup } = library
   const [title, setTitle] = useState('')
   const [file, setFile] = useState<Backup | string[] | null>()
@@ -366,7 +367,7 @@ function LibraryContents({ library, restore }: { library: Library; restore: (vie
         <summary>{t.transfer}</summary>
         {saved.map(id => <label key={id}><span><input type="checkbox" checked={ids.includes(id)}
           onChange={e => setIds(e.target.checked ? [...ids, id] : ids.filter(k => k !== id))} />
-          {(id.startsWith('solar/') ? byId : eventById).get(id.split('/')[1])?.title ?? id}</span></label>)}
+          {itemByKey(id, eventById, byId, microById)?.title ?? id}</span></label>)}
         <select value={dest === undefined ? '' : key(dest)} aria-label={t.destination} onChange={e => setDest(e.target.value.slice(base.length + 1))}>
           <option value="" disabled>{t.destination}</option>
           {[...collections.keys()].filter(n => n !== name && collections.get(n)).map(n => <option value={key(n)} key={n}>{label(n)}</option>)}

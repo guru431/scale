@@ -1,0 +1,93 @@
+import { test, expect } from '@playwright/test'
+
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-29T12:00:00Z'))
+})
+
+test('microworld routes, markers, keyboard, bookmarks and bilingual search', async ({page}) => {
+  await page.goto('/?lang=ru')
+  await page.locator('.sections').getByText('Микромир').click()
+  const title = page.locator('h1')
+  await expect(title).toHaveText('Животная клетка')
+  await page.locator('.micro-pin').getByText('Клеточное ядро').click()
+  await expect(page).toHaveURL(/#micro\/nucleus$/)
+  await page.keyboard.press('ArrowRight')
+  await expect(title).toHaveText('Хромосома')
+  await page.goBack()
+  await expect(title).toHaveText('Клеточное ядро')
+  await page.locator('.micro-actions').getByLabel('В закладки').click()
+  await expect(page.locator('.micro-actions .active')).toBeVisible()
+  await page.locator('.languages [lang=en]').click()
+  await page.reload()
+  await expect(title).toHaveText('Cell nucleus')
+  await page.keyboard.press('/')
+  await page.locator('.search-dialog .quick').getByText('Microworld').click()
+  const field = page.getByRole('searchbox')
+  await field.fill('РНК')
+  await field.press('Enter')
+  await expect(page.locator('.detail h2')).toHaveText('RNA')
+  await page.locator('.detail .primary').click()
+  await expect(title).toHaveText('RNA')
+  const wiki = page.locator('.micro-links a')
+  await expect(wiki.nth(0)).toHaveAttribute('href','https://en.wikipedia.org/wiki/RNA')
+  await expect(wiki.nth(1)).toHaveAttribute('href', /^https:\/\/ru\.wikipedia\.org\/wiki\//)
+  await page.locator('.micro-expand').click()
+  await page.keyboard.press('End')
+  await expect(title).toHaveText('RNA')
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('End')
+  await expect(title).toHaveText('Standard Model')
+  await page.locator('figcaption button').click()
+  await page.locator('.particle-grid button').filter({ hasText: 'Higgs boson' }).click()
+  await expect(page.locator('.table-selection')).toContainText('Spin 0')
+  await expect(page.locator('.table-selection [hreflang=en]')).toHaveAttribute('href', 'https://en.wikipedia.org/wiki/Higgs_boson')
+  await page.keyboard.press('Escape')
+  await page.locator('.micro-step button').click()
+  await expect(page.locator('.allTopics section button')).toHaveCount(45)
+  await page.locator('.allTopics').getByRole('button', { name: 'Electron', exact:true }).click()
+  await expect(title).toHaveText('Electron')
+  await page.locator('.utilities').getByLabel('Bookmarks').click()
+  await page.locator('.saved-dialog .result').getByText('Cell nucleus').click()
+  await page.locator('.detail .primary').click()
+  await expect(title).toHaveText('Cell nucleus')
+  await page.keyboard.press('Home')
+  await expect(title).toHaveText('Animal cell')
+})
+
+test('complete journey on a narrow phone, element lookup and saved chapter', async ({page}) => {
+  await page.setViewportSize({width:320,height:640})
+  await page.goto('/?lang=ru#micro')
+  await page.locator('.micro-plate').waitFor()
+  for (let i=0; i<45; i++) {
+    await expect(page.locator('.micro-step span')).toHaveText(String(i+1).padStart(2,'0') + ' / 45')
+    const result = await page.evaluate(async () => {
+      const img = document.querySelector<HTMLImageElement>('.micro-figure img')!
+      await img.decode()
+      const pins = [...document.querySelectorAll<HTMLElement>('.micro-pin')]
+      return {
+        width:document.documentElement.scrollWidth,
+        clipped:pins.filter(el => {
+          const r = el.getBoundingClientRect()
+          return r.left < 0 || r.right > innerWidth || !el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+        }).map(el => el.innerText),
+      }
+    })
+    expect.soft(result, 'step ' + (i+1)).toEqual({width:320,clipped:[]})
+    if (i<44) await page.keyboard.press('ArrowRight')
+  }
+  await page.locator('.micro-tabs').getByText('Атомы').click()
+  await page.locator('figcaption button').click()
+  await page.getByRole('searchbox').fill('Gold')
+  await expect(page.locator('.table-selection')).toContainText('Золото')
+  await expect(page.locator('.table-selection')).toContainText('Протоны 79')
+  await expect(page.locator('.shell-counts b')).toHaveText(['2','8','18','32','18','1'])
+  await page.getByRole('searchbox').fill('')
+  await page.locator('.element-grid button').last().click()
+  await expect(page.locator('.table-selection')).toContainText('Оганесон')
+  await page.locator('.micro-dialog .close').click()
+  await page.locator('.menu').click()
+  await page.getByLabel('Новое название вида').fill('Атомы')
+  await page.getByRole('button', {name:'Сохранить вид'}).click()
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('scale-views-v1') ?? '[]')[0]?.view))
+    .toEqual({ section: 'micro', target: 'micro/elements' })
+})

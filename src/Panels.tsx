@@ -10,7 +10,8 @@ import type { HistoryCategory, HistoryEvent } from './data/history'
 import { expandTopics, packTopics, parentOf, sections, type Topic } from './topics'
 import { search, type Hit, type Band } from './search'
 import { Artwork, EventImage, ThumbnailLabel } from './Artwork'
-import { Reading } from './Reading'
+import { chapters } from './data/micro'
+import { Reading, WikiLinks } from './Reading'
 import { OfflinePanel, type useOffline } from './offline'
 import { photos } from './data/photos'
 import { spaceWiki } from './data/spaceWiki'
@@ -102,7 +103,10 @@ export function Filters({ history, options, active, apply, counts }: {
 }
 
 function Thumb({ item }: { item: Item }) {
-  return <span className="thumb body-thumb">{'kind' in item ? <Globe body={item} /> : <EventImage event={item} />}<ThumbnailLabel item={item}/></span>
+  return <span className="thumb body-thumb">
+    {'chapter' in item ? <img src={item.image} loading="lazy" alt="" /> : 'kind' in item ? <Globe body={item} /> : <EventImage event={item} />}
+    <ThumbnailLabel item={item}/>
+  </span>
 }
 
 type Context = { parent?: string; km: boolean }
@@ -111,7 +115,8 @@ export function Result({ item, select, context, extra }: {
   item: Item; select: (item: Item) => void; context?: Context; extra?: string
 }) {
   const { lang, t, kinds, byId } = useLocale()
-  const caption = 'age' in item ? [eventTime(item, lang), item.action && item.action !== 'datedEvent' && t[item.action], t[item.topic]].filter(Boolean).join(' · ') :
+  const caption = 'chapter' in item ? [t.micro, t[item.chapter], item.fact].join(' · ') :
+    'age' in item ? [eventTime(item, lang), item.action && item.action !== 'datedEvent' && t[item.action], t[item.topic]].filter(Boolean).join(' · ') :
     context?.parent === item.id ? distance(0, context.km, lang) + ' · ' + t.reference :
       [item.parent ? byId.get(item.parent)?.title : kinds[item.kind].title, orbit(item, lang, context?.km),
         item.kind === 'moon' && t[measure(item)]].filter(Boolean).join(' · ')
@@ -126,7 +131,7 @@ export function Results({ items, select, title, mode, jump, context, system, cur
   filter: (key?: string) => void
 }) {
   const { lang, t, kinds, categories } = useLocale()
-  const terms = lang === 'ru' ? ['Пангея', 'Человек', 'Земля', 'Юпитер', 'Оорта'] : ['Pangaea', 'Human', 'Earth', 'Jupiter', 'Oort']
+  const terms = lang === 'ru' ? ['Пангея', 'Человек', 'Земля', 'Юпитер', 'Оорта', 'ДНК'] : ['Pangaea', 'Human', 'Earth', 'Jupiter', 'Oort', 'DNA']
   const [value, set] = useState('')
   const [scope, setScope] = useState('everywhere')
   const [count, setCount] = useState(50)
@@ -139,7 +144,7 @@ export function Results({ items, select, title, mode, jump, context, system, cur
     setCount(50)
   }, [value, scope])
   const source = useMemo(() => scope === 'window' ? current : scope === 'inSystem' ? system! :
-    scope === 'everywhere' ? items : items.filter(item => ('age' in item ? 'history' : 'distances') === scope),
+    scope === 'everywhere' ? items : items.filter(item => ('chapter' in item ? 'micro' : 'age' in item ? 'history' : 'distances') === scope),
   [scope, items, current, system])
   const found = useMemo(() => search(source, value, lang, mode === 'search' && ['history', 'everywhere'].includes(scope)),
     [source, value, lang, mode, scope])
@@ -161,7 +166,7 @@ export function Results({ items, select, title, mode, jump, context, system, cur
   }, [returning, count])
   const openRow = (item: Item) => select(item, found.flatMap(hit => hit.item ? [hit.key] : []))
   const choose = (hit: Hit) => hit.item ? openRow(hit.item) : jump(hit.band!)
-  const groups = useMemo(() => new Set<string>(mode === 'list' ? source.map(i => 'age' in i ? i.category : i.kind) : []), [source, mode])
+  const groups = useMemo(() => new Set<string>(mode === 'list' ? source.map(i => 'chapter' in i ? i.chapter : 'age' in i ? i.category : i.kind) : []), [source, mode])
   const themes = Object.entries({...kinds, ...categories}).filter(([key]) => groups.has(key))
   return <div className="pad catalog">
     <h2>{title}</h2>
@@ -176,7 +181,7 @@ export function Results({ items, select, title, mode, jump, context, system, cur
         }} />
     </label>}
     {(mode === 'search' || system) && <div className="quick" role="group" aria-label={t.scope}>
-      {(system ? ['window', 'inSystem'] as const : ['everywhere', 'history', 'distances', 'window'] as const).map(s =>
+      {(system ? ['window', 'inSystem'] as const : ['everywhere', 'history', 'distances', 'micro', 'window'] as const).map(s =>
         <button key={s} aria-pressed={scope === s || !!system && scope === 'everywhere' && s === 'window'}
           onClick={() => setScope(s)}>{t[s]}{system && ' · ' + (s === 'window' ? current : system).length}</button>)}
     </div>}
@@ -259,7 +264,7 @@ function Comparison({ a, b }: { a: Item; b: Item }) {
       t.ratio + ' × ' + number(Math.max(a.au, b.au) / Math.min(a.au, b.au), 4, lang) + '. ' + t.orbitCaution
   }
   return <section className="comparison">
-    {[a, b].map(item => <p key={keyFor(item)}>{item.title} · {'age' in item ? eventTime(item, lang) :
+    {[a, b].map(item => <p key={keyFor(item)}>{item.title} · {'chapter' in item ? item.fact : 'age' in item ? eventTime(item, lang) :
       [byId.get(item.parent ?? 'sun')!.title, t[measure(item)], orbit(item, lang)].join(' · ')}</p>)}
     <strong>{text}</strong>
   </section>
@@ -278,12 +283,14 @@ export function Info({ item: it, connections, locate, bookmark, saved, system, b
     try { await navigator.clipboard.writeText(url); setCopy(t.copied) } catch { setCopy(url) }
   }
   const event = 'age' in it
-  const theme = event ? categories[it.category] : kinds[it.kind]
-  const parent = !event && it.parent ? byId.get(it.parent) : undefined
-  const photo = event ? undefined : photos[it.id]
-  const wiki = event ? undefined : spaceWiki(it, lang)
+  const micro = 'chapter' in it
+  const space = 'kind' in it
+  const theme = micro ? { title: t.micro + ' · ' + t[it.chapter], color: chapters[it.chapter] } : event ? categories[it.category] : kinds[it.kind]
+  const parent = space && it.parent ? byId.get(it.parent) : undefined
+  const photo = space ? photos[it.id] : undefined
+  const wiki = space ? spaceWiki(it, lang) : undefined
   const boundary = event ? periods.find(p => p.end === it.age && p.end) : undefined
-  const range = !event && orbitRange(it)
+  const range = space && orbitRange(it)
   return <>
     <div className="detail-bar">
       {back && <button className="text-button" aria-label={t.backResults} onClick={back}>← {t.backResults}</button>}
@@ -302,20 +309,21 @@ export function Info({ item: it, connections, locate, bookmark, saved, system, b
     <div className="pad detail" style={colorVar(theme.color)}>
       <div className="section-name">◆ {theme.title}{event && ' · ' + t[it.topic]}</div>
       <h2>{it.title}</h2>
-      <div className="detail-time">{event ? (it.action && it.action !== 'datedEvent' ? t[it.action] + ' · ' : '') + eventTime(it, lang) : (parent ? parent.title + ' · ' : '') + orbit(it, lang)}</div>
+      <div className="detail-time">{micro ? it.fact : event ? (it.action && it.action !== 'datedEvent' ? t[it.action] + ' · ' : '') + eventTime(it, lang) : (parent ? parent.title + ' · ' : '') + orbit(it, lang)}</div>
       {event ? <small>{it.action === 'firstRecord' ? t.fossilSpan : it.uncertain && !it.year ? t.uncertainRange : it.approximate ? t.approxYear : it.month ? t.uncertainMonth : it.year && !it.endYear ? t.uncertainYear : it.endAge !== undefined ? t.duration : it.date || it.age === 0 ? t.exactDate : t.estimate}</small> :
-        <small>{t[measure(it)]}</small>}
+        space && <small>{t[measure(it)]}</small>}
       {event && boundary && <p>{t.boundary} · {boundary.short} / {periodFor(it.age, lang).short}</p>}
       {event && it.location && <button className="place" onClick={place}><MapPin />{it.location} · {t.place}</button>}
       {first && keyFor(first) !== keyFor(it) && <Comparison a={first} b={it} />}
-      {event ? <Reading key={lang + it.id} event={it} /> : <p>{it.description}</p>}
-      {!event && it.marker === 'comoving' && <p><small>{it.redshift && t.redshiftNote + ' '}{t.cosmologyNote}</small></p>}
+      {micro ? <><p>{it.lead}</p><p>{it.detail}</p><WikiLinks titles={it.wiki} /></> :
+        event ? <Reading key={lang + it.id} event={it} /> : <p>{it.description}</p>}
+      {space && it.marker === 'comoving' && <p><small>{it.redshift && t.redshiftNote + ' '}{t.cosmologyNote}</small></p>}
       {wiki && <div className="reading-links space-wiki">
         <a href={wiki.href} target="_blank" rel="noreferrer">{t[wiki.label]} <ArrowUpRight /></a>
         {wiki.search && <a href={wiki.search} target="_blank" rel="noreferrer">{t.wikiSearch} <Search /></a>}
         {wiki.label === 'wikiStars' && <small>{t.wikiCaution}</small>}
       </div>}
-      {!event && <dl className="facts">
+      {space && <dl className="facts">
         {it.au > 0 && <><dt>{parent ? t.center : it.marker === 'comoving' ? t.comoving : t.fromSun}</dt>
           <dd>{parent ? parent.title : distance(it.au, true, lang) + (it.toAu ? ' – ' + distance(it.toAu, true, lang) : '')}</dd></>}
         {it.radiusKm !== undefined && <><dt>{t.radius}</dt><dd>{number(it.radiusKm, 4, lang)} {t.km}</dd></>}
@@ -325,12 +333,12 @@ export function Info({ item: it, connections, locate, bookmark, saved, system, b
         {it.au > 0 && it.marker !== 'comoving' && <><dt>{t.lightTravel}</dt><dd>{it.id === 'mk2' && '≥ '}{lightTime(it.au, lang)}{it.toAu ? ' – ' + lightTime(it.toAu, lang) : ''}</dd></>}
         <SpaceFacts body={it} />
       </dl>}
-      {!event && it.discoveryYear && <p><small>{t.observed}</small></p>}
-      {!event && it.circular && <p>
+      {space && it.discoveryYear && <p><small>{t.observed}</small></p>}
+      {space && it.circular && <p>
         <a href="https://www.iau.org/IAU/IAU/News/Ann2026/MPC-New-Moons-Saturn-Jupiter.aspx" target="_blank" rel="noreferrer">{t.announced} · 2026-03-26</a>
         {' · '}<a href={'https://' + (it.circular === '14' ? '' : 'www.') + 'minorplanetcenter.net/mpec/K26/K26F' + it.circular + '.html'} target="_blank" rel="noreferrer">MPEC 2026-F{it.circular}</a>
       </p>}
-      {!event && it.horizons && <details>
+      {space && it.horizons && <details>
         <summary>{t.probeMethod}</summary>
         <p>2026-12-29 00:00 TDB · {t.center} · {byId.get('sun')!.title} (500@10)<br/>
           {t.probeCode} · {it.horizons} · VECTORS 6 · RG ({t.au})</p>
@@ -339,7 +347,7 @@ export function Info({ item: it, connections, locate, bookmark, saved, system, b
           TIME_TYPE: 'TDB', TLIST: "'2026-12-29 00:00'", OUT_UNITS: 'AU-D', VEC_TABLE: '6',
         })} target="_blank" rel="noreferrer">{t.request} <ArrowUpRight /></a>
       </details>}
-      {!event && range && <>
+      {space && range && <>
         <button className="text-button" aria-pressed={spread} onClick={toggle}>{t.spread} · {spread ? '✓' : '+'}</button>
         {spread && <div className="range-note">
           <p>a × (1 ± e) · e = {number(it.eccentricity!, 6, lang)}</p>
@@ -349,19 +357,19 @@ export function Info({ item: it, connections, locate, bookmark, saved, system, b
       </>}
       <div className="source-row">
         {(event || !it.source.includes('wikipedia.org')) && <a href={it.source} target="_blank" rel="noreferrer">{range ? t.orbitSource : t.source} <ArrowUpRight /></a>}
-        {!event && it.deep?.[1] ? <>
+        {space && it.deep?.[1] ? <>
           <a href={openNGC} target="_blank" rel="noreferrer">OpenNGC <ArrowUpRight /></a>
           <a className="credit" href={it.source} target="_blank" rel="noreferrer">{t.photo} · {hubble[it.deep[1]]} <ArrowUpRight /></a>
         </> : null}
-        {!event && (it.deep || it.star) && <a href={'https://simbad.cds.unistra.fr/simbad/sim-id?Ident=' +
+        {space && (it.deep || it.star) && <a href={'https://simbad.cds.unistra.fr/simbad/sim-id?Ident=' +
           encodeURIComponent(it.deep?.[0] ?? (it.star![0] > 0 ? 'HIP ' + it.star![0] : it.title))} target="_blank" rel="noreferrer">SIMBAD <ArrowUpRight /></a>}
-        {!event && it.redshift && <a href="https://arxiv.org/abs/1807.06209" target="_blank" rel="noreferrer">ΛCDM · Planck <ArrowUpRight /></a>}
+        {space && it.redshift && <a href="https://arxiv.org/abs/1807.06209" target="_blank" rel="noreferrer">ΛCDM · Planck <ArrowUpRight /></a>}
         {photo && <a className="credit" href={'https://images.nasa.gov/details/' + photo[0]} target="_blank" rel="noreferrer">{t.photo} · {photo[1]} <ArrowUpRight /></a>}
       </div>
       <div className="panel-actions">
-        {!event && hasSatellites.has(it.id) && <button className="text-button" onClick={() => system(it.id)}><Orbit />{t.openSystem}</button>}
+        {space && hasSatellites.has(it.id) && <button className="text-button" onClick={() => system(it.id)}><Orbit />{t.openSystem}</button>}
         {event && it.endAge !== undefined && <button className="text-button" onClick={() => locate(it, true)}>{t.wholeInterval}</button>}
-        <button className="primary" onClick={() => locate(it)}>{event ? t.onTimeline : t.onScale} <ArrowRight /></button>
+        <button className="primary" onClick={() => locate(it)}>{micro ? t.inMicro : event ? t.onTimeline : t.onScale} <ArrowRight /></button>
       </div>
       <div className="panel-actions">
         <button className="text-button" onClick={compare}>{t.compare}</button>
@@ -370,7 +378,7 @@ export function Info({ item: it, connections, locate, bookmark, saved, system, b
       </div>
       {copy && <p className="copy" role="status">{copy}</p>}
       {connections.length > 0 && <>
-        <h3>{event ? t.inSpace : t.inHistory}</h3>
+        <h3>{'chapter' in connections[0] ? t.micro : event ? t.inSpace : t.inHistory}</h3>
         {connections.map(item => <Result key={item.id} item={item} select={locate} />)}
       </>}
     </div>
@@ -473,6 +481,8 @@ export function Help({ offline, install }: { offline: ReturnType<typeof useOffli
     <p>{t.solarHelp}</p>
     <p>{t.spaceHelp}</p>
     <p>1 {t.au} = {distance(1, true, lang)}. {t.accuracy}</p>
+    <h3>{t.micro}</h3>
+    <p>{t.microHelp}</p>
     <h3>{t.credits}</h3>
     <p><a href={hyg} target="_blank" rel="noreferrer">HYG v4.1 · David Nash</a> · <a href={openNGC} target="_blank" rel="noreferrer">OpenNGC · Mattia Verga</a>.
       {' '}{t.spaceData} {t.license} <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a>.</p>

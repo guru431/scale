@@ -4,7 +4,7 @@
 
 ## English
 
-These PNGs come from the local production build. [The English page](../../README.md#gallery) uses `en/` and [the Russian page](../../README.ru.md#галерея) uses this directory. The script replaces all 18 files. Check for local changes first.
+These PNGs come from the local production build. [The English page](../../README.md#gallery) uses `en/` and [the Russian page](../../README.ru.md#галерея) uses this directory. The script replaces all 20 files. Check for local changes first.
 
 Use Node.js 24.x or ≥26 and npm in the repository root. Start a preview in one terminal. Skip the Chromium installation if the browser is already available.
 
@@ -25,7 +25,7 @@ The script uses fresh Chromium contexts, the bundled atlas and fictional browsin
 
 ## Русский
 
-Снимки сделаны на локальной сборке для размещения. [Русская страница](../../README.ru.md#галерея) использует PNG из этого каталога, [английская](../../README.md#gallery) — из `en/`. Скрипт заменит все 18 файлов. Сначала проверьте, нет ли в них чужих правок.
+Снимки сделаны на локальной сборке для размещения. [Русская страница](../../README.ru.md#галерея) использует PNG из этого каталога, [английская](../../README.md#gallery) — из `en/`. Скрипт заменит все 20 файлов. Сначала проверьте, нет ли в них чужих правок.
 
 Из корня проекта с Node.js 24.x или ≥26 и npm выполните [команды выше](#english). Если Chromium уже установлен, пропустите его установку. Для Windows есть [вариант с локальным браузером](../../README.ru.md#проверки). Оставьте `npm run preview` на `http://127.0.0.1:4173/` и запустите `node docs/screenshots/capture.mjs` во втором терминале из того же каталога.
 
@@ -42,6 +42,7 @@ The script uses fresh Chromium contexts, the bundled atlas and fictional browsin
 | `galaxy.png` | Open 3D and select Milky Way. | Откройте 3D и выберите «Млечный Путь». |
 | `web.png` | Select Cosmic web in the bottom bar. | Выберите «Космическая паутина» внизу. |
 | `jupiter.png` | Follow the [Ganymede example](../../README.md#quick-start), close the card and choose Inner orbits. | Пройдите [пример с Ганимедом](../../README.ru.md#быстрый-старт), закройте карточку и выберите «Ближние орбиты». |
+| `micro.png` | Open Microworld at the animal cell. | Откройте «Микромир» на рисунке животной клетки. |
 | `phone.png` | Open History in a fresh phone session. | Откройте историю в новом сеансе телефона. |
 | `bookmarks.png` | Save Jupiter’s moons and Ganymede, reload and open Bookmarks. | Сохраните «Спутники Юпитера» и Ганимед, перезагрузите страницу и откройте «Закладки». |
 

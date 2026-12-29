@@ -39,6 +39,7 @@ function Diagram({ event: e }: { event: HistoryEvent }) {
 
 export function ThumbnailLabel({ item }: {item: Item}) {
   const { t } = useLocale()
+  if ('chapter' in item) return <span className="thumb-type" aria-label={t.illustration} title={t.illustration}>✧</span>
   if ('age' in item && !item.image) return null
   const label = 'age' in item ? item.image ? t.reconstruction : t.diagram : photoGlobe(item) || item.deep?.[1] ? t.nasaPhoto : t.diagram
   return <span className="thumb-type" aria-label={label} title={label}>{label === t.nasaPhoto ? 'NASA' : label === t.diagram ? '◇' : '✧'}</span>
@@ -62,6 +63,13 @@ export function EventImage({ event, onReady }: { event: HistoryEvent; onReady?: 
 export function Artwork({ item, large, enlarge }: { item: Item; large?: boolean; enlarge: () => void }) {
   const { t } = useLocale()
   const [image, setImage] = useState<Picture>()
+  if ('chapter' in item) return <>
+    <button className={'detail-art micro-art' + (large ? ' large' : '')} onClick={enlarge} aria-expanded={large} aria-label={t.illustration}>
+      <img src={item.image} alt={item.title} />
+      <span className="image-type">{t.microArt}</span>
+    </button>
+    {large && <div className="art-credit">ImageGen · {t.brand} · <a target="_blank" rel="noreferrer" href={item.image}>{t.artFile}</a></div>}
+  </>
   const event = 'age' in item
   const photo = event ? undefined : photos[item.id]
   const scene = !event && !photo && artwork(item)

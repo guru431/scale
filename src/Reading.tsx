@@ -1,11 +1,24 @@
 import { useRecord } from './edition'
 import { ArrowUpRight } from 'lucide-react'
 import { article } from './data/edition'
+import { wikiURL } from './data/micro'
 import type { HistoryEvent } from './data/history'
 import type { Language } from './language'
 import { useLocale } from './locale'
 
 type Extract = [text: string, revision: number, translatedFrom?: Language]
+
+export function WikiLinks({ titles }: { titles: readonly [string, string] }) {
+  const { t, lang } = useLocale()
+  return <span className="wiki-pair">{t.wikiLink}
+    {([lang, lang === 'ru' ? 'en' : 'ru'] as const).map(code => {
+      const title = titles[code === 'ru' ? 0 : 1]
+      return <a key={code} href={wikiURL(title, code)} hrefLang={code} title={title} target="_blank" rel="noreferrer">
+        {code.toUpperCase()}<ArrowUpRight />
+      </a>
+    })}
+  </span>
+}
 
 export function Reading({ event }: { event: HistoryEvent }) {
   const { t, lang } = useLocale()

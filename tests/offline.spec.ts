@@ -15,7 +15,13 @@ test('localized installed start, shortcuts, cache loss and recovery', async ({ c
   await context.setOffline(true)
   for (const url of [manifest.start_url, ...manifest.shortcuts.map((s: {url: string}) => s.url), '/index.html?lang=en#distances']) {
     await page.goto(url)
-    await expect(page.locator('h1')).toHaveText(url.endsWith('#distances') ? 'Solar System' : 'Jurassic Period')
+    await expect(page.locator('h1')).toHaveText(url.endsWith('#micro') ? 'Animal cell' : url.endsWith('#distances') ? 'Solar System' : 'Jurassic Period')
+    if (url.endsWith('#micro')) {
+      await page.goto('/?launch=en#micro/higgs')
+      await page.reload()
+      await expect(page.locator('h1')).toHaveText('Higgs boson')
+      await expect.poll(() => page.locator('.micro-figure img').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
+    }
   }
   await page.getByText('RU', {exact:true}).click()
   await page.goto(manifest.start_url)

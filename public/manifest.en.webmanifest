@@ -1,7 +1,7 @@
 {
   "name": "World Scale",
   "short_name": "World Scale",
-  "description": "Explore Earth’s history from its origins to today and travel from the Sun to the observable horizon in 2D and 3D.",
+  "description": "Explore Earth’s history, travel from the Sun to the observable horizon and dive into the microworld from cells to elementary particles.",
   "lang": "en",
   "id": "/",
   "start_url": "/?launch=en",
@@ -35,6 +35,10 @@
     {
       "name": "Distances",
       "url": "/?launch=en#distances"
+    },
+    {
+      "name": "Microworld",
+      "url": "/?launch=en#micro"
     }
   ]
 }
