@@ -1,10 +1,10 @@
-import { useState, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { useState, useCallback, useEffectEvent, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { Bookmark, History as HistoryIcon, Menu, Orbit, Search } from 'lucide-react'
 import { catalogs, keyFor, solarDomain, startSolar, type Item, type Section } from './catalog'
 import { applyLanguage, initialLanguage, languageKey, type Language } from './language'
 import { LanguageContext } from './locale'
 import { MAP_LIMIT, MA, periodFor } from './data/periods'
-import { frame, historyDomain, startHistory, limit, type View, DAY_MS, YEAR, calendarMode, intersects, nearest, eventTime } from './scale'
+import { focusDate, frame, historyDomain, startHistory, limit, type View, DAY_MS, YEAR, calendarMode, intersects, nearest, eventTime } from './scale'
 import { History, arrange } from './History'
 import { bandView, subdivisions } from './bands'
 import { Solar, visibleBodies } from './Solar'
@@ -13,7 +13,7 @@ import { contains, type Bounds } from './map/bounds'
 import { MapPanel } from './map/MapPanel'
 import { useWidth } from './navigation'
 import { Filters, Help, Info, Modal, PeriodInfo, PeriodList, Results, Scales, Systems } from './Panels'
-import { LibraryTools, linkFor, readLink, useLibrary, type Snapshot } from './library'
+import { LibraryTools, SaveView, linkFor, readLink, useLibrary, type Snapshot } from './library'
 import { OfflinePanel, useOffline } from './offline'
 import type { HistoryEvent } from './data/history'
 import type { Band } from './search'
@@ -45,13 +45,13 @@ function inRegion(e: HistoryEvent, region: Bounds | null) {
 }
 
 export function App() {
-  const [link] = useState(readLink)
+  const [today, setToday] = useState(todayAtUTC)
+  const [link] = useState(() => readLink(today))
   const initial = link?.view
   const [lang, setLang] = useState(initialLanguage)
   const { t, categories, kinds, chronology, bodies, system, related, byId } = catalogs[lang]
   const width = useWidth()
   const [section, setSection] = useState<Section>(initial?.section ?? (location.hash === '#distances' ? 'distances' : 'history'))
-  const [today, setToday] = useState(todayAtUTC)
   const [time, setTime] = useState<View & {day?: number}>(initial?.section === 'history' ? initial : startHistory)
   const [space, setSpace] = useState<View>(initial?.section === 'distances' ? initial : startSolar)
   const [parent, setParent] = useState(initial?.section === 'distances' ? initial.parent : undefined)
@@ -63,26 +63,30 @@ export function App() {
   const [types, setTypes] = useState(initial?.section === 'distances' ? initial.filters : allKinds)
   const [panel, show] = useState<Panel | null>(null)
   const [selection, select] = useState(link?.item)
-  const [target, pin] = useState(initial?.target)
+  const [timeTarget, pinTime] = useState(initial?.section === 'history' ? initial.target : undefined)
+  const [solarTarget, pinSpace] = useState(initial?.section === 'distances' ? initial.target : undefined)
+  const [sequence, setSequence] = useState<string[]>([])
+  const [searchId, resetSearch] = useState(0)
   const [group, setGroup] = useState<string[]>()
-  const [previousTime, rememberTime] = useState<typeof time>()
+  const [previousTime, rememberTime] = useState<Snapshot>()
   const [spot, setSpot] = useState<string>()
-  const [spread, setSpread] = useState<string>()
-  const [first, compare] = useState<string>()
+  const [spread, setSpread] = useState(initial?.section === 'distances' ? initial.spread : undefined)
+  const [first, compare] = useState(link?.first)
+  const [temporary, setTemporary] = useState(false)
   const [tour, setTour] = useState<{ index: number; step: number }>()
   const [notice, notify] = useState('')
   const [reading, setReading] = useState(readingMode)
   const [fullscreen, setFullscreen] = useState(!!document.fullscreenElement)
   const [installer, setInstaller] = useState<InstallEvent>()
   const offline = useOffline()
-  const library = useLibrary()
+  const library = useLibrary(today)
   const { saved } = library
   const isSolar = section === 'distances'
   const blocked = !!panel || !!selection
   const initiator = useRef<HTMLElement | null>(null)
   const returnToScale = useRef(false)
   const nested = useRef(false)
-  const pressed = useRef<HTMLElement | null>(null)
+  const popping = useRef(false)
 
   useLayoutEffect(() => applyLanguage(lang), [lang])
   useLayoutEffect(() => {
@@ -118,10 +122,20 @@ export function App() {
     show(p)
   }
 
+  function simpleURL(s: Section) {
+    const url = new URL(location.href)
+    for (const k of ['item','view','v','compare']) url.searchParams.delete(k)
+    url.hash = s
+    return url
+  }
+
   function close() {
     if (nested.current) {
       nested.current = false
-      window.history.replaceState(null, '', location.href)
+      popping.current = true
+      window.history.back()
+    } else if (location.search && readLink(today)) {
+      window.history.pushState(null, '', simpleURL(section))
     }
     select(undefined)
     setTour(undefined)
@@ -130,25 +144,38 @@ export function App() {
     library.dismiss()
   }
 
+  const visitHistory = useEffectEvent(() => {
+    if (popping.current) { popping.current = false; return }
+    const id = window.history.state?.detail
+    if (id && index.has(id)) {
+      nested.current = true
+      select(id)
+      return
+    }
+    select(undefined)
+    setSpot(undefined)
+    setTour(undefined)
+    if (nested.current) {
+      nested.current = false
+      return
+    }
+    show(null)
+    setLang(initialLanguage())
+    const shared = readLink(todayAtUTC())
+    compare(shared?.first)
+    if (shared) {
+      applyView(shared.view)
+      setSection(shared.view.section)
+      select(shared.item)
+    } else setSection(location.hash === '#distances' ? 'distances' : 'history')
+  })
   useEffect(() => {
     const sync = () => setFullscreen(!!document.fullscreenElement)
     const updateDay = () => setToday(todayAtUTC())
     const timer = setInterval(updateDay, 60_000)
     const remember = (e: Event) => { e.preventDefault(); setInstaller(e as InstallEvent) }
-    const hash = () => {
-      if (nested.current) {
-        nested.current = false
-        select(undefined)
-        setSpot(undefined)
-        requestAnimationFrame(() => pressed.current?.focus({preventScroll: true}))
-        return
-      }
-      close()
-      setLang(initialLanguage())
-      setSection(location.hash === '#distances' ? 'distances' : 'history')
-    }
+    const hash = () => visitHistory()
     window.addEventListener('beforeinstallprompt', remember)
-    window.addEventListener('hashchange', hash)
     window.addEventListener('popstate', hash)
     window.addEventListener('focus', updateDay)
     document.addEventListener('visibilitychange', updateDay)
@@ -156,7 +183,6 @@ export function App() {
     return () => {
       clearInterval(timer)
       window.removeEventListener('beforeinstallprompt', remember)
-      window.removeEventListener('hashchange', hash)
       window.removeEventListener('popstate', hash)
       window.removeEventListener('focus', updateDay)
       document.removeEventListener('visibilitychange', updateDay)
@@ -179,21 +205,27 @@ export function App() {
   function navigate(s: Section) {
     if (blocked) returnToScale.current = true
     setSection(s)
-    const url = new URL(location.href)
-    for (const k of ['item','view','v']) url.searchParams.delete(k)
-    url.hash = s
-    if (location.href !== url.href) window.history.pushState(null, '', url)
+    const url = simpleURL(s)
+    if (location.href !== url.href && (s !== section || !nested.current)) {
+      if (nested.current) window.history.replaceState(null, '', url)
+      else window.history.pushState(null, '', url)
+      nested.current = false
+    }
     close()
   }
 
-  const changeTime = useCallback((v: View, anchor?: number) => {
-    const next = limit(v, historyDomain)
-    const day = anchor ?? (next.focus !== 0 && calendarMode(next, today) ? today + Math.round(next.focus * YEAR) * DAY_MS : undefined)
-    setTime({ ...next, day })
-    pin(undefined)
-    if (next.span > MAP_LIMIT) setRegion(null)
-  }, [today])
   const clock = frame(time.day === undefined ? time : { ...time, focus: (time.day - today) / DAY_MS / YEAR }, historyDomain)
+  const changeTime = useCallback((v: View, anchor?: number | null, event?: HistoryEvent, exactWindow = false) => {
+    const next = limit(v, historyDomain)
+    const stationary = next.focus === clock.focus && anchor === undefined
+    const calendar = calendarMode(next, today) || event?.year || event?.date
+    const day = anchor ?? (stationary && time.day !== undefined && !exactWindow ? time.day :
+      !exactWindow && next.focus !== 0 && calendar ? today + Math.round(next.focus * YEAR) * DAY_MS : undefined)
+    setTime({ ...next, day })
+    if (event) pinTime(keyFor(event))
+    else if (!stationary) pinTime(undefined)
+    if (next.span > MAP_LIMIT) setRegion(null)
+  }, [today, clock.focus, time.day])
   const period = periodFor(-clock.focus, lang)
   const history = useMemo(() => chronology(today), [chronology, today])
   const themed = useMemo(() => history.filter(e => topics.includes(e.category)), [history, topics])
@@ -206,13 +238,14 @@ export function App() {
   }, [spaceSystem, kinds])
   const solar = frame(space, spaceSystem.domain)
   const filtered = useMemo(() => spaceSystem.objects.filter(b => types.includes(b.kind)), [spaceSystem, types])
-  const changeSpace = useCallback((v: View) => { pin(undefined); setSpace(limit(v, spaceSystem.domain)) }, [spaceSystem])
+  const changeSpace = useCallback((v: View) => { if (v.focus !== space.focus) pinSpace(undefined); setSpace(limit(v, spaceSystem.domain)) }, [spaceSystem, space.focus])
   const clearHistory = () => { setTopics(allCategories); setRegion(null) }
   const jump = (p: Band) => { changeTime(bandView(p.start, p.end)); navigate('history') }
   const preset = (v: View) => {
     if (parent) setTypes(previousSun.types)
     setParent(undefined)
-    pin(undefined)
+    pinSpace(undefined)
+    if (parent) setSpread(undefined)
     setSpace(limit(v, solarDomain))
     close()
   }
@@ -221,22 +254,23 @@ export function App() {
   }
   function openSystem(id: string) {
     keepSun()
-    pin(undefined)
+    pinSpace(undefined)
+    if (id !== parent && byId.get(spread ?? '')?.parent !== id) setSpread(undefined)
     setParent(id)
     setSpace(system(id).initial)
     if (id !== parent) setTypes(allKinds)
     navigate('distances')
   }
-  function detail(item: Item) {
-    pressed.current = document.activeElement as HTMLElement
-    if (!blocked) initiator.current = pressed.current
+  function detail(item: Item, order: string[] = []) {
+    if (!blocked) initiator.current = document.activeElement as HTMLElement
     if (panel && !nested.current) {
-      window.history.pushState({ detail: true }, '', location.href)
+      window.history.pushState({ detail: keyFor(item) }, '', location.href)
       nested.current = true
     }
+    setSequence(order)
     select(keyFor(item))
   }
-  function locate(item: Item) {
+  function locate(item: Item, whole = false) {
     const adjustments = []
     if ('age' in item) {
       if (!topics.includes(item.category)) {
@@ -244,50 +278,68 @@ export function App() {
         adjustments.push(categories[item.category].title)
       }
       if (region && !inRegion(item, region)) { setRegion(null); adjustments.push(t[region.label]) }
-      const span = item.date || item.year ? Math.max(3, (item.age - (item.endAge ?? item.age)) * 1.2) :
+      const span = whole ? (item.age - item.endAge!) * 1.15 : item.date || item.year ? Math.max(3, (item.age - (item.endAge ?? item.age)) * 1.2) :
         item.age === 0 ? 150 : Math.max(50, Math.min(item.age * .6, 250 * MA))
-      const age = item.year ? (item.age + item.endAge!) / 2 : item.age
-      changeTime({ focus: -age, span: region && inRegion(item, region) ? Math.min(span, MAP_LIMIT) : span })
+      const age = item.year || whole ? (item.age + item.endAge!) / 2 : item.age
+      changeTime({ focus: -age, span: !whole && region && inRegion(item, region) ? Math.min(span, MAP_LIMIT) : span }, undefined, item)
       navigate('history')
     } else {
-      const { domain } = system(item.parent)
+      const { domain, objects } = system(item.parent)
       const span = item.toAu ? (item.toAu - item.au) * 1.65 : item.au === 0 ? startSolar.span : item.au * .7
       if (item.parent && !parent) keepSun()
       setSpace(limit({ focus: (item.au + (item.toAu ?? item.au)) / 2, span }, domain))
       setParent(item.parent)
-      if (!types.includes(item.kind)) {
-        setTypes([...types, item.kind])
-        adjustments.push(kinds[item.kind].title)
+      if (byId.get(spread ?? '')?.parent !== item.parent) setSpread(undefined)
+      pinSpace(keyFor(item))
+      if (types.length !== allKinds.length) {
+        const applicable = types.filter(kind => objects.some(b => b.kind === kind))
+        if (!applicable.includes(item.kind)) {
+          applicable.push(item.kind)
+          adjustments.push(kinds[item.kind].title)
+        }
+        setTypes(applicable)
       }
       navigate('distances')
     }
-    pin(keyFor(item))
     if (adjustments.length) notify(t.removed + ' · ' + adjustments.join(', '))
   }
 
-  const viewTarget = target?.startsWith(isSolar ? 'solar/' : 'history/') ? target : undefined
+  const target = isSolar ? solarTarget : timeTarget
+  const current = isSolar ? visibleBodies(filtered, solar) : eraEvents.filter(inRange)
+  const viewTarget = current.some(item => keyFor(item) === target) ? target : undefined
+  const activeSpread = spread && byId.get(spread)?.parent === parent ? spread : undefined
   const snapshot: Snapshot = isSolar
-    ? { section, parent, km, filters: types, focus: solar.focus, span: solar.span, target: viewTarget }
+    ? { section, parent, km, filters: types, focus: solar.focus, span: solar.span, target: viewTarget, spread: activeSpread }
     : { section, region, filters: topics, day: time.day, focus: clock.focus, span: clock.span, target: viewTarget }
-  function restore(v: Snapshot) {
+  function applyView(v: Snapshot) {
     if (v.section === 'history') {
       setTime({focus: v.focus, span: v.span, day: v.day})
+      pinTime(v.target)
       setTopics(v.filters)
       setRegion(v.span <= MAP_LIMIT ? v.region ?? null : null)
     } else {
       if (v.parent) keepSun()
       setSpace(limit(v, system(v.parent).domain))
+      pinSpace(v.target)
+      setSpread(v.spread)
       setTypes(v.filters)
       setParent(v.parent)
       setUnits({ ...units, [v.parent ?? 'sun']: !!v.km })
     }
-    pin(v.target)
+  }
+  function restore(v: Snapshot) {
+    applyView(v)
     navigate(v.section)
   }
   const items = useMemo(() => isSolar ? [...bodies, ...history] : [...history, ...bodies], [isSolar, bodies, history])
   const index = useMemo(() => new Map(items.map(item => [keyFor(item), item])), [items])
   const item = index.get(selection ?? '')
-  const current = isSolar ? visibleBodies(filtered, solar) : eraEvents.filter(inRange)
+  const position = sequence.indexOf(selection ?? '')
+  const browse = (i: number) => {
+    const id = sequence[i]
+    window.history.replaceState({detail: id}, '', location.href)
+    select(id)
+  }
   const lookup = (ids: string[]) => ids.flatMap(id => index.get(id) ?? [])
   const counts: Record<string, number> = {}
   for (const e of isSolar ? visibleBodies(spaceSystem.objects, solar) : history.filter(e => inRange(e) && inRegion(e, region))) {
@@ -306,17 +358,36 @@ export function App() {
   const conditions = chips.map(chip => chip.title).join(', ')
   const mapped = themed.filter(e => e.lat !== undefined)
   const closeUp = frame({focus: clock.focus, span: MAP_LIMIT}, historyDomain)
-  const startMap = (view: View) => { rememberTime(time); changeTime(view) }
+  const startMap = (view: View) => { rememberTime(snapshot); changeTime(view, view.focus === 0 ? null : undefined) }
+  const place = spot ? history.find(e => e.id === spot) : undefined
+  const nearby = place && (clock.span > MAP_LIMIT || !inRange(place))
+    ? frame({focus: -place.age, span: Math.min(MAP_LIMIT, Math.max(150, place.age * .6))}, historyDomain)
+    : clock
+  const placeTopics = place && !topics.includes(place.category) ? [...topics, place.category] : topics
+  const places = place ? history.filter(e => placeTopics.includes(e.category) && e.lat !== undefined && intersects(e,nearby.start,nearby.end))
+    : mapped.filter(inRange)
   const mapProps = {
-    points: (spot ? history.filter(e => e.id === spot) : mapped.filter(inRange)).map(e => ({
+    spanLabel: place ? focusDate(-nearby.start, nearby.span, today, lang) + ' – ' + focusDate(-nearby.end, nearby.span, today, lang) : undefined,
+    points: places.map(e => ({
+      location: [e.location, t[e.placeType!], e.lat + '°, ' + e.lon + '°',
+        e.coordinateStep ? t.roundedCoordinates + ' ' + e.coordinateStep.toLocaleString(lang) + '°' : t.approximatePlace].filter(Boolean).join(' · '),
+      source: e.coordinateSource, reference: e.source,
       id: e.id, title: e.title, lat: e.lat!, lon: e.lon!, caption: eventTime(e, lang) + ' · ' + categories[e.category].title,
     })),
-    value: region, onClose: close, onApply: (value: Bounds | null) => { setRegion(value); close() },
+    value: region, onClose: close, onApply: (value: Bounds | null) => {
+      if (place) {
+        rememberTime(snapshot)
+        setTopics(placeTopics)
+        if (nearby !== clock) changeTime(nearby, undefined, place)
+        navigate('history')
+      } else close()
+      setRegion(value)
+    },
     detailItem: (id: string) => detail(index.get('history/' + id)!),
     locate: (id: string) => locate(index.get('history/' + id)!),
     nearest: mapped.length ? () => changeTime({focus: nearest(mapped, clock.focus).at, span: clock.span}) : undefined,
   }
-  const error = library.error && <button className="warning" role="alert" onClick={library.dismiss}>{t.storageError} ×</button>
+  const error = library.error && <button className="warning" role="alert" onClick={library.dismiss}>{t[library.error]} ×</button>
   const results = panel === 'list' || panel === 'saved' || panel === 'search'
   function step(index: number, step: number) {
     setTour({index, step})
@@ -342,33 +413,36 @@ export function App() {
         <button className="icon menu" aria-label={t.view} title={t.view} onClick={() => open('view')}><Menu /><span>{t.view}</span></button>
       </div>
     </header>
-    {(conditions || notice || first || (!isSolar && previousTime) || (isSolar && spread)) && <div className="chips">
+    {(conditions || notice || first || (!isSolar && previousTime) || (isSolar && activeSpread)) && <div className="chips">
       {chips.map(c => <button key={c.title} onClick={c.remove}>{c.title} ×</button>)}
       {conditions && <button onClick={isSolar ? () => setTypes(allKinds) : clearHistory}>{t.clearFilters}</button>}
       {notice && <span role="status">{notice}</span>}
       {first && <button onClick={() => compare(undefined)}>{index.get(first)?.title} · {t.chooseSecond} ×</button>}
-      {!isSolar && previousTime && <button onClick={() => { setTime(previousTime); rememberTime(undefined); setRegion(null); pin(undefined) }}>{t.mapReturn}</button>}
-      {isSolar && spread && <button onClick={() => setSpread(undefined)}>{t.spread} · {byId.get(spread)?.title} ×</button>}
+      {!isSolar && previousTime && <button onClick={() => { restore(previousTime); rememberTime(undefined) }}>{t.mapReturn}</button>}
+      {isSolar && activeSpread && <button onClick={() => setSpread(undefined)}>{t.spread} · {byId.get(activeSpread)?.title} ×</button>}
     </div>}
     {!isSolar ?
       <History view={clock} today={today} width={width} change={changeTime} activePeriod={period} jump={jump} region={region}
+        todayCommand={view => changeTime(view, null)}
+        visit={(view, event) => changeTime(view, undefined, event)} windowChange={v => changeTime(v, undefined, undefined, true)}
         items={eraEvents} filtered={narrowed} blocked={blocked} saved={saved} clear={clearHistory} target={target}
         detail={detail} conditions={conditions} open={open} />
       : <Solar key={parent ?? 'sun'} view={solar} domain={spaceSystem.domain} parent={parent} change={changeSpace}
         preset={preset} exit={() => preset(previousSun.view)} reset={() => changeSpace(spaceSystem.initial)}
         objects={filtered} filtered={narrowed} clear={() => setTypes(allKinds)} conditions={conditions} target={target}
-        km={km} setKm={value => setUnits({...units, [parent ?? 'sun']: value})} spread={spread}
+        km={km} setKm={value => setUnits({...units, [parent ?? 'sun']: value})} spread={activeSpread}
         width={width} blocked={blocked} open={open} list={members => { open('list'); setGroup(members.map(keyFor)) }}
         detail={b => detail(byId.get(b.id)!)} />}
-    {panel && <Modal key={panel} label={t[panel]} close={close} variant={panel + '-dialog'}>
+    {panel && <Modal key={panel === 'search' ? panel + searchId : panel} label={panel === 'list' && isSolar ? group ? t.nearby : t.objects : t[panel]} close={close} variant={panel + '-dialog'}>
       {!item && error}
       {panel === 'view' && <div className="pad">
         <h2>{t.view}</h2>
         <div className="quick">{[false,true].map(value =>
           <button key={String(value)} aria-pressed={reading === value} onClick={() => {
             setReading(value)
-            try { localStorage.setItem('scale-reading', String(value)) } catch { notify(t.storageError) }
+            try { localStorage.setItem('scale-reading', String(value)); setTemporary(false) } catch { setTemporary(true) }
           }}>{value ? t.reading : t.panoramas}</button>)}</div>
+        {temporary && <p role="alert">{t.temporary}</p>}
         {document.fullscreenEnabled && <button className="row" onClick={() => {
           close()
           void (fullscreen ? document.exitFullscreen() : document.documentElement.requestFullscreen())
@@ -376,16 +450,7 @@ export function App() {
         <button className="row" onClick={() => show('help')}>{t.help}</button>
         <button className="row" onClick={() => show('offlinePanel')}>{t.offlinePanel}
           <small>{offline.waiting ? t.updateReady : offline.status.state === 'ready' ? t.offline : offline.status.state === 'error' ? t.offlineError : t.preparing}</small></button>
-        <form className="save-view" onSubmit={async e => {
-          e.preventDefault()
-          const name = String(new FormData(e.currentTarget).get('name')).trim()
-          const form = e.currentTarget
-          if (name && await library.saveView(name, snapshot) && form.isConnected) show('saved')
-        }}>
-          <input required name="name" maxLength={70} aria-label={t.viewName} placeholder={t.viewName}
-            onChange={e => e.target.setCustomValidity(!e.target.value.trim() || library.snapshots.some(s => s.name === e.target.value.trim()) ? t.viewName : '')} />
-          <button className="text-button">{t.saveView}</button>
-        </form>
+        <SaveView library={library} view={snapshot} done={() => show('saved')} />
       </div>}
       {panel === 'offlinePanel' && <div className="pad"><h2>{t.offlinePanel}</h2><OfflinePanel offline={offline} /></div>}
       {panel === 'filters' && <Filters options={choices} counts={counts} active={active} apply={values => {
@@ -402,28 +467,27 @@ export function App() {
       {panel === 'periods' && <PeriodList current={period} jump={jump} bands={subdivisions(clock,today,lang).filter(p => -p.start < clock.end && -p.end > clock.start)} />}
       {panel === 'period' && <PeriodInfo period={period} history={history} select={detail} />}
       {panel === 'system' && <Systems select={openSystem} />}
-      {(panel === 'scale' || panel === 'go') && <Scales space={isSolar} view={isSolar ? solar : clock} parent={parent} today={today}
+      {(panel === 'scale' || panel === 'go') && <Scales estimate={!isSolar && !!history.find(e => keyFor(e) === viewTarget && e.year)} space={isSolar} view={isSolar ? solar : clock} parent={parent} today={today}
         km={km} span={panel === 'scale'} width={width} domain={isSolar ? spaceSystem.domain : historyDomain}
         change={(v, day) => {
           if (isSolar) changeSpace(v)
-          else {
-            changeTime(v, day)
-            if (panel === 'scale' && v.focus === clock.focus) pin(target)
-          }
+          else changeTime(v, day)
           close()
         }} preset={preset} periodsMenu={() => show('periods')} />}
       {results && <Results mode={panel} title={panel === 'list' && isSolar ? group ? t.nearby : t.objects : t[panel]}
         select={detail} jump={jump} current={current} tour={i => step(i, 0)}
-        context={panel === 'list' && isSolar ? { parent, km } : undefined}
+        returning={selection}
+        context={isSolar ? { parent, km } : undefined}
         system={panel === 'list' && isSolar && !group ? filtered.slice().sort((a,b) => a.au - b.au) : undefined}
         shown={panel === 'list' && !isSolar ? arrange(eraEvents.filter(inRange), clock, width, target).cards.length : undefined}
         filter={key => {
           if (isSolar) setTypes(key ? [key] : allKinds)
-          else setTopics(key ? [key] : allCategories)
+          else if (key) setTopics([key])
+          else clearHistory()
           close()
         }}
         items={panel === 'list' ? group ? lookup(group) : current : panel === 'saved' ? lookup(saved) : items}>
-        {panel === 'saved' && <LibraryTools key={library.name} library={library} restore={restore} />}
+        {panel === 'saved' && <LibraryTools library={library} restore={restore} />}
       </Results>}
       {panel === 'help' && <Help offline={offline} install={installer ? () => { void installer.prompt(); setInstaller(undefined) } : undefined} />}
     </Modal>}
@@ -434,17 +498,18 @@ export function App() {
         <button onClick={close}>{t.exitTour}</button>
         {tour.step < 2 && <button className="text-button" onClick={() => step(tour.index, tour.step + 1)}>{t.next} →</button>}
       </div>}
-      <Info item={item} connections={related(item, history)} locate={locate} close={close} collection={library.name}
+      <Info item={item} connections={related(item, history)} locate={locate} close={close} collection={library.name || '★ ' + t.defaultCollection + ' · ' + t.builtin} readable={library.readable}
+        page={results && position >= 0 ? { position, count: sequence.length, browse } : undefined}
         back={panel && !tour ? () => window.history.back() : undefined}
         bookmark={() => library.merge([selection!], saved.includes(selection!))} saved={saved.includes(selection!)} system={openSystem}
         place={() => panel === 'map' ? window.history.back() : setSpot(item.id)}
-        compare={() => { compare(selection); close(); show('search') }} first={first ? index.get(first) : undefined}
-        link={linkFor(snapshot, selection!, lang)} spread={spread === item.id}
+        compare={() => { compare(selection); close(); resetSearch(n => n + 1); show('search') }} first={first ? index.get(first) : undefined}
+        link={linkFor(snapshot, selection!, lang)} pair={first && first !== selection ? linkFor(snapshot, selection!, lang, first) : undefined} spread={spread === item.id}
         toggle={() => setSpread(spread === item.id ? undefined : item.id)} />
     </Modal>}
     {spot && <Modal label={t.place} close={() => setSpot(undefined)} variant="map-dialog">
       <MapPanel {...mapProps} place={spot} value={null} onClose={() => setSpot(undefined)}
-        detailItem={() => setSpot(undefined)} onApply={() => setSpot(undefined)} />
+        detailItem={id => { setSpot(undefined); if (id !== spot) detail(index.get('history/' + id)!) }} />
     </Modal>}
   </LanguageContext>
 }

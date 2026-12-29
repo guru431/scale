@@ -1,54 +1,118 @@
 // The build supplies the version and hashes for this exact set of resources.
 const files = Object.keys(hashes)
-const report = (state, count) => ({ state, count, total: files.length, bytes, cacheName })
-async function fill(cache, missing) {
-  let count = files.length - missing.length
-  for (let i = 0; i < missing.length; i += 10) {
-    await Promise.all(missing.slice(i, i + 10).map(async file => {
-      const response = await fetch(file, { cache: 'reload' })
-      if (!response.ok) throw Error(file)
-      const content = await response.clone().arrayBuffer()
-      const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', content))
-      const hash = Array.from(digest, n => n.toString(16).padStart(2, '0')).join('')
-      if (hash !== hashes[file]) throw Error('Build mismatch ' + file)
-      await cache.put(file, response)
-      count++
-    }))
-    for (const client of await self.clients.matchAll({ includeUncontrolled: true })) {
-      client.postMessage(report('preparing', count))
-    }
+const own = name => /^scale-[0-9a-f]{16}$/.test(name)
+const report = (state, count, problem) => ({
+  state, count, total: files.length, bytes, cacheName,
+  reason: problem?.name === 'QuotaExceededError' ? 'quota' : problem?.reason,
+  file: problem?.file,
+})
+const types = {
+  html: ['text/html'], css: ['text/css'], js: ['text/javascript','application/javascript'],
+  webp: ['image/webp'], png: ['image/png'], svg: ['image/svg+xml'],
+  webmanifest: ['application/manifest+json','application/json'],
+}
+
+async function problem(file, response) {
+  if (!response || response.status !== 200 || response.redirected) return 'missing'
+  const allowed = types[file.split('.').pop()]
+  const type = response.headers.get('content-type')?.split(';')[0].trim().toLowerCase()
+  if (allowed && !allowed.includes(type)) return 'format'
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', await response.clone().arrayBuffer()))
+  if (Array.from(digest, n => n.toString(16).padStart(2, '0')).join('') !== hashes[file]) return 'mismatch'
+}
+
+async function download(file) {
+  const controller = new AbortController()
+  let timer
+  const touch = () => {
+    clearTimeout(timer)
+    timer = setTimeout(() => controller.abort(), 20000)
+  }
+  touch()
+  try {
+    const response = await fetch(file, { cache: 'reload', signal: controller.signal })
+    if (!response.ok || response.redirected) throw { reason: 'missing' }
+    const reader = response.clone().body.getReader()
+    while (!(await reader.read()).done) touch()
+    const reason = await problem(file, response)
+    if (reason) throw { reason }
+    return response
+  } catch (e) {
+    throw { file, reason: controller.signal.aborted ? 'timeout' : e.reason ?? 'network' }
+  } finally { clearTimeout(timer) }
+}
+
+async function broadcast(message) {
+  for (const client of await self.clients.matchAll({ includeUncontrolled:true })) client.postMessage(message)
+}
+
+async function batches(list, process) {
+  for (let i = 0; i < list.length; i += 10) {
+    const results = await Promise.allSettled(list.slice(i,i+10).map(process))
+    const failure = results.find(r => r.status === 'rejected')
+    if (failure) throw failure.reason
   }
 }
 
+async function fill(cache, missing, sources = []) {
+  let count = files.length - missing.length
+  await batches(missing, async file => {
+    try {
+      let response
+      for (const previous of sources) {
+        const candidate = await previous.match(file)
+        if (!await problem(file, candidate)) { response = candidate; break }
+      }
+      await cache.put(file, response ?? await download(file))
+      count++
+      if (count % 10 === 0 || count === files.length) await broadcast(report('preparing', count))
+    } catch (error) {
+      throw { name:error.name, reason:error.reason ?? 'storage', file, count }
+    }
+  })
+}
+
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(cacheName).then(cache => fill(cache, files)))
+  event.waitUntil((async () => {
+    const names = (await caches.keys()).filter(own)
+    try {
+      const sources = await Promise.all(names.map(n => caches.open(n)))
+      await fill(await caches.open(cacheName), files, sources)
+    } catch (e) {
+      // Only remove this attempt, once all writes in the failed batch have settled.
+      if (!names.includes(cacheName)) await caches.delete(cacheName)
+      await broadcast(report('error', e.count ?? 0, e))
+      throw e
+    }
+  })())
 })
 
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
     const names = await caches.keys()
-    await Promise.all(names.filter(n => n.startsWith('scale-') && n !== cacheName).map(n => caches.delete(n)))
+    await Promise.all(names.filter(n => own(n) && n !== cacheName).map(n => caches.delete(n)))
     await self.clients.claim()
   })())
 })
 
 self.addEventListener('message', event => {
+  if (event.data === 'version') { event.ports[0].postMessage(cacheName); return }
   if (event.data !== 'check' && event.data !== 'repair') return
   event.waitUntil((async () => {
     const reply = result => event.ports[0].postMessage(result)
     try {
       const cache = await caches.open(cacheName)
-      const missing = async () => {
-        const urls = new Set((await cache.keys()).map(req => req.url))
-        return files.filter(file => !urls.has(new URL(file, self.location.origin).href))
+      const failures = []
+      await batches(files, async file => {
+        const reason = await problem(file, await cache.match(file))
+        if (reason) failures.push({file, reason})
+      })
+      if (failures.length && event.data === 'repair') {
+        await fill(cache, failures.map(e => e.file))
+        failures.length = 0
       }
-      let absent = await missing()
-      if (absent.length && event.data === 'repair') {
-        await fill(cache, absent)
-        absent = await missing()
-      }
-      reply(report(absent.length ? 'error' : 'ready', files.length - absent.length))
-    } catch { reply(report('error', 0)) }
+      reply(report(failures.length ? 'error' : 'ready', files.length - failures.length, failures[0]))
+    } catch (e) { reply(report('error', e.count ?? 0, e)) }
   })())
 })
 
@@ -58,6 +122,14 @@ self.addEventListener('fetch', event => {
   if (req.method !== 'GET' || url.origin !== self.location.origin) return
   const entry = req.mode === 'navigate' && ['/', '/index.html'].includes(url.pathname)
   const mapRetry = url.searchParams.has('mapRetry') && /^\/assets\/RegionMap-/.test(url.pathname)
-  const key = entry ? '/index.html' : mapRetry ? url.pathname : req.url
-  event.respondWith(caches.open(cacheName).then(async cache => (await cache.match(key)) ?? fetch(req)))
+  const file = entry ? '/index.html' : mapRetry ? url.pathname : url.pathname + url.search
+  if (!Object.hasOwn(hashes, file)) return
+  event.respondWith((async () => {
+    const cache = await caches.open(cacheName)
+    const saved = await cache.match(file)
+    if (saved && !await problem(file, saved)) return saved
+    const response = await download(file)
+    try { await cache.put(file, response.clone()) } catch { /* Still usable online. */ }
+    return response
+  })())
 })

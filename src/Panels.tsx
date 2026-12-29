@@ -1,11 +1,11 @@
 import { useState, useRef, useEffect, useLayoutEffect, type ReactNode } from 'react'
 import { ArrowRight, ArrowUpRight, Bookmark, Check, ChevronRight, Download, Globe2, MapPin, Orbit, Search, X } from 'lucide-react'
-import { measure, orbitRange, solarDomain, distance, hasSatellites, keyFor, lightTime, orbit, type Item } from './catalog'
+import { measure, orbitRange, solarDomain, distance, scaleDistance, hasSatellites, keyFor, lightTime, orbit, type Item } from './catalog'
 import { useLocale } from './locale'
 import { Globe } from './Solar'
 import { IconButton, colorVar } from './Controls'
 import { MA, ORIGIN, chart, periodFor, type Period } from './data/periods'
-import { AU_KM, DAY_MS, YEAR, eventTime, number, periodDates, years, absoluteTime, calendarMode, focusDate, frame, intersects, ruler, wholeSystem, type Domain, type Frame, type View } from './scale'
+import { AU_KM, DAY_MS, YEAR, eventTime, number, periodDates, years, absoluteTime, focusDate, frame, intersects, ruler, wholeSystem, type Domain, type Frame, type View } from './scale'
 import type { HistoryEvent } from './data/history'
 import { search, type Hit, type Band } from './search'
 import { Artwork, EventImage, ThumbnailLabel } from './Artwork'
@@ -50,7 +50,7 @@ export function Filters({ options, active, apply, counts }: {
       <button onClick={() => set(all ? [] : names)} aria-pressed={all} className="all">
         {t.all} <span className="check">{all && <Check />}</span>
       </button>
-      {names.map(key => <div key={key} className="filter-row"><button aria-label={options[key].title} aria-pressed={values.includes(key)} style={colorVar(options[key].color)}
+      {names.map(key => <div key={key} className="filter-row"><button aria-pressed={values.includes(key)} style={colorVar(options[key].color)}
         onClick={() => set(values.includes(key) ? values.filter(k => k !== key) : [...values, key])}>
         <i /><span>{options[key].title}</span> <small>{counts[key] ?? 0}</small> <span className="check">{values.includes(key) && <Check />}</span>
       </button><button className="only" onClick={() => set([key])} aria-label={t.only + ' · ' + options[key].title}>{t.only}</button></div>)}
@@ -59,7 +59,7 @@ export function Filters({ options, active, apply, counts }: {
     <p>{t.legend}</p>
     <div className="panel-actions">
       <button className="text-button" onClick={() => set(names)}>{t.reset}</button>
-      <button className="primary" onClick={() => apply(values)} disabled={!values.length} aria-label={t.apply} aria-description={total + ' ' + noun}>{t.show} {total} {noun}</button>
+      <button className="primary" onClick={() => apply(values)} disabled={!values.length} aria-description={t.apply}>{t.show} {total} {noun}</button>
     </div>
   </div>
 }
@@ -83,8 +83,8 @@ export function Result({ item, select, context, extra }: {
   </button>
 }
 
-export function Results({ items, select, title, mode, jump, context, system, current, shown, children, tour, filter }: {
-  items: Item[]; select: (item: Item) => void; title: string; mode: 'search' | 'list' | 'saved'; jump: (period: Band) => void
+export function Results({ items, select, title, mode, jump, context, system, current, shown, children, tour, filter, returning }: {
+  items: Item[]; select: (item: Item, order: string[]) => void; returning?: string; title: string; mode: 'search' | 'list' | 'saved'; jump: (period: Band) => void
   context?: Context; system?: Item[]; current: Item[]; shown?: number; children?: ReactNode; tour: (index: number) => void
   filter: (key?: string) => void
 }) {
@@ -93,6 +93,9 @@ export function Results({ items, select, title, mode, jump, context, system, cur
   const [value, set] = useState('')
   const [scope, setScope] = useState('everywhere')
   const [count, setCount] = useState(50)
+  const input = useRef<HTMLInputElement>(null)
+  const previous = useRef<string>(undefined)
+  const focusRow = useRef<number>(undefined)
   const rows = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     rows.current!.scrollTop = 0
@@ -101,14 +104,31 @@ export function Results({ items, select, title, mode, jump, context, system, cur
   const source = scope === 'window' ? current : scope === 'inSystem' ? system! :
     scope === 'everywhere' ? items : items.filter(item => ('age' in item ? 'history' : 'distances') === scope)
   const found = search(source, value, lang, mode === 'search' && ['history', 'everywhere'].includes(scope))
-  const choose = (hit: Hit) => hit.item ? select(hit.item) : jump(hit.band!)
+  useLayoutEffect(() => {
+    const id = previous.current
+    previous.current = returning
+    if (returning) return
+    const index = id ? found.findIndex(hit => hit.key === id) : focusRow.current
+    if (index == null || index < 0) return
+    if (index >= count) {
+      focusRow.current = index
+      setCount(index + 1)
+      return
+    }
+    focusRow.current = undefined
+    const row = rows.current?.querySelectorAll<HTMLButtonElement>('.result')[index]
+    row?.focus({preventScroll: true})
+    row?.scrollIntoView({block: 'nearest'})
+  }, [returning, count])
+  const openRow = (item: Item) => select(item, found.flatMap(hit => hit.item ? [hit.key] : []))
+  const choose = (hit: Hit) => hit.item ? openRow(hit.item) : jump(hit.band!)
   const groups = new Set<string>(source.map(i => 'age' in i ? i.category : i.kind))
   const themes = Object.entries({...kinds, ...categories}).filter(([key]) => groups.has(key))
   return <div className="pad catalog">
     <h2>{title}</h2>
     {children}
     {(mode === 'search' || items.length > 10 || system || value) && <label className="search-field">
-      <Search /><input type="search" aria-label={mode === 'search' ? t.search + ' · ' + t.brand : t.findInList + ' · ' + title}
+      <Search /><input ref={input} type="search" aria-label={mode === 'search' ? t.search + ' · ' + t.brand : t.findInList + ' · ' + title}
         placeholder={mode === 'search' ? t.find : t.findInList} value={value}
         onChange={e => set(e.target.value)} onKeyDown={e => {
           if (e.key !== 'Enter' || e.nativeEvent.isComposing) return
@@ -122,8 +142,9 @@ export function Results({ items, select, title, mode, jump, context, system, cur
           onClick={() => setScope(s)}>{t[s]}{system && ' · ' + (s === 'window' ? current : system).length}</button>)}
     </div>}
     {mode === 'search' && !value && <div className="quick">
-      {terms.map(term => <button key={term} onClick={() => set(term)}>{term}</button>)}
+      {terms.map(term => <button key={term} onClick={() => { set(term); input.current?.focus() }}>{term}</button>)}
     </div>}
+    {mode === 'search' && <small role="status">{t.total} · {found.length}{!found.length && ' · ' + t.noResults}</small>}
     {mode === 'list' && <details className="legend">
       <summary>{shown != null && !value && scope !== 'inSystem' ? t.showing + ' ' + shown + ' ' + t.of : t.total} {found.length}</summary>
       <p>{t.legend}</p>
@@ -137,12 +158,12 @@ export function Results({ items, select, title, mode, jump, context, system, cur
         <button onClick={() => tour(1)}>{lang === 'ru' ? '«Вояджер-1» → гелиопауза → аппарат' : 'Voyager 1 → heliopause → spacecraft'}</button>
       </div>}
       {found.slice(0, count).map(hit => hit.item ?
-        <Result key={hit.key} item={hit.item} select={select} context={context} extra={hit.extra} /> :
+        <Result key={hit.key} item={hit.item} select={openRow} context={mode === 'list' || scope === 'window' ? context : undefined} extra={hit.extra} /> :
         <button className="result" key={hit.key} onClick={() => choose(hit)}>
           <img className="thumb" src={'/scenes/' + periodFor(hit.band!.start).image + '.webp'} alt="" />
           <span><b>{hit.title}</b><small>{hit.extra}</small></span><ChevronRight />
         </button>)}
-      {found.length > count && <button className="text-button more" onClick={() => setCount(count + 50)}>{t.more} · {found.length - count}</button>}
+      {found.length > count && <button className="text-button more" onClick={() => { focusRow.current = count; setCount(count + 50) }}>{t.more} · {found.length - count}</button>}
       {!found.length && <div className="nothing">{mode === 'saved' && !items.length
         ? <><Bookmark /><p>{t.noBookmarks}</p></>
         : value ? t.noResults : t.noItems}</div>}
@@ -186,7 +207,11 @@ function Comparison({ a, b }: { a: Item; b: Item }) {
   let text = t.incomparable
   if ('age' in a && 'age' in b) {
     const gap = Math.max(a.endAge ?? a.age, b.endAge ?? b.age) - Math.min(a.age, b.age)
-    text = gap <= 0 ? t.intersection : t.gap + ' · ' + (gap < 1 ? number(gap * YEAR, 0, lang) + ' ' + t.days : years(gap, lang))
+    const estimated = [a,b].some(e => e.uncertain || e.approximate || (!e.date && e.age > 0))
+    if (estimated) {
+      const rounded = Number(gap.toPrecision(2))
+      text = gap <= 0 ? t.possibleOverlap : t.minGap + ' · ' + (gap < 1 ? t.lessYear : years(Math.round(rounded), lang))
+    } else text = gap <= 0 ? t.intersection : t.gap + ' · ' + number(gap * YEAR, 0, lang) + ' ' + t.days
   } else if ('kind' in a && 'kind' in b && measure(a) === measure(b) && a.parent === b.parent &&
     ['axis', 'barycenter'].includes(measure(a))) {
     text = t.difference + ' · ' + distance(Math.abs(a.au - b.au), true, lang) + ' · ' +
@@ -199,14 +224,18 @@ function Comparison({ a, b }: { a: Item; b: Item }) {
   </section>
 }
 
-export function Info({ item: it, connections, locate, bookmark, saved, system, back, close, place, compare, first, link, collection, spread, toggle }: {
-  item: Item; connections: Item[]; locate: (item: Item) => void; bookmark: () => void; saved: boolean; system: (id: string) => void
+export function Info({ item: it, connections, locate, bookmark, saved, system, back, close, place, compare, first, link, pair, collection, readable, page, spread, toggle }: {
+  item: Item; connections: Item[]; locate: (item: Item, whole?: boolean) => void; bookmark: () => void; saved: boolean; system: (id: string) => void
   back?: () => void; close: () => void; place: () => void; compare: () => void; first?: Item; link: string; collection: string
+  readable: boolean; pair?: string; page?: { position: number; count: number; browse: (i: number) => void }
   spread: boolean; toggle: () => void
 }) {
   const { lang, t, categories, kinds, byId, periods } = useLocale()
   const [large, enlarge] = useState(false)
   const [copy, setCopy] = useState('')
+  async function share(url: string) {
+    try { await navigator.clipboard.writeText(url); setCopy(t.copied) } catch { setCopy(url) }
+  }
   const event = 'age' in it
   const theme = event ? categories[it.category] : kinds[it.kind]
   const parent = !event && it.parent ? byId.get(it.parent) : undefined
@@ -216,18 +245,23 @@ export function Info({ item: it, connections, locate, bookmark, saved, system, b
   return <>
     <div className="detail-bar">
       {back && <button className="text-button" aria-label={t.backResults} onClick={back}>← {t.backResults}</button>}
-      <small>{collection}</small>
-      <IconButton label={saved ? t.removeBookmark : t.addBookmark} action={bookmark} active={saved} className="save">
+      <small title={collection}>{collection}</small>
+      <IconButton label={saved ? t.removeBookmark : t.addBookmark} action={bookmark} disabled={!readable} active={saved} className="save">
         <Bookmark fill={saved ? 'currentColor' : 'none'} />
       </IconButton>
       <IconButton label={t.close} className="close" action={close}><X /></IconButton>
     </div>
+    {page && page.count > 1 && <div className="result-nav">
+      <button className="text-button" disabled={!page.position} onClick={() => page.browse(page.position - 1)}>← {t.previousResult}</button>
+      <span>{page.position + 1}/{page.count}</span>
+      <button className="text-button" disabled={page.position + 1 >= page.count} onClick={() => page.browse(page.position + 1)}>{t.nextResult} →</button>
+    </div>}
     <Artwork item={it} large={large} enlarge={() => enlarge(!large)} />
     <div className="pad detail" style={colorVar(theme.color)}>
       <div className="section-name">◆ {theme.title}</div>
       <h2>{it.title}</h2>
       <div className="detail-time">{event ? eventTime(it, lang) : (parent ? parent.title + ' · ' : '') + orbit(it, lang)}</div>
-      {event ? <small>{it.approximate ? t.approxYear : it.month ? t.uncertainMonth : it.year ? t.uncertainYear : it.endAge !== undefined ? t.duration : it.date || it.age === 0 ? t.exactDate : t.estimate}</small> :
+      {event ? <small>{it.uncertain && !it.year ? t.uncertainRange : it.approximate ? t.approxYear : it.month ? t.uncertainMonth : it.year && !it.endYear ? t.uncertainYear : it.endAge !== undefined ? t.duration : it.date || it.age === 0 ? t.exactDate : t.estimate}</small> :
         <small>{t[measure(it)]}</small>}
       {event && boundary && <p>{t.boundary} · {boundary.short} / {periodFor(it.age, lang).short}</p>}
       {event && it.location && <button className="place" onClick={place}><MapPin />{it.location} · {t.place}</button>}
@@ -242,6 +276,20 @@ export function Info({ item: it, connections, locate, bookmark, saved, system, b
         {it.discoveryYear && <><dt>{t.discovered}</dt><dd><a href="https://ssd.jpl.nasa.gov/sats/discovery.html" target="_blank" rel="noreferrer">{it.discoveryYear} · JPL</a></dd></>}
         {it.au > 0 && <><dt>{t.lightTravel}</dt><dd>{it.id === 'mk2' && '≥ '}{lightTime(it.au, lang)}{it.toAu ? ' – ' + lightTime(it.toAu, lang) : ''}</dd></>}
       </dl>}
+      {!event && it.discoveryYear && <p><small>{t.observed}</small></p>}
+      {!event && it.circular && <p>
+        <a href="https://www.iau.org/IAU/IAU/News/Ann2026/MPC-New-Moons-Saturn-Jupiter.aspx" target="_blank" rel="noreferrer">{t.announced} · 2026-03-26</a>
+        {' · '}<a href={'https://' + (it.circular === '14' ? '' : 'www.') + 'minorplanetcenter.net/mpec/K26/K26F' + it.circular + '.html'} target="_blank" rel="noreferrer">MPEC 2026-F{it.circular}</a>
+      </p>}
+      {!event && it.horizons && <details>
+        <summary>{t.probeMethod}</summary>
+        <p>2026-12-29 00:00 TDB · {t.center} · {byId.get('sun')!.title} (500@10)<br/>
+          {t.probeCode} · {it.horizons} · VECTORS 6 · RG ({t.au})</p>
+        <a href={'https://ssd.jpl.nasa.gov/api/horizons.api?' + new URLSearchParams({
+          format: 'text', COMMAND: String(it.horizons), CENTER: '500@10', EPHEM_TYPE: 'VECTORS',
+          TIME_TYPE: 'TDB', TLIST: "'2026-12-29 00:00'", OUT_UNITS: 'AU-D', VEC_TABLE: '6',
+        })} target="_blank" rel="noreferrer">{t.request} <ArrowUpRight /></a>
+      </details>}
       {!event && range && <>
         <button className="text-button" aria-pressed={spread} onClick={toggle}>{t.spread} · {spread ? '✓' : '+'}</button>
         {spread && <div className="range-note">
@@ -256,13 +304,13 @@ export function Info({ item: it, connections, locate, bookmark, saved, system, b
       </div>
       <div className="panel-actions">
         {!event && hasSatellites.has(it.id) && <button className="text-button" onClick={() => system(it.id)}><Orbit />{t.openSystem}</button>}
+        {event && it.endAge !== undefined && <button className="text-button" onClick={() => locate(it, true)}>{t.wholeInterval}</button>}
         <button className="primary" onClick={() => locate(it)}>{event ? t.onTimeline : t.onScale} <ArrowRight /></button>
       </div>
       <div className="panel-actions">
         <button className="text-button" onClick={compare}>{t.compare}</button>
-        <button className="text-button" onClick={async () => {
-          try { await navigator.clipboard.writeText(link); setCopy(t.copied) } catch { setCopy(link) }
-        }}>{t.copy}</button>
+        <button className="text-button" onClick={() => share(link)}>{t.copy}</button>
+        {pair && <button className="text-button" onClick={() => share(pair)}>{t.sharePair}</button>}
       </div>
       {copy && <p className="copy" role="status">{copy}</p>}
       {connections.length > 0 && <>
@@ -286,8 +334,8 @@ export function Systems({ select }: { select: (id: string) => void }) {
   </div>
 }
 
-export function Scales({ space, view, change, preset, today, parent, periodsMenu, km, span, domain, width }: {
-  space: boolean; view: Frame; change: (v: View, day?: number) => void; preset: (v: View) => void; today: number; parent?: string; periodsMenu: () => void
+export function Scales({ estimate, space, view, change, preset, today, parent, periodsMenu, km, span, domain, width }: {
+  estimate: boolean; space: boolean; view: Frame; change: (v: View, day?: number) => void; preset: (v: View) => void; today: number; parent?: string; periodsMenu: () => void
   km: boolean; span: boolean; domain: Domain; width: number
 }) {
   const { t, lang, solarViews, byId } = useLocale()
@@ -298,14 +346,14 @@ export function Scales({ space, view, change, preset, today, parent, periodsMenu
   ]
   const [size, setSize] = useState(span)
   const iso = (ms: number) => new Date(ms).toISOString().slice(0, 10)
-  const [date, setDate] = useState(!space && calendarMode({ ...view, span: 1 }, today) ? iso(absoluteTime(-view.focus, today)) : '')
+  const [date, setDate] = useState(!space && absoluteTime(-view.focus, today) >= Date.parse('0001-01-01') ? iso(absoluteTime(-view.focus, today)) : '')
   const factor = space && km ? AU_KM : 1
   const max = space ? Number((domain.max * factor).toPrecision(15)) : ORIGIN
   const [offset, setOffset] = useState(String(Number((Math.abs(view.focus) * factor).toPrecision(15))))
   const [invalid, setInvalid] = useState(false)
   const unit = space ? (km ? t.km : t.au) : t.yearsAgo
   const label = space ? t.distance + ' · ' + unit : unit
-  const fmt = (n: number) => space ? distance(n, km, lang) : focusDate(-n, view.span, today, lang)
+  const fmt = (n: number) => space ? scaleDistance(n, step, km, lang) : focusDate(-n, view.span, today, lang)
   const { step } = ruler(view, width, today, space ? 1 / factor : undefined, lang)
   return <div className="pad scales">
     <h2>{t.scale}</h2>
@@ -316,6 +364,7 @@ export function Scales({ space, view, change, preset, today, parent, periodsMenu
     {!size ? <>
       {!space && <>
         <p>{t.toDate}</p>
+        {estimate && <small>{t.calculatedDate}</small>}
         <form onSubmit={e => { e.preventDefault(); change({ focus: (Date.parse(date) - today) / DAY_MS / YEAR, span: 30 / YEAR }, Date.parse(date)) }}>
           <input type="date" aria-label={t.calendarDate} min="0001-01-01" max={iso(today)} value={date} required onChange={e => setDate(e.target.value)} />
           <button className="primary" title={t.toDate}><ArrowRight /></button>
@@ -335,7 +384,7 @@ export function Scales({ space, view, change, preset, today, parent, periodsMenu
       </form>
       <p id="range" role={invalid ? 'alert' : undefined}>{t.range} · 0 – {max.toLocaleString(lang, {maximumSignificantDigits: 15})} {unit}</p>
     </> : <>
-      <p>{fmt(view.start)} – {fmt(view.end)}<br/>{t.step} · {space ? distance(step, km, lang) : step < 1 ? number(step * YEAR, 2, lang) + ' ' + t.days : years(step, lang)}</p>
+      <p>{fmt(view.start)} – {fmt(view.end)}<br/>{t.step} · {space ? scaleDistance(step, step, km, lang) : step < 1 ? number(step * YEAR, 2, lang) + ' ' + t.days : years(step, lang)}</p>
       {space ? <>
         {parent && <button className="text-button" onClick={() => change(wholeSystem(domain))}>{t.wholeSystem} · {byId.get(parent)?.title}</button>}
         {solarViews.map(v => {

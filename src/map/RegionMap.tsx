@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { Check, Earth, Hand, MapPin, Minus, Plus, Scan, SquareDashed, X } from 'lucide-react'
 import { box, contains, fit, maxZoom, transform, world, type Bounds, type Position, type View } from './bounds'
 import { Frame, Geography, groupPoints, type MapPoint, type Size } from './Geography'
@@ -11,6 +11,7 @@ interface RegionMapProps {
   points: MapPoint[]
   value: Bounds | null
   place?: string
+  spanLabel?: string
   detailItem: (id: string) => void
   locate: (id: string) => void
   nearest?: () => void
@@ -27,6 +28,7 @@ const presets: Bounds[] = [
   { label: 'oceania', west: 110, east: -130, north: 10, south: -49 },
 ]
 
+const fields = ['south','west','north','east'] as const
 const center = { x: 0.5, y: 0.5 }
 type Mode = 'select' | 'move' | 'corners'
 interface Gesture {
@@ -53,8 +55,13 @@ function pinch(contacts: Map<number, Position>, size: Size) {
   }
 }
 
-export default function RegionMap({ points, value, onApply, onClose, place, detailItem, locate, nearest }: RegionMapProps) {
-  const { t } = useLocale()
+export default function RegionMap({ points, value, onApply, onClose, place, spanLabel, detailItem, locate, nearest }: RegionMapProps) {
+  const { t, lang } = useLocale()
+  const [invalid, setInvalid] = useState(false)
+  const [editing, setEditing] = useState(false)
+  const coordinateBox = useRef<HTMLDetailsElement>(null)
+  const list = useRef<HTMLDivElement>(null)
+  const fromMarker = useRef<HTMLButtonElement>(null)
   const pin = points.find(p => p.id === place)
   const [view, setView] = useState(() => pin ? transform({ lon: pin.lon, lat: pin.lat, zoom: 6 }, center, center) : fit(value))
   const [cursor, setCursor] = useState(center)
@@ -72,7 +79,18 @@ export default function RegionMap({ points, value, onApply, onClose, place, deta
   const groups = useMemo(() => groupPoints(view, size, [...points].sort((a, b) => Number(inside(b)) - Number(inside(a)))), [view, size, points, bounds])
   const active = groups.find(group => group.points.some(p => p.id === detail))
 
+  useLayoutEffect(() => {
+    if (detail && fromMarker.current) list.current?.querySelector('button')?.focus()
+  }, [detail])
+
+  function coordinates(pos: Position) {
+    const {north, west} = box(view, pos, pos)
+    return north.toFixed(4) + '°, ' + west.toFixed(4) + '°'
+  }
   function changeMode(next: Mode) {
+    setEditing(false)
+    setInvalid(false)
+    if (coordinateBox.current) coordinateBox.current.open = false
     setMode(next)
     setDraft(null)
     setCorner(undefined)
@@ -153,6 +171,7 @@ export default function RegionMap({ points, value, onApply, onClose, place, deta
       const pos = position(event.currentTarget, event)
       const dx = Math.abs(g.start.x - pos.x) * size.width
       const dy = Math.abs(g.start.y - pos.y) * size.height
+      fromMarker.current = null
       if (g.mode === 'corners') mark(pos)
       else if (dx < 5 && dy < 5) setDetail(g.marker)
       else if (g.mode === 'select' && dx >= 3 && dy >= 3) setSelection(box(g.view, g.start, pos))
@@ -170,6 +189,7 @@ export default function RegionMap({ points, value, onApply, onClose, place, deta
   }
 
   function keyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.ctrlKey || event.metaKey || event.altKey || event.nativeEvent.isComposing) return
     if (mode === 'corners' && event.target === surface.current) {
       const step = event.shiftKey ? .1 : .01
       const x = event.key === 'ArrowLeft' ? -step : event.key === 'ArrowRight' ? step : 0
@@ -229,7 +249,7 @@ export default function RegionMap({ points, value, onApply, onClose, place, deta
       </div>
       <div className="region-map-stage">
         <div ref={surface} className="region-map-surface" data-mode={mode} tabIndex={0} role="group"
-          aria-label={t.mapKeys}
+          aria-label={mode === 'corners' ? t.corners : t.mapKeys} aria-describedby={mode === 'corners' ? 'map-instructions' : undefined}
           onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerEnd}
           onPointerCancel={pointerEnd} onKeyDown={keyDown}>
           <Geography view={view} size={size} groups={groups} />
@@ -244,35 +264,79 @@ export default function RegionMap({ points, value, onApply, onClose, place, deta
               <button type="button" className="region-map-point" data-marker={id} key={id}
                 data-outside={!count} aria-expanded={active === group}
                 aria-label={count + ' ' + t.of + ' ' + total + ' · ' + group.points.map(p => p.title).join(', ')}
-                onClick={event => { if (!event.detail) setDetail(id) }}
+                onClick={event => {
+                  if (!event.detail) { fromMarker.current = event.currentTarget; setDetail(id) }
+                }}
                 style={{ left: 100 * group.x + '%', top: 100 * group.y + '%' }}>
                 <span>{count && count < total ? count + '/' + total : total > 1 ? total : null}</span>
               </button>
             )
           })}
         </div>
-        {active && <div className="region-map-detail" role="status">
+        {active && <div className="region-map-detail" ref={list}>
           <div>{active.points.map(p => (
             <div key={p.id} data-outside={!inside(p)}>
               <button onClick={() => detailItem(p.id)}><MapPin size={14} />{p.title} · {p.caption}{!inside(p) && ' · ' + t.outside}</button>
               <button className="text-button" onClick={() => locate(p.id)}>{t.onTimeline}</button>
+              <small>{p.location} <a href={p.source ?? p.reference} target="_blank" rel="noreferrer">{p.source ? t.coordinateSource : t.placeSource}</a></small>
             </div>
           ))}</div>
-          <button type="button" className="region-map-icon" onClick={() => setDetail(undefined)} aria-label={t.hideNames}><X size={17} /></button>
+          <button type="button" className="region-map-icon" onClick={() => {
+            setDetail(undefined)
+            if (fromMarker.current?.isConnected) fromMarker.current.focus()
+            else surface.current?.focus()
+            fromMarker.current = null
+          }} aria-label={t.hideNames}><X size={17} /></button>
         </div>}
       </div>
       <div className="region-map-note">
-        <span aria-live="polite">{mode === 'corners' ? (corner ? t.secondCorner : t.firstCorner) : mode === 'select' ? t.mapDraw : t.mapDrag} {t.mapTap}</span>
+        <span aria-live="polite" id="map-instructions">
+          {mode === 'corners' ? <>
+            {t.corners} · {corner && t.confirmed + ' · ' + coordinates(corner) + '. '}
+            {corner ? t.secondCorner : t.firstCorner} · {t.cursorPosition} · {coordinates(cursor)}
+          </> : mode === 'select' ? t.mapDraw : t.mapDrag} {t.mapTap}
+        </span>
         <span>{t.modern} · Natural Earth</span>
       </div>
       <div className="region-map-footer">
         <div aria-live="polite">
+          {spanLabel && <span>{spanLabel}</span>}
           <strong>{bounds ? t.box + ' · ' + t[bounds.label] : t.world}</strong>
+          {bounds && <span>{fields.map(k => t[k] + ' ' + bounds[k].toLocaleString(lang, {maximumFractionDigits:6}) + '°').join(' · ')}</span>}
           {!points.length && nearest && <button className="text-button" onClick={nearest}>{t.nearestPlace}</button>}
           <span>{points.length ? t.mapped + ' · ' + points.filter(inside).length + ' ' + t.of + ' ' + points.length : t.unmapped}</span>
         </div>
-        {!place && <button type="button" className="region-map-apply" onClick={() => onApply(selection)}><Check size={18} />{t.apply}</button>}
+        <button type="button" className={'region-map-apply' + (place ? ' filter-place' : '')}
+          disabled={!!corner || !!draft || editing || (!!place && !bounds)} onClick={() => onApply(bounds)}>
+          <Check size={18} />{place ? t.applyPlace : t.apply}
+        </button>
       </div>
+      <details className="region-map-coordinates" ref={coordinateBox} onToggle={e => {
+        if (!e.currentTarget.open) {
+          e.currentTarget.querySelector('form')?.reset()
+          setEditing(false)
+          setInvalid(false)
+        }
+      }}>
+        <summary>{t.coordinates}</summary>
+        <p>{t.limits}</p>
+        <form key={JSON.stringify(selection)} onChange={() => { setEditing(true); setInvalid(false) }} onSubmit={e => {
+          e.preventDefault()
+          const data = new FormData(e.currentTarget)
+          const [south,west,north,east] = fields.map(k => Number(data.get(k)))
+          if (south >= north || west === east || (west === 180 && east === -180)) { setInvalid(true); return }
+          choose({south, west, north, east, label:'customRegion'})
+          surface.current?.focus()
+        }}>
+          {fields.map(k => {
+            const limit = k === 'south' || k === 'north' ? 90 : 180
+            return <label key={k}>{t[k]}<input name={k} type="number" step="any" min={-limit} max={limit}
+              required defaultValue={selection?.[k]} /></label>
+          })}
+          <button className="text-button">{t.preview}</button>
+        </form>
+        {invalid && <p role="alert">{t.checkBounds}</p>}
+      </details>
     </div>
   )
 }

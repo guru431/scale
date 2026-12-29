@@ -36,8 +36,9 @@ function calendarBands(view: Frame, today: number, lang: Language) {
   while (toAge(cursor) >= -view.end) {
     const year = cursor.getUTCFullYear()
     const century = (year - 1) / 100
-    const name = year < 1 ? cursor.toLocaleDateString(lang, { timeZone: 'UTC', era: 'short', year: 'numeric', ...(step ? {} : { month: 'long' }) })
-      : step === 100 ? centuryName(century + 1, lang) : step === 1 ? year + (lang === 'ru' ? ' год' : '')
+    const name = step === 100 ? (year < 1 ? centuryName(-century, lang) + (lang === 'en' ? ' BCE' : ' до н. э.') : centuryName(century + 1, lang))
+      : year < 1 ? cursor.toLocaleDateString(lang, { timeZone: 'UTC', era: 'short', year: 'numeric', ...(step ? {} : { month: 'long' }) })
+      : step === 1 ? year + (lang === 'ru' ? ' год' : '')
       : cursor.toLocaleDateString(lang, { month: 'long', year: 'numeric', timeZone: 'UTC' }).replace(/ г\.$/, '')
     const title = name[0].toUpperCase() + name.slice(1)
     const index = step ? Math.floor((year - 1) / step) : cursor.getUTCMonth()
@@ -45,7 +46,7 @@ function calendarBands(view: Frame, today: number, lang: Language) {
     if (step) cursor.setUTCFullYear(year + step)
     else cursor.setUTCMonth(cursor.getUTCMonth() + 1)
     const end = Math.max(0, toAge(cursor))
-    bands.push({ start: age, end, title, short: step === 1 && year > 0 ? String(year) : title, color: tints[(index % 4 + 4) % 4] })
+    bands.push({ start: age, end, currentDay: toAge(cursor) < 0, title, short: step === 1 && year > 0 ? String(year) : title, color: tints[(index % 4 + 4) % 4] })
   }
   return bands
 }

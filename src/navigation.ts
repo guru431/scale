@@ -21,18 +21,20 @@ export function useNavigation(view: Frame, domain: Domain, change: (v: View) => 
   const points = useRef(new Map<number, Point>())
   const dragged = useRef(false)
   const origin = useRef(0)
-  const latest = useRef({ view, domain })
-  latest.current = { view, domain }
+  const latest = useRef({ view, domain, change })
+  latest.current = { view, domain, change }
+  const dragFocus = useRef(0)
 
   function go(next: View) {
     const value = limit(next, domain)
-    latest.current = { view: { ...view, ...value }, domain }
-    change(value)
+    latest.current.view = { ...latest.current.view, ...value }
+    latest.current.change(value)
   }
 
   useEffect(() => {
     const node = element.current
     if (!node || blocked) return
+    let scroll: { time: number; focus: number; span: number } | undefined
     const wheel = (e: WheelEvent) => {
       if ((e.target as Element).closest('[data-controls]') || (document.documentElement.scrollHeight > innerHeight && !(e.target as Element).closest('.diagram, .ruler, .events'))) return
       e.preventDefault()
@@ -40,8 +42,12 @@ export function useNavigation(view: Frame, domain: Domain, change: (v: View) => 
       const scale = e.deltaMode === 1 ? 17 : 1
       if (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
         const dx = (e.shiftKey ? e.deltaY || e.deltaX : e.deltaX) * scale
-        go({ focus: f.focus + f.span * dx / node.clientWidth, span: f.span })
+        const start = scroll && scroll.span === f.span && e.timeStamp - scroll.time < 250 ? scroll.focus : f.focus
+        const focus = clamp(start + f.span * dx / node.clientWidth, d.min, d.max)
+        scroll = { time:e.timeStamp, focus, span:f.span }
+        go({ focus, span: f.span })
       } else {
+        scroll = undefined
         const factor = Math.exp(clamp(e.deltaY * scale * (e.ctrlKey ? 0.016 : 0.0037), -1, 1))
         go(zoom(f, d, factor, (e.clientX - node.getBoundingClientRect().left) / node.clientWidth))
       }
@@ -49,6 +55,7 @@ export function useNavigation(view: Frame, domain: Domain, change: (v: View) => 
     const key = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey || e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.isComposing) return
       const { view: f, domain: d } = latest.current
+      scroll = undefined
       const inc = f.span * (e.shiftKey ? 0.5 : 0.1)
       switch (e.key) {
         case 'ArrowLeft': go({ ...f, focus: f.focus - inc }); break
@@ -68,7 +75,7 @@ export function useNavigation(view: Frame, domain: Domain, change: (v: View) => 
       window.removeEventListener('keydown', key)
       points.current.clear()
     }
-  }, [blocked, domain.min, domain.max, domain.minSpan, change])
+  }, [blocked, domain.min, domain.max, domain.minSpan])
 
   function down(e: ReactPointerEvent<HTMLElement>) {
     if (e.button !== 0 || (e.target as Element).closest('[data-controls]')) return
@@ -76,6 +83,7 @@ export function useNavigation(view: Frame, domain: Domain, change: (v: View) => 
     if (!active.size) {
       dragged.current = false
       origin.current = e.clientX
+      dragFocus.current = latest.current.view.focus
     }
     if (active.size >= 2) return
     active.set(e.pointerId, { x: e.clientX, y: e.clientY })
@@ -100,12 +108,17 @@ export function useNavigation(view: Frame, domain: Domain, change: (v: View) => 
       const next = zoom(f, domain, factor, midpoint(prev, other) / width)
       go({ focus: next.focus + (prev.x - now.x) / 2 / width * next.span, span: next.span })
     } else {
-      go({ focus: f.focus + (prev.x - now.x) / width * f.span, span: f.span })
+      go({ focus: dragFocus.current + (origin.current - now.x) / width * f.span, span: f.span })
     }
   }
 
   function end(e: ReactPointerEvent) {
     points.current.delete(e.pointerId)
+    const rest = points.current.values().next().value
+    if (rest) {
+      origin.current = rest.x
+      dragFocus.current = latest.current.view.focus
+    }
   }
 
   function click(e: MouseEvent) {

@@ -63,9 +63,9 @@ export function periodDates({ start, end }: Pick<Period, 'start' | 'end'>, lang:
   return range + ' ' + unit + (lang === 'en' ? ' years ago' : ' лет назад')
 }
 
-const firstCE = Date.parse('0001-01-01')
+const firstCalendar = Date.parse('-001999-01-01')
 export function calendarMode(view: View, today: number) {
-  return view.span <= 1800 && -view.focus <= (today - firstCE) / DAY_MS / YEAR
+  return view.span <= 1800 && -view.focus <= (today - firstCalendar) / DAY_MS / YEAR
 }
 
 export function intersects(e: HistoryEvent, start: number, end: number, period = false) {
@@ -78,8 +78,10 @@ export function nearest(items: HistoryEvent[], focus: number) {
 }
 
 function calendarDate(ms: number, lang: Language) {
-  return new Date(ms).toLocaleDateString(lang, {
+  const date = new Date(ms)
+  return date.toLocaleDateString(lang, {
     day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC',
+    ...(date.getUTCFullYear() < 1 ? {era:'short'} : {}),
   }).replace(/ г\.$/, '')
 }
 
@@ -90,6 +92,12 @@ export function absoluteTime(age: number, today: number) {
 export function focusDate(age: number, span: number, today: number, lang: Language = 'ru') {
   if (age < 0.5 / YEAR) return words[lang].today
   if (calendarMode({ focus: -age, span }, today)) return calendarDate(absoluteTime(age, today), lang)
+  if (span < 1 && age >= MA && age !== Math.round(age)) {
+    const base = Math.round(age)
+    const days = (base - age) * YEAR
+    return years(base, lang) + (lang === 'en' ? ' ago ' : ' назад ') +
+      (days > 0 ? '+' : '−') + number(Math.abs(days), 2, lang) + ' ' + words[lang].days
+  }
   const [unit, suffix] = ageUnit(age, lang)
   const precision = clamp(Math.ceil(Math.log10(unit / span)) + 2, 0, 11)
   const n = Math.round(age / unit * 10 ** precision) / 10 ** precision
@@ -101,7 +109,7 @@ export function normalizeDates(e: HistoryEvent, today: number): HistoryEvent {
   const since = (date: string) => (today - Date.parse(date)) / DAY_MS / YEAR
   const edge = (year: number, last = false) => {
     const date = new Date(0)
-    date.setUTCFullYear(year, last ? e.month ?? 12 : (e.month ?? 1) - 1, last ? 0 : 1)
+    date.setUTCFullYear(e.era === 'BCE' ? 1 - year : year, last ? e.month ?? 12 : (e.month ?? 1) - 1, last ? 0 : 1)
     return (today - date.getTime()) / DAY_MS / YEAR
   }
   return {
@@ -117,7 +125,7 @@ export function eventTime(e: HistoryEvent, lang: Language = 'ru') {
     date.setUTCFullYear(e.year, e.month - 1, 1)
     return date.toLocaleDateString(lang, { month: 'long', year: 'numeric', timeZone: 'UTC' })
   }
-  if (e.year) return (e.approximate ? (lang === 'en' ? 'c. ' : 'около ') : '') + e.year + (e.endYear ? '–' + e.endYear : '') + (lang === 'en' ? ' CE' : ' г.')
+  if (e.year) return (e.approximate ? (lang === 'en' ? 'c. ' : 'около ') : '') + e.year + (e.endYear ? '–' + e.endYear : '') + (e.era === 'BCE' ? (lang === 'en' ? ' BCE' : ' г. до н. э.') : lang === 'en' ? ' CE' : ' г.')
   if (e.age === 0) return words[lang].today
   if (lang === 'en' && e.endAge !== undefined) {
     const [base] = ageUnit(e.age, lang)
@@ -148,10 +156,14 @@ export function ruler(f: Frame, width: number, today: number, distanceUnit?: num
     const year = new Date(absoluteTime(-f.start, today)).getUTCFullYear()
     const step = Math.max(1, stepFor(f.span / count))
     const minor = Math.max(1, step >= 10 ? step / 10 : 1)
-    for (let y = Math.max(minor, Math.floor(year / step) * step); y <= year + f.span + 1; y += minor) {
-      const ms = Date.parse(String(y).padStart(4, '0') + '-01-01')
-      const at = (ms - today) / DAY_MS / YEAR
-      if (at >= f.start && at <= f.end) ticks.push({ at, label: y % step === 0 ? String(y) : undefined })
+    for (let y = year; y <= year + f.span + 1; y++) {
+      const n = y < 1 ? 1 - y : y
+      if (n % minor) continue
+      const date = new Date(0)
+      date.setUTCFullYear(y, 0, 1)
+      const at = (date.getTime() - today) / DAY_MS / YEAR
+      const label = String(n) + (y < 1 ? lang === 'en' ? ' BCE' : ' до н. э.' : '')
+      if (at >= f.start && at <= f.end) ticks.push({ at, label: n % step === 0 ? label : undefined })
     }
     return { ticks, step, unit: lang === 'en' ? 'year' : 'год' }
   }

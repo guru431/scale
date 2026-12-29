@@ -6,7 +6,7 @@
 
 These PNGs come from the local production build. [The English page](../../README.md#gallery) uses `en/` and [the Russian page](../../README.ru.md#галерея) uses this directory. The script replaces all 14 files. Check for local changes first.
 
-Use Node.js 24+ and npm in the repository root. Start a preview in one terminal. Skip the Chromium installation if the browser is already available.
+Use Node.js 24.x or ≥26 and npm in the repository root. Start a preview in one terminal. Skip the Chromium installation if the browser is already available.
 
 ```sh
 npm ci
@@ -27,7 +27,7 @@ The script uses fresh Chromium contexts, the bundled atlas and fictional browsin
 
 Снимки сделаны на локальной сборке для размещения. [Русская страница](../../README.ru.md#галерея) использует PNG из этого каталога, [английская](../../README.md#gallery) — из `en/`. Скрипт заменит все 14 файлов. Сначала проверьте, нет ли в них чужих правок.
 
-Из корня проекта с Node.js 24+ и npm выполните [команды выше](#english). Если Chromium уже установлен, пропустите его установку. Для Windows есть [вариант с локальным браузером](../../README.ru.md#проверки). Оставьте `npm run preview` на `http://127.0.0.1:4173/` и запустите `node docs/screenshots/capture.mjs` во втором терминале из того же каталога.
+Из корня проекта с Node.js 24.x или ≥26 и npm выполните [команды выше](#english). Если Chromium уже установлен, пропустите его установку. Для Windows есть [вариант с локальным браузером](../../README.ru.md#проверки). Оставьте `npm run preview` на `http://127.0.0.1:4173/` и запустите `node docs/screenshots/capture.mjs` во втором терминале из того же каталога.
 
 Скрипт открывает встроенный каталог в чистых сеансах Chromium и создаёт две тестовые закладки через интерфейс. Время зафиксировано на 29 декабря 2026 года, 12:00 UTC, часовой пояс браузера — Europe/Moscow. Перед съёмкой скрипт дожидается активации service worker, отключает сеть и перезагружает страницу. Личные профили и внешние аккаунты не используются.
 

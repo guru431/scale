@@ -74,7 +74,7 @@ function createCatalog(lang: Language) {
     if (!parent) return { objects: bodies.filter(b => !b.parent), domain: solarDomain, initial: startSolar }
     const center = byId.get(parent)!
     const moons = satellites(parent)
-    const max = Math.max(...moons.map(b => b.toAu ?? b.au)) * 1.1
+    const max = Math.max(...moons.map(b => orbitRange(b)?.[1] ?? b.toAu ?? b.au)) * 1.1
     const domain = { min: 0, max, minSpan: Math.min(solarDomain.minSpan, max / 20) }
     const major = moons.filter(b => b.kind === 'moon' && b.rank <= 2)
     const span = major.length && moons.length > 10 ? Math.max(...major.map(b => b.au)) * 1.1 : max
@@ -94,7 +94,7 @@ export const catalogs = { ru: createCatalog('ru'), en: createCatalog('en') }
 export function measure(b: SolarObject) {
   if (b.id === 'mk2') return 'projection'
   if (b.id === 's-2009-s1') return 'observation'
-  if (['charon', 'antiope-b', 'menoetius', 'vanth'].includes(b.id)) return 'relative'
+  if (b.relative) return 'relative'
   if (b.parent === 'pluto') return 'barycenter'
   if (b.kind === 'probe' || b.kind === 'star' || b.kind === 'region') return 'distance'
   return 'axis'
@@ -111,6 +111,12 @@ export function compactDistance(au: number, km: boolean, lang: Language) {
   const scientific = n >= 1e7 || (n > 0 && n < 0.0001)
   return n.toLocaleString(lang, { maximumSignificantDigits: scientific ? 3 : 6,
     notation: scientific ? 'scientific' : 'standard' }) + ' ' + unit
+}
+
+export function scaleDistance(au: number, step: number, km: boolean, lang: Language) {
+  const factor = km ? AU_KM : 1
+  const digits = Math.min(16, Math.max(km ? 1 : 4, 1 + Math.ceil(-Math.log10(step * factor))))
+  return number(au * factor, digits, lang) + ' ' + (km ? words[lang].km : words[lang].au)
 }
 
 export function distance(au: number, km: boolean, lang: Language) {

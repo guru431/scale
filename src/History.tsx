@@ -45,13 +45,15 @@ export function arrange(items: HistoryEvent[], f: Frame, width: number, target?:
 
 type HistoryProps = {
   width: number; view: Frame; today: number; change: (view: View) => void
+  todayCommand: (view: View) => void
+  visit: (view: View, e: HistoryEvent) => void; windowChange: (view: View) => void
   conditions: string; target?: string; activePeriod: Period; jump: (period: Period) => void
   items: HistoryEvent[]; filtered: boolean; region: Bounds | null; blocked: boolean; saved: string[]
   open: (id: 'filters' | 'map' | 'list' | 'period' | 'periods' | 'scale' | 'go') => void
   detail: (event: HistoryEvent) => void; clear: () => void
 }
 
-export function History({ width, view: f, today, change, activePeriod: period, jump, items, conditions, target, filtered, region, blocked, open, saved, detail, clear }: HistoryProps) {
+export function History({ width, view: f, today, change, activePeriod: period, jump, items, conditions, target, filtered, region, blocked, open, saved, detail, clear, visit, todayCommand, windowChange }: HistoryProps) {
   const { t, lang, categories, periods } = useLocale()
   const now = -f.focus
   const [expanded, setExpanded] = useState(false)
@@ -60,7 +62,7 @@ export function History({ width, view: f, today, change, activePeriod: period, j
   const divisions = ruler(f, width, today, undefined, lang)
   const current = useMemo(() => items.filter(e => intersects(e, f.start, f.end)), [items, f.start, f.end])
   const { cards, gap } = arrange(current, f, width, target)
-  const anchored = items.find(e => keyFor(e) === target)
+  const anchored = current.find(e => keyFor(e) === target && intersects(e, f.focus, f.focus))
   const focus = anchored?.year ? eventTime(anchored, lang) : focusDate(now, f.span, today, lang)
   divisions.unit = calendarMode(f, today) ? t.calendar : divisions.unit + ' ' + t.ago
   const scene = sceneFor(now)
@@ -93,7 +95,7 @@ export function History({ width, view: f, today, change, activePeriod: period, j
         focus={focus} scaleLabel={scaleLabel} showScale={() => open('scale')}>
         <div className="map-wrapper" title={mapTitle}>
           <button className={'tool map ' + (region ? 'selected' : '')} aria-pressed={!!region}
-            aria-label={mapTitle} onClick={() => open('map')}>
+            aria-label={region ? t[region.label] : t.world} aria-description={mapTitle} onClick={() => open('map')}>
             <Globe2 /><span>{region ? t[region.label] : t.world}</span><ChevronDown />
           </button>
         </div>
@@ -103,10 +105,11 @@ export function History({ width, view: f, today, change, activePeriod: period, j
         {subdivisions(f, today, lang).map(p => {
           const left = clamp(position(-p.start, f), 0, 1)
           const right = clamp(position(-p.end, f), 0, 1)
-          const size = (right - left) * width
+          const edge = 'currentDay' in p && p.currentDay && p.start === 0
+          const size = edge ? Math.min(width * .46, p.title.length * 9 + 25) : (right - left) * width
           if (size < .1) return null
-          return <button key={p.title} onClick={() => change(bandView(p.start, p.end))} style={{ ...colorVar(p.color), left: left * width, width: size }}
-            title={p.title} aria-label={p.title} className={now <= p.start && (now > p.end || now === 0 && p.end === 0) ? 'current' : ''}>
+          return <button key={p.title} onClick={() => change(bandView(p.start, p.end))} style={{ ...colorVar(p.color), left: edge ? width - size : left * width, width: size, zIndex: edge ? 1 : undefined }}
+            title={p.title} aria-label={p.title} className={now <= p.start && (now > p.end || now === 0 && p.end === 0 && (!('currentDay' in p) || p.currentDay)) ? 'current' : ''}>
             {size > p.short.length * 7 && (size > p.title.length * 8 + 30 ? p.title : p.short)}
           </button>
         })}
@@ -117,7 +120,7 @@ export function History({ width, view: f, today, change, activePeriod: period, j
           const left = clamp(position(-e.age, f), 0, 1)
           const right = clamp(position(-(e.endAge ?? e.age), f), 0, 1)
           return <div className="event-wrap" key={e.id} style={{ ...tone, width: gap, left: center }}>
-            {e.endAge !== undefined && <div className={'time-range' + (e.year ? ' uncertain' : '')}
+            {e.endAge !== undefined && <div className={'time-range' + (e.uncertain ? ' uncertain' : '')}
               style={{ left: gap / 2 + left * width - center, width: (right - left) * width }}>
               {-e.age < f.start && <b className="earlier">‹</b>}{-e.endAge > f.end && <b className="later">›</b>}
             </div>}
@@ -140,14 +143,14 @@ export function History({ width, view: f, today, change, activePeriod: period, j
           {filtered || region ? <button className="text-button" onClick={clear}>{t.clearFilters}</button> :
             <button className="text-button" onClick={() => {
               const closest = nearest(items, f.focus)
-              change({ focus: closest.at, span: f.span })
+              visit({ focus: closest.at, span: f.span }, closest.item)
               detail(closest.item)
             }}><LocateFixed /> {t.nearest}</button>}
         </div>}
       </div>
     </section>
-    <Overview items={items} focus={focus} select={detail} view={f} domain={historyDomain} change={change}
+    <Overview visit={visit} target={target} windowChange={windowChange} items={items} focus={focus} select={detail} view={f} domain={historyDomain} change={change}
       onStart={() => change({ focus: -ORIGIN, span: Math.max(f.span, 90 * MA) })}
-      onEnd={() => change({ focus: 0, span: Math.min(f.span, 150) })} />
+      onEnd={() => todayCommand({ focus: 0, span: Math.min(f.span, 150) })} />
   </main>
 }

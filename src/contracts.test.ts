@@ -71,7 +71,7 @@ describe('release documentation', () => {
       bodies.length, Object.keys(photos).length, readdirSync('public/scenes').length, readdirSync('public/events').length]
     expect(new Set([...entries, ...bodies].map(keyFor)).size).toBe(entries.length + bodies.length)
     for (const doc of [en, ru]) for (const n of summary) expect(doc).toMatch(new RegExp('\\b' + n + '\\b'))
-    const years = entries.filter(e => e.year && !e.month && !e.approximate).length
+    const years = entries.filter(e => e.year && !e.endYear && !e.month && !e.approximate).length
     expect(en).toContain(years + ' specify a year')
     expect(ru).toContain(years + ' известен')
     const approximate = entries.filter(e => e.approximate).length

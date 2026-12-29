@@ -57,16 +57,27 @@ test('failed installation, retry and A → B → A with existing clients', async
   const hash = (s: string) => createHash('sha256').update(s).digest('hex')
   const types: Record<string,string> = { js: 'application/javascript', css: 'text/css', html: 'text/html', webp: 'image/webp',
     woff2: 'font/woff2', svg: 'image/svg+xml', webmanifest: 'application/manifest+json', png: 'image/png' }
+  const requests: string[] = []
   let version = a, fail = true
+  let broken = false, wrongType = false, stall = false
+  let release: (() => void) | undefined
   const server = createServer((req, res) => {
     const path = new URL(req.url!, 'http://localhost').pathname
     const name = path === '/' ? '/index.html' : path
     if (!/^\/[\w./-]+$/.test(name) || name.includes('..') || (fail && name === '/licenses.txt')) { res.writeHead(503).end(); return }
+    requests.push(name)
+    if (name === '/scenes/triassic.webp') {
+      if (broken) { res.writeHead(503).end(); return }
+      if (stall) { release = () => res.end(); return }
+    }
     const document = html.replace(a, version)
     res.setHeader('content-type', types[name.split('.').pop()!] || 'text/plain')
+    if (wrongType && name.includes('RegionMap-') && name.endsWith('.js')) res.setHeader('content-type','text/plain')
     res.setHeader('cache-control', 'no-store')
     try {
-      res.end(name === '/sw.js' ? worker.replace(a, version).replace(hash(html),hash(document)) :
+      const code = worker.replace(a, version).replace(hash(html),hash(document))
+      res.end(name === '/sw.js' ? broken ? code.replace(/("\/scenes\/triassic.webp":")[a-f0-9]+/, '$1bad') :
+        stall ? code.replace('controller.abort(), 20000','controller.abort(), 800') : code :
         name === '/index.html' ? document : readFileSync('dist' + name))
     } catch { res.writeHead(404).end() }
   })
@@ -77,21 +88,49 @@ test('failed installation, retry and A → B → A with existing clients', async
     await page.locator('.menu').click()
     await page.locator('.view-dialog .row').filter({ hasText: 'Offline' }).click()
     await expect(page.locator('.offline')).toContainText('Offline mode unavailable')
+    await expect(page.locator('.offline')).toContainText('/licenses.txt')
+    await expect.poll(() => page.evaluate(() => caches.keys())).toEqual([])
     fail = false
+    wrongType = true
+    await page.getByText('Retry').click()
+    await expect(page.locator('.offline')).toContainText('Wrong content type')
+    wrongType = false
+    stall = true
+    await page.getByText('Retry').click()
+    await expect(page.locator('.offline')).toContainText('Download stalled')
+    release?.()
+    stall = false
+    await page.evaluate(() => caches.open('scale-other-app').then(() => true))
     await page.getByText('Retry').click()
     await expect(page.locator('.offline')).toContainText('Available offline', {timeout: 10000})
+    for (const id of ['scale-0000000000000001','scale-0000000000000002']) {
+      version = id
+      broken = true
+      await page.evaluate(async () => { await (await navigator.serviceWorker.ready).update() })
+      await expect(page.locator('.offline')).toContainText('/scenes/triassic.webp')
+      await expect(page.locator('.offline')).toContainText(id)
+      expect(await page.evaluate(async () => (await caches.keys()).sort())).toEqual([a,'scale-other-app'].sort())
+    }
+    broken = false
     let client = page
     for (const target of [b, a]) {
       version = target
+      requests.length = 0
       await client.evaluate(async () => { await (await navigator.serviceWorker.ready).update() })
       await client.waitForFunction(async () => !!(await navigator.serviceWorker.ready).waiting)
       await expect(client.locator('meta[name=build]')).not.toHaveAttribute('content', version)
+      if (!await client.locator('.offline').count()) {
+        await client.locator('.menu').click()
+        await client.locator('.view-dialog .row').filter({ hasText: 'Offline' }).click()
+      }
+      await expect(client.locator('.offline')).toContainText(version)
+      expect(requests.filter(path => path !== '/sw.js')).toEqual(['/index.html'])
       await client.close()
       // Chromium may keep the old controller until the closed client is released.
       await expect.poll(async () => {
         for (const sw of context.serviceWorkers()) {
-          const names = await sw.evaluate(() => caches.keys()).catch(() => [])
-          if (names.length === 1 && names[0] === target) return true
+          const names: string[] = await sw.evaluate(() => caches.keys()).catch(() => [])
+          if (names.length === 2 && names.includes('scale-other-app') && names.includes(target)) return true
         }
         return false
       }).toBe(true)
@@ -110,4 +149,29 @@ test('failed installation, retry and A → B → A with existing clients', async
       await context.setOffline(false)
     }
   } finally { server.close(); server.closeAllConnections() }
+})
+
+test('validates cached HTML and JS before repair, including focus changes during a write', async ({ context, page }) => {
+  await page.goto('/?lang=en')
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller)
+  await page.evaluate(async () => {
+    const cache = await caches.open(document.querySelector<HTMLMetaElement>('meta[name=build]')!.content)
+    await cache.put('/index.html', new Response('wrong build', {headers:{'Content-Type':'text/html'}}))
+    const file = (await cache.keys()).find(req => req.url.match(/RegionMap-.*\.js$/))!
+    await cache.put(file, new Response(await (await cache.match(file))!.text(), {headers:{'Content-Type':'text/plain'}}))
+  })
+  await page.locator('.menu').click()
+  await page.locator('.view-dialog .row').filter({hasText:'Offline'}).click()
+  await expect(page.locator('.offline')).toContainText('Offline mode unavailable')
+  await page.getByText('Retry').click()
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event('focus'))
+    window.dispatchEvent(new Event('offline'))
+  })
+  await expect(page.locator('.offline')).toContainText('Available offline')
+  await context.setOffline(true)
+  await page.reload()
+  await page.getByRole('button',{name:'Today',exact:true}).click()
+  await page.locator('.map').click()
+  await expect(page.locator('.region-map-surface')).toBeVisible()
 })

@@ -190,3 +190,19 @@
 .region-map-detail .text-button { max-width: 76px }
 .region-map-point > span { white-space: nowrap; padding-inline: 2px }
 .crosshair { pointer-events: none; position: absolute; transform: translate(-50%,-50%); font-size: 26px; z-index: 3; color: white; text-shadow: 1px 1px 3px black }
+
+.region-map-detail { position: static; max-width: 100%; margin-top: 8px }
+.region-map-detail > div > div { flex-wrap: wrap }
+.region-map-detail small { flex-basis: 100%; overflow-wrap: anywhere; color: var(--map-muted) }
+.region-map-detail a { color: var(--map-accent) }
+.region-map-coordinates { margin-top: 10px }
+.region-map-coordinates summary { cursor: pointer; color: var(--map-accent) }
+.region-map-coordinates form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px }
+.region-map-coordinates input { width: 100%; background: var(--bg); color: inherit; border: 1px solid var(--map-line); padding: 6px; border-radius: 6px }
+.region-map-footer:has(.filter-place) { flex-wrap: wrap }
+.region-map .region-map-apply.filter-place { height: auto; min-height: 43px; white-space: normal }
+@media (forced-colors: active) {
+  .region-map-point > span { border: 2px solid Highlight; forced-color-adjust: none; background: Highlight; color: HighlightText }
+  .region-map-point[data-outside=true] > span { border: 2px dashed CanvasText; background: Canvas; color: CanvasText; border-radius: 0 }
+  .region-map-frame { border: 2px solid Highlight }
+}

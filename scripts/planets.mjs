@@ -1,20 +1,25 @@
 // Render spherical markers from equirectangular textures by Solar System Scope (CC BY 4.0).
 // Only needed for regenerating the checked-in WebP assets.
+import { publishArt } from './art-set.mjs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import sharp from 'sharp'
 
-await mkdir('public/planets', { recursive: true })
 await mkdir('.art-cache', { recursive: true })
 async function load(key) {
   const name = '2k_' + key + (key.endsWith('alpha') ? '.png' : '.jpg')
   const file = '.art-cache/' + name
-  return readFile(file).catch(async () => {
+  try {
+    const data = await readFile(file)
+    await sharp(data).raw().toBuffer()
+    return data
+  } catch {
     const response = await fetch('https://www.solarsystemscope.com/textures/download/' + name, { signal: AbortSignal.timeout(45000) })
     if (!response.ok) throw Error(name + ' ' + response.status)
     const texture = Buffer.from(await response.arrayBuffer())
+    await sharp(texture).raw().toBuffer()
     await writeFile(file, texture)
     return texture
-  })
+  }
 }
 
 async function sampler(key) {
@@ -26,7 +31,7 @@ async function sampler(key) {
   }
 }
 
-async function render(key) {
+async function render(key, output) {
   const name = key.split('_')[0]
   const texture = await sampler(key)
   const clouds = name === 'earth' && await sampler('earth_clouds')
@@ -72,9 +77,14 @@ async function render(key) {
     }
   }
   await sharp(pixels, { raw: { width: size, height: size, channels: 4 } }).resize(size * 0.75)
-    .webp({ quality: 90 }).toFile('public/planets/' + name + '.webp')
+    .webp({ quality: 90 }).toFile(output + '/planets/' + name + '.webp')
   console.log(name)
 }
 const textures = ['sun', 'mercury', 'venus_atmosphere', 'earth_daymap', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', 'moon', 'ceres_fictional', 'haumea_fictional', 'makemake_fictional', 'eris_fictional']
-await Promise.all(textures.map(render))
-await sharp(await load('stars_milky_way')).webp({ quality: 87 }).toFile('public/planets/stars.webp')
+await publishArt(async output => {
+  await mkdir(output + '/planets')
+  const results = await Promise.allSettled(textures.map(key => render(key, output)))
+  const failed = results.find(r => r.status === 'rejected')
+  if (failed) throw failed.reason
+  await sharp(await load('stars_milky_way')).webp({ quality: 87 }).toFile(output + '/planets/stars.webp')
+})

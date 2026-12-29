@@ -88,6 +88,12 @@ kbd:nth-child(3), kbd:nth-child(5) { margin-left: 9px }
 @keyframes enter { from { opacity: 0; transform: translateY(9px) scale(.99) } }
 
 dialog { background: var(--panel) }
+.result-nav { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 12px; font-size: 13px }
+.result-nav button { font-size: inherit; white-space: normal }
+.detail-dialog { scroll-padding-block: 74px 14px }
+.library form, .panel-actions { flex-wrap: wrap }
+.library option, .library select { white-space: pre }
+.library summary { cursor: pointer }
 .detail-bar { display: flex; align-items: center; gap: 6px; position: sticky; top: 0; z-index: 5; padding: 8px 14px; background: var(--panel); border-bottom: 1px solid var(--line) }
 dialog .detail-bar .icon { position: static }
 .detail-bar small { margin-left: auto; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; max-width: 24% }

@@ -2,7 +2,7 @@ import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from '
 import { ArrowLeft, ChevronDown, ChevronRight, CircleDashed, Info, Orbit, Satellite, Sparkles } from 'lucide-react'
 import type { SolarObject } from './data/solar'
 import { photos } from './data/photos'
-import { catalogs, compactDistance, keyFor, orbitRange } from './catalog'
+import { catalogs, compactDistance, scaleDistance, keyFor, orbitRange } from './catalog'
 import { useLocale } from './locale'
 import { colorVar, Ruler, Toolbar } from './Controls'
 import { useNavigation } from './navigation'
@@ -79,14 +79,15 @@ function layout(items: SolarObject[], f: Frame, width: number, height: number, p
   return groups
 }
 
-function zoneLabels(items: SolarObject[], f: Frame, width: number) {
+function zoneLabels(items: SolarObject[], f: Frame, width: number, target?: string) {
   const labels = new Map<string, number>()
   const used: { left: number; right: number }[] = []
-  for (const r of [...items].sort((a, b) => a.rank - b.rank)) {
+  const priority = (r: SolarObject) => keyFor(r) === target ? 0 : r.rank
+  for (const r of [...items].sort((a, b) => priority(a) - priority(b))) {
     const x1 = Math.max(0, position(r.au, f) * width)
     const x2 = Math.min(width, position(r.toAu ?? r.au, f) * width)
     const half = r.title.length * 4.1 + 27
-    if (x2 - x1 < 4 || (x2 - x1 < half && r.rank > 1)) continue
+    if (keyFor(r) !== target && (x2 - x1 < 4 || (x2 - x1 < half && r.rank > 1))) continue
     const center = clamp((x1 + x2) / 2, half, width - half)
     if (used.some(u => u.left < center + half && u.right > center - half)) continue
     used.push({ left: center - half, right: center + half })
@@ -117,26 +118,43 @@ export function Solar({ width, view: f, domain, change, preset, reset, parent, f
   const visible = useMemo(() => visibleBodies(objects, f), [objects, f.start, f.end])
   const diagram = useRef<HTMLDivElement>(null)
   const [height, setHeight] = useState(340)
+  const [available, setAvailable] = useState(340)
+  const [highlight, setHighlight] = useState<string>()
+  const tap = useRef<string>(undefined)
+  const [lineStart, setLineStart] = useState({ x:0, y:0 })
   useLayoutEffect(() => {
     const node = diagram.current!
-    const resize = () => setHeight(node.clientHeight)
+    const resize = () => {
+      setHeight(node.clientHeight)
+      const row = node.parentElement!.querySelector('.planet-strip')
+      setAvailable(node.clientHeight + (row?.clientHeight ?? 0))
+    }
     const observer = new ResizeObserver(resize)
     observer.observe(node)
     resize()
     return () => observer.disconnect()
   }, [])
   const allPlanets = !parent && f.start === 0 && f.span === 33
-  const strip = allPlanets && (width < 1250 || height < 400)
+  const planets = visible.filter(b => b.kind === 'planet').sort((a,b) => a.au - b.au)
+  const strip = allPlanets && planets.length > 0 && (width < 1250 || available < 400)
+  const active = strip && planets.find(b => b.id === highlight)
+  useLayoutEffect(() => {
+    const node = diagram.current!
+    const button = node.parentElement!.querySelector('.planet-strip .linked')
+    if (!button) return
+    const box = button.getBoundingClientRect()
+    setLineStart({ x: box.x + box.width / 2, y: box.bottom - node.getBoundingClientRect().top })
+  }, [active, width, height])
   const groups = layout(strip ? visible.filter(b => b.kind !== 'planet') : visible, f, width, height, parent, target)
   const rangeBody = objects.find(b => b.id === spread)
   const range = rangeBody && orbitRange(rangeBody)
   const regions = visible.filter(b => b.kind === 'region')
-  const labels = zoneLabels(regions, f, width)
+  const labels = zoneLabels(regions, f, width, target)
   const divisions = ruler(f, width, 0, km ? 1 / AU_KM : 1, lang)
   const present = solarViews.find(v => v.span === f.span && v.focus === f.focus)
   const selected = parent ? t.moon : present?.title ?? t.customScale
   const backdrop = parent ? undefined : f.focus >= 1e3 ? 'oort' : f.focus >= 2.1 && f.focus <= 3.3 && f.span <= 3 ? 'asteroids' : undefined
-  const focusLabel = compactDistance(f.focus, km, lang)
+  const focusLabel = scaleDistance(f.focus, divisions.step, km, lang)
   return <main className="solar" {...nav}>
     <section className="space">
       <div className="sky" />
@@ -153,9 +171,22 @@ export function Solar({ width, view: f, domain, change, preset, reset, parent, f
           <button className={km ? 'on' : ''} aria-pressed={km} onClick={() => setKm(true)}>{t.km}</button>
         </div>
       </div>
-      {strip && <div className="planet-strip" data-controls>{visible.filter(b => b.kind === 'planet').sort((a,b) => a.au - b.au).map(b =>
-        <button key={b.id} className="planet" onClick={() => detail(b)}><Globe body={b}/><b>{b.title}</b></button>)}</div>}
+      {strip && <div className="planet-strip" data-controls>{planets.map(b =>
+        <button key={b.id} className={'planet' + (active === b ? ' linked' : '')}
+          aria-label={b.title + ' · ' + (b.au * (km ? AU_KM : 1)).toLocaleString(lang, {maximumSignificantDigits: 12}) + ' ' + (km ? t.km : t.au)}
+          onFocus={() => setHighlight(b.id)} onPointerEnter={e => { if (e.pointerType === 'mouse') setHighlight(b.id) }}
+          onPointerDown={e => { tap.current = e.pointerType === 'touch' && highlight !== b.id ? b.id : undefined }}
+          onClick={e => {
+            if (e.detail && tap.current === b.id) { setHighlight(b.id); tap.current = undefined }
+            else detail(b)
+          }}><Globe body={b}/><b>{b.title}</b></button>)}</div>}
       <div className="diagram" ref={diagram} aria-label={t.linearScale}>
+        {active && <>
+          <svg className="planet-link" aria-hidden="true">
+            <line x1={lineStart.x} y1={lineStart.y} x2={position(active.au, f) * width} y2={height}/>
+          </svg>
+          <span className="planet-reading" role="status">{active.title} · {(active.au * (km ? AU_KM : 1)).toLocaleString(lang, {maximumSignificantDigits: 12})} {km ? t.km : t.au}</span>
+        </>}
         {regions.map(r => {
           const left = Math.max(0, position(r.au, f))
           const right = Math.min(1, position(r.toAu ?? r.au, f))
@@ -170,7 +201,7 @@ export function Solar({ width, view: f, domain, change, preset, reset, parent, f
         {range && rangeBody && range[0] <= f.end && range[1] >= f.start &&
           <div className="orbit-line" role="img" aria-label={t.spread + ' · ' + rangeBody.title}
             style={{ left: position(range[0], f) * width, width: Math.max(2, (range[1] - range[0]) / f.span * width) }}><i /></div>}
-        {visible.map(b => <i className="projection" key={b.id} title={b.title}
+        {visible.map(b => <i className={'projection' + (active === b ? ' linked' : '')} key={b.id} title={b.title}
           style={{ ...colorVar(kinds[b.kind].color), left: position(b.au, f) * width }} />)}
         {groups.map(({ members, x, d, y, compact }) => {
           const b = members[0]
@@ -197,7 +228,8 @@ export function Solar({ width, view: f, domain, change, preset, reset, parent, f
     <section className="timeline">
       <Toolbar view={f} domain={domain} change={change} reset={reset} showFilters={() => open('filters')}
         showList={() => open('list')} filtered={filtered} conditions={conditions} count={visible.length} go={() => open('go')}
-        focus={focusLabel} scaleLabel={compactDistance(divisions.step, km, lang)} showScale={() => open('scale')}>
+        focus={focusLabel} description={(f.focus * (km ? AU_KM : 1)).toLocaleString(lang, {maximumSignificantDigits: 16}) + ' ' + (km ? t.km : t.au)}
+        scaleLabel={compactDistance(divisions.step, km, lang)} showScale={() => open('scale')}>
         <button className="tool systems" onClick={() => open('system')} aria-label={t.system} title={t.system}><Orbit /><span>{t.system}</span><ChevronDown /></button>
       </Toolbar>
       <Ruler view={f} change={change} divisions={divisions} />

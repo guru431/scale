@@ -3,9 +3,11 @@ export type HistoryCategory = 'earth' | 'climate' | 'life' | 'extinction' | 'hum
 export interface HistoryEvent {
   id: string
   title: string
-  /** Approximate years before the present. A CE calendar date takes precedence when present. */
+  /** Approximate years before the present. A calendar date takes precedence when present. */
   age: number
   endAge?: number
+  uncertain?: boolean
+  era?: 'BCE'
   approximate?: boolean
   year?: number
   month?: number
@@ -19,6 +21,9 @@ export interface HistoryEvent {
   image: string
   /** Local events use present-day coordinates. Global events have no point. */
   location?: string
+  placeType?: 'findSite' | 'regionalPoint' | 'observationSite' | 'launchSite' | 'landingSite' | 'historicalSite'
+  coordinateSource?: string
+  coordinateStep?: number
   lat?: number
   lon?: number
   source: string
@@ -65,6 +70,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'crust', title: 'Первые следы коры', age: 4_400_000_000,
     category: 'earth', rank: 2, image: 'lava',
+    placeType: 'findSite',
     location: 'Джек-Хилс, Австралия', lat: -26.12, lon: 117.11,
     description: 'Поверхность Земли остывает и твердеет. От ранней коры почти ничего не уцелело. Возраст крошечных кристаллов циркона из Джек-Хилс в Австралии показывает, что к этому времени кора уже существовала.',
     source: 'https://www.lpi.usra.edu/education/timeline/gallery/images/Earth-History/',
@@ -78,6 +84,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'acasta', title: 'Гнейсы Акасты', age: 4_020_000_000,
     category: 'earth', rank: 3, image: 'continent',
+    placeType: 'findSite',
     location: 'Северо-Западные территории, Канада', lat: 65.17, lon: -115.56,
     description: 'Застывает расплав, из которого позже образуется один из древнейших уцелевших участков земной коры. Теперь эти гнейсы выходят на поверхность у реки Акаста в Канаде.',
     source: 'https://www.nature.com/articles/ngeo2170',
@@ -97,6 +104,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'isua', title: 'Углерод из Исуа', age: 3_700_000_000,
     category: 'life', rank: 3, image: 'microbes',
+    placeType: 'findSite',
     location: 'Исуа, Гренландия', lat: 65.18, lon: -49.8,
     description: 'В породах Гренландии остаются крупинки графита, богатого лёгким углеродом. Подобный след могут оставить микроорганизмы. Из-за нагрева и деформации древних пород биологическое происхождение графита остаётся спорным.',
     source: 'https://www.nature.com/articles/ngeo2025',
@@ -104,6 +112,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'life', title: 'Ранняя жизнь', age: 3_480_000_000,
     category: 'life', rank: 1, image: 'green',
+    placeType: 'regionalPoint',
     location: 'Пилбара, Австралия', lat: -21.16, lon: 119.34,
     description: 'На мелководье Западной Австралии живут сообщества микробов. Слой за слоем они строят строматолиты. Это одни из самых убедительных древних следов жизни. Когда появилась самая первая клетка, пока неизвестно.',
     source: 'https://www.nhm.ac.uk/discover/news/2022/november/oldest-evidence-life-earth-could-help-discover-ancient-life-mars.html',
@@ -117,6 +126,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'moving-plates', title: 'Движение плит', age: 3_200_000_000,
     category: 'earth', rank: 2, image: 'continent',
+    placeType: 'regionalPoint',
     location: 'Пилбара, Австралия', lat: -21.1, lon: 119.5,
     description: 'Магнитные минералы в застывающей лаве запоминают направление поля Земли. По ним установили, что блок коры на территории нынешней Западной Австралии уже перемещался на несколько сантиметров в год.',
     source: 'https://news.harvard.edu/gazette/story/2020/04/modern-like-tectonic-plate-motion-on-the-early-earth/',
@@ -130,6 +140,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'pongola', title: 'Древний лёд Понголы', age: 2_900_000_000,
     category: 'climate', rank: 3, image: 'snow',
+    placeType: 'findSite',
     location: 'Понгола, ЮАР', lat: -27.38, lon: 31.61,
     description: 'В Южной Африке среди мелкого осадка остаются крупные обломки породы. По одной из интерпретаций, их принёс тающий лёд. Находку считают возможным следом одного из древнейших оледенений.',
     source: 'https://www.journals.uchicago.edu/doi/10.1086/516039',
@@ -162,6 +173,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'yarrabubba', title: 'Кратер Яррабубба', age: 2_229_000_000,
     category: 'space', rank: 3, image: 'asteroid',
+    placeType: 'historicalSite',
     location: 'Яррабубба, Австралия', lat: -27.17, lon: 118.83,
     description: 'Космическое тело ударяет по территории будущей Западной Австралии. Рельеф кратера почти стёрт эрозией, но кристаллы, изменённые ударом, сохранили возраст столкновения.',
     source: 'https://astrobiology.nasa.gov/news/nasa-determines-australian-meteor-crater-is-the-oldest-known/',
@@ -169,6 +181,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'vredefort', title: 'Удар во Фредефорте', age: 2_020_000_000,
     category: 'space', rank: 2, image: 'asteroid',
+    placeType: 'historicalSite',
     location: 'Фредефорт, ЮАР', lat: -27.01, lon: 27.5,
     description: 'Мощный удар выбивает на юге Африки кратер в сотни километров поперечником. Породы в центре вздымаются куполом. Его остатки и сегодня видны со спутников.',
     source: 'https://science.nasa.gov/earth/earth-observatory/vredefort-crater-92689/',
@@ -188,6 +201,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'multicellular', title: 'Многоклеточные нити', age: 1_630_000_000,
     category: 'life', rank: 2, image: 'spores',
+    placeType: 'regionalPoint',
     location: 'Хэбэй, Китай', lat: 40.59, lon: 118.54,
     description: 'В мелком море на территории Китая растут нити Qingshania из десятков соединённых клеток. Их размеры и строение указывают на одну из ранних форм многоклеточности у эукариот.',
     source: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC10807817/',
@@ -207,6 +221,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'red-algae', title: 'Красные водоросли', age: 1_047_000_000,
     category: 'life', rank: 2, image: 'green',
+    placeType: 'regionalPoint',
     location: 'Остров Сомерсет, Канада', lat: 72.8, lon: -94.1,
     description: 'В арктической Канаде сохраняются окаменевшие нити Bangiomorpha. По устройству клеток они напоминают современные красные водоросли и помогают датировать появление фотосинтеза у эукариот.',
     source: 'https://authors.library.caltech.edu/records/7brz9-8mw86',
@@ -244,6 +259,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'dickinsonia', title: 'Дикинсония', age: 558_000_000,
     category: 'life', rank: 3, image: 'ocean',
+    placeType: 'findSite',
     location: 'Белое море, Россия', lat: 65.57, lon: 40.12,
     description: 'По морскому дну перемещается плоское овальное существо с поперечными рёбрами. В отпечатках с берега Белого моря уцелели производные холестерина, весомый довод в пользу животной природы дикинсонии.',
     source: 'https://science.anu.edu.au/news-events/news/fat-558-million-years-ago-reveals-earliest-known-animal',
@@ -270,6 +286,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'vertebrates', title: 'Ранние позвоночные', age: 518_000_000,
     category: 'life', rank: 2, image: 'fish',
+    placeType: 'findSite',
     location: 'Чэнцзян, Китай', lat: 24.68, lon: 102.99,
     description: 'В морях у берегов нынешнего Китая плавают крошечные бесчелюстные животные. У хайкоуихтиса различимы жабры и ряды мышечных сегментов. Его относят к древнейшим известным представителям нашей ветви хордовых.',
     source: 'https://timetree.igem.temple.edu/public/data/pdf/Benton2009Chap04.pdf#page=35',
@@ -277,6 +294,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'burgess', title: 'Сланцы Бёрджес', age: 508_000_000,
     category: 'life', rank: 3, image: 'cambrian',
+    placeType: 'findSite',
     location: 'Британская Колумбия, Канада', lat: 51.43, lon: -116.47,
     description: 'У подножия подводного уступа осадок погребает обитателей кембрийского моря. Отпечатки в Канадских Скалистых горах сохранили мельчайшие детали их мягких тел.',
     source: 'https://burgess-shale.rom.on.ca/science/the-burgess-shale/geological-background/how-old-is-the-burgess-shale/',
@@ -296,6 +314,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'fungi', title: 'Союз растений и грибов', age: 460_000_000,
     category: 'life', rank: 3, image: 'forest',
+    placeType: 'regionalPoint',
     location: 'Висконсин, США', lat: 44.2, lon: -89.8,
     description: 'В штате Висконсин сохраняются споры и нити грибов, похожих на современных партнёров растений. Такой союз мог облегчить освоение суши, помогая растениям получать воду и минеральные вещества.',
     source: 'https://pubmed.ncbi.nlm.nih.gov/10988069/',
@@ -327,6 +346,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'arthropods', title: 'Членистоногие на суше', age: 425_000_000,
     category: 'life', rank: 2, image: 'forest',
+    placeType: 'findSite',
     location: 'Керрера, Шотландия', lat: 56.4, lon: -5.54,
     description: 'В прибрежных зарослях на территории Шотландии обитает многоножка Kampecaris. Это одно из древнейших известных наземных членистоногих. К тому времени растения уже создавали укрытия и давали пищу первым обитателям суши.',
     source: 'https://www.jsg.utexas.edu/news/2020/05/worlds-oldest-bug-is-fossil-millipede-from-scotland/',
@@ -334,6 +354,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'rhynie', title: 'Горячие источники Райни', age: 407_000_000,
     category: 'life', rank: 3, image: 'fern',
+    placeType: 'findSite',
     location: 'Райни, Шотландия', lat: 57.33, lon: -2.84,
     description: 'У горячих источников в нынешней Шотландии соединения кремния пропитывают растения и грибы. В кремнях уцелели отдельные клетки, позволяющие рассмотреть раннюю наземную экосистему под микроскопом.',
     source: 'https://www.nhm.ac.uk/discover/news/2025/november/ancient-fossil-reveals-how-plants-fungi-first-developed-land.html',
@@ -341,6 +362,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'forests', title: 'Первые леса', age: 390_000_000,
     category: 'life', rank: 2, image: 'forest',
+    placeType: 'findSite',
     location: 'Побережье Девона, Англия', lat: 51.22, lon: -3.93,
     description: 'На равнинах нынешней Англии растут одни из древнейших известных лесов. Деревья ещё мало похожи на современные. Корни укрепляют грунт и меняют то, как вода и осадки движутся по суше.',
     source: 'https://www.nhm.ac.uk/discover/how-trees-changed-the-world.html',
@@ -348,6 +370,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'tiktaalik', title: 'Тиктаалик', age: 375_000_000,
     category: 'life', rank: 1, image: 'fish',
+    placeType: 'findSite',
     location: 'Остров Элсмир, Канада', lat: 77.17, lon: -86.15,
     description: 'В мелких протоках живёт рыба с подвижной шеей и плоской головой. Внутри её плавников уже есть кости, похожие на запястье. С их помощью тиктаалик мог приподниматься над дном.',
     source: 'https://news.uchicago.edu/explainer/missing-links-evolution-explained',
@@ -409,6 +432,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'arthropleura', title: 'Гигантские многоножки', age: 300_000_000,
     category: 'life', rank: 3, image: 'forest',
+    placeType: 'findSite',
     location: 'Монсо-ле-Мин, Франция', lat: 46.67, lon: 4.36,
     description: 'Среди зарослей ползут артроплевры. Крупнейшие из этих родственников многоножек вырастали длиннее двух метров. У молодых особей в конкрециях на территории Франции сохранились даже детали головы.',
     source: 'https://www.nhm.ac.uk/discover/news/2024/october/largest-ever-millipede-head-revealed.html',
@@ -435,6 +459,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'ichthyosaur', title: 'Гигантские ихтиозавры', age: 243_000_000,
     category: 'life', rank: 3, image: 'ocean',
+    placeType: 'findSite',
     location: 'Горы Огаста, Невада, США', lat: 39.8, lon: -117.86,
     description: 'В тёплом море охотится Cymbospondylus youngorum. По двухметровому черепу из Невады длину этой морской рептилии оценивают примерно в 17 метров. Гиганты появились вскоре после возвращения предков ихтиозавров в воду.',
     source: 'https://nhm.org/ichthyosaur',
@@ -448,6 +473,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'dinosaurs', title: 'Первые динозавры', age: 230_000_000,
     category: 'life', rank: 1, image: 'early',
+    placeType: 'findSite',
     location: 'Исчигуаласто, Аргентина', lat: -30.11, lon: -67.93,
     description: 'В породах Аргентины и Бразилии сохранились одни из древнейших бесспорных динозавров. Среди них эораптор и хищный герреразавр. Различия в их скелетах подсказывают, что общий предок жил ещё раньше.',
     source: 'https://www.nhm.ac.uk/discover/news/2025/january/first-dinosaurs-evolved-northern-africa-south-america.html',
@@ -455,6 +481,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'turtles', title: 'Панцирь черепах', age: 220_000_000,
     category: 'life', rank: 3, image: 'turtle',
+    placeType: 'findSite',
     location: 'Гуйчжоу, Китай', lat: 25.85, lon: 106.4,
     description: 'У древней черепахи Odontochelys уже есть костяной щит на брюхе, а на спине пока только расширенные рёбра. Находка в Китае позволяет проследить, как складывался панцирь.',
     source: 'https://www.nature.com/articles/nature07533',
@@ -462,6 +489,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'manicouagan', title: 'Удар в Маникуаган', age: 214_000_000,
     category: 'space', rank: 3, image: 'asteroid',
+    placeType: 'historicalSite',
     location: 'Квебек, Канада', lat: 51.38, lon: -68.7,
     description: 'Астероид поперечником около пяти километров врезается в земную кору. Сегодня часть кольцевой впадины в Квебеке заполнена водой и хорошо различима с орбиты.',
     source: 'https://science.nasa.gov/earth/earth-observatory/a-modern-lake-in-an-ancient-crater-149414/',
@@ -469,6 +497,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'mammaliaforms', title: 'Родичи млекопитающих', age: 205_000_000,
     category: 'life', rank: 2, image: 'mammal',
+    placeType: 'findSite',
     location: 'Гламорган, Уэльс', lat: 51.5, lon: -3.58,
     description: 'Древнейшие находки морганукодона представляют собой отдельные зубы. По ним можно узнать, как у близких родичей современных млекопитающих развивалась смена молочных зубов постоянными.',
     source: 'https://www.nhm.ac.uk/press-office/press-releases/earliest-known-mammal-is-identified-using-fossil-tooth-records.html',
@@ -488,6 +517,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'dinosaur-eggs', title: 'Гнёзда динозавров', age: 190_000_000,
     category: 'life', rank: 3, image: 'eggs',
+    placeType: 'findSite',
     location: 'Голден-Гейт, ЮАР', lat: -28.52, lon: 28.62,
     description: 'Массоспондилы откладывают яйца целыми кладками. Несколько слоёв с гнёздами на одном участке в Южной Африке позволяют предположить, что динозавры возвращались сюда из года в год.',
     source: 'https://www.utm.utoronto.ca/main-news/ancient-dinosaur-nursery-oldest-nesting-site-yet-found',
@@ -501,6 +531,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'sauropods', title: 'Гиганты юры', age: 174_000_000,
     category: 'life', rank: 2, image: 'sauropod',
+    placeType: 'findSite',
     location: 'Линъу, Китай', lat: 38.1, lon: 106.4,
     description: 'По одной из датировок, в Восточной Азии уже живёт длинношеий завропод Lingwulong. Находка скелетов разного размера в Китае показала, как рано родичи диплодоков успели расселиться по материкам.',
     source: 'https://www.nature.com/articles/s41467-018-05128-1',
@@ -508,6 +539,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'stegosaur', title: 'Ранние стегозавры', age: 168_000_000,
     category: 'life', rank: 3, image: 'stegosaur',
+    placeType: 'findSite',
     location: 'Средний Атлас, Марокко', lat: 33.2, lon: -5,
     description: 'В Северной Африке обитает Adratiklit, один из самых древних известных стегозавров. Опознать его удалось по нескольким позвонкам и плечевой кости из гор Среднего Атласа.',
     source: 'https://www.nhm.ac.uk/discover/news/2019/august/the-oldest-stegosaur-ever-has-been-discovered-in-morocco.html',
@@ -515,6 +547,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'feathered', title: 'Пернатые динозавры', age: 160_000_000,
     category: 'life', rank: 2, image: 'bird',
+    placeType: 'findSite',
     location: 'Ляонин, Китай', lat: 40.96, lon: 119.9,
     description: 'У анхиорниса размером с ворону длинные перья растут на всех четырёх конечностях. Сохранившиеся в перьях микроскопические структуры помогли восстановить даже окраску этого динозавра.',
     source: 'https://www.nhm.ac.uk/discover/dino-directory/anchiornis.html',
@@ -522,6 +555,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'morrison', title: 'Долина диплодоков', age: 155_000_000,
     category: 'life', rank: 3, image: 'sauropod',
+    placeType: 'findSite',
     location: 'Национальный памятник «Дайносор», США', lat: 40.44, lon: -109.3,
     description: 'На речных равнинах запада Северной Америки пасутся диплодоки и стегозавры, а за добычей следят аллозавры. Окаменелости этих животных находят в песчаниках и глинах формации Моррисон.',
     source: 'https://www.nps.gov/dino/learn/nature/morrison-formation.htm',
@@ -529,6 +563,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'archaeopteryx', title: 'Археоптерикс', age: 150_000_000,
     category: 'life', rank: 1, image: 'bird',
+    placeType: 'findSite',
     location: 'Зольнхофен, Германия', lat: 48.9, lon: 11,
     description: 'У археоптерикса есть крылья с маховыми перьями, зубы и длинный костный хвост. Отпечатки в известняках Баварии сохранили редкое сочетание признаков ранних птиц и их предков.',
     source: 'https://www.nhm.ac.uk/discover/dino-directory/Archaeopteryx.html',
@@ -542,6 +577,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'jehol', title: 'Озёра Жэхэ', age: 125_000_000,
     category: 'life', rank: 3, image: 'bird',
+    placeType: 'findSite',
     location: 'Исянь, Китай', lat: 41.54, lon: 121.24,
     description: 'В озёрных отложениях Северо-Восточного Китая остаются тончайшие отпечатки оперения древних птиц. Находки из разных слоёв Жэхэ показывают, как быстро множились их формы.',
     source: 'https://www.nature.com/articles/ncomms7987',
@@ -555,6 +591,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'amber', title: 'Хвост в янтаре', age: 99_000_000,
     category: 'life', rank: 3, image: 'amber',
+    placeType: 'findSite',
     location: 'Качин, Мьянма', lat: 26.35, lon: 96.73,
     description: 'Смола дерева в лесах нынешней Мьянмы захватывает фрагмент хвоста маленького динозавра. В янтаре рядом с позвонками и кожей сохраняются тонкие разветвления перьев.',
     source: 'https://pubmed.ncbi.nlm.nih.gov/27939315/',
@@ -568,6 +605,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'polar-forest', title: 'Леса Антарктиды', age: 90_000_000,
     category: 'climate', rank: 2, image: 'conifers',
+    placeType: 'findSite',
     location: 'Западная Антарктида', lat: -73.57, lon: -107.1,
     description: 'У Южного полюса шумит влажный умеренный лес. Переплетения корней, пыльца и споры из донных отложений Западной Антарктиды показывают, что деревья здесь переживали долгую полярную ночь.',
     source: 'https://www.bas.ac.uk/news/traces-of-rainforests-found-in-west-antarctica/',
@@ -594,6 +632,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'mammals', title: 'Расцвет млекопитающих', age: 65_000_000,
     category: 'life', rank: 1, image: 'mammal',
+    placeType: 'findSite',
     location: 'Колорадо, США', lat: 38.84, lon: -104.52,
     description: 'После мел-палеогенового вымирания освобождаются экологические ниши. В отложениях Колорадо видно, как быстро восстанавливается растительность и как за первый миллион лет растут размеры и разнообразие млекопитающих.',
     source: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC7645244/',
@@ -601,6 +640,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'titanoboa', title: 'Гигантская титанобоа', age: 60_000_000,
     category: 'life', rank: 3, image: 'reptile',
+    placeType: 'findSite',
     location: 'Серрехон, Колумбия', lat: 11.1, lon: -72.61,
     description: 'В жарком влажном лесу на территории Колумбии живёт змея длиной более 12 метров. В угольных пластах Серрехона рядом с её позвонками лежат кости черепах и крокодилов.',
     source: 'https://www.si.edu/newsdesk/releases/world-s-largest-snake-discovered-fossilized-rainforest',
@@ -626,6 +666,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'himalayas', title: 'Рождение Гималаев', age: 45_000_000,
     category: 'earth', rank: 2, image: 'continent',
+    placeType: 'regionalPoint',
     location: 'Гималаи', lat: 28.1, lon: 86.9,
     description: 'Индийская плита сталкивается с Евразией. Континентальная кора сминается и утолщается, вырастают горы. Условная отметка приходится на интервал от 50 до 40 млн лет назад. Гималаи продолжают подниматься и сегодня.',
     source: 'https://pubs.usgs.gov/gip/dynamic/himalaya.html?dom=prime&src=syn',
@@ -639,6 +680,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'chesapeake', title: 'Чесапикский удар', age: 35_500_000,
     category: 'space', rank: 3, image: 'asteroid',
+    placeType: 'historicalSite',
     location: 'Виргиния, США', lat: 37.28, lon: -76.02,
     description: 'У побережья Северной Америки астероид пробивает дно мелкого моря. Под южной частью современного Чесапикского залива скрывается засыпанная осадками ударная структура диаметром около 90 километров.',
     source: 'https://pubs.usgs.gov/publication/70018511',
@@ -652,6 +694,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'apes', title: 'Человекообразные обезьяны', age: 25_200_000,
     category: 'life', rank: 2, image: 'hominin',
+    placeType: 'findSite',
     location: 'Рифт Руква, Танзания', lat: -8.95, lon: 33.2,
     description: 'В одном слое отложений Танзании находят остатки ранних представителей двух разных ветвей. Линии человекообразных и мартышкообразных обезьян уже успели разделиться.',
     source: 'https://pubmed.ncbi.nlm.nih.gov/23676680/',
@@ -659,6 +702,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'morotopithecus', title: 'Мозаика лесов и трав', age: 21_000_000,
     category: 'life', rank: 3, image: 'forest',
+    placeType: 'findSite',
     location: 'Морото, Уганда', lat: 2.53, lon: 34.67,
     description: 'В Восточной Африке уже есть открытые травянистые пространства с островками деревьев. В такой среде живёт моротопитек, ранняя человекообразная обезьяна. По зубам исследователи установили, что он питался листьями.',
     source: 'https://news.asu.edu/20230413-new-research-changes-perception-early-apes-their-environments',
@@ -678,6 +722,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'ashfall', title: 'Пепел над прерией', age: 12_000_000,
     category: 'earth', rank: 3, image: 'volcano',
+    placeType: 'findSite',
     location: 'Эшфолл, Небраска, США', lat: 42.42, lon: -98.16,
     description: 'После извержения на западе Северной Америки ветер уносит пепел за тысячу километров. Он засыпает водопой в Небраске. Под слоем пепла сохраняются скелеты носорогов, лошадей и верблюдовых.',
     source: 'https://museum.unl.edu/ashfall/about-ashfall/',
@@ -685,6 +730,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'grassland', title: 'Злаки меняют ландшафт', age: 8_000_000,
     category: 'life', rank: 3, image: 'forest',
+    placeType: 'regionalPoint',
     location: 'Южная Азия', lat: 22.3, lon: 78,
     description: 'В Южной Азии всё больше места занимают злаки, которые эффективно усваивают углекислый газ в жарком климате. Экосистемы меняются постепенно. В разных областях травянистые равнины занимают место лесов в разное время.',
     source: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC4978864/',
@@ -692,6 +738,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'sahelanthropus', title: 'Сахелантроп', age: 7_000_000, endAge: 6_000_000,
     category: 'human', rank: 1, image: 'hominin',
+    placeType: 'findSite',
     location: 'Торос-Меналла, Чад', lat: 16.25, lon: 17.5,
     description: 'В районе древнего озера Чад обитает сахелантроп, один из возможных ранних представителей человеческой ветви. Положение отверстия в основании черепа может указывать на прямохождение. Его место на эволюционном дереве спорно.',
     source: 'https://humanorigins.si.edu/evidence/human-fossils/species/sahelanthropus-tchadensis',
@@ -699,6 +746,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'orrorin', title: 'Оррорин', age: 6_200_000, endAge: 5_800_000,
     category: 'human', rank: 3, image: 'hominin',
+    placeType: 'findSite',
     location: 'Холмы Туген, Кения', lat: 0.74, lon: 35.82,
     description: 'Фрагменты бедренной кости из Кении показывают, как распределялась нагрузка при ходьбе. По ним предполагают, что оррорин передвигался на двух ногах и вместе с тем хорошо лазал по деревьям.',
     source: 'https://humanorigins.si.edu/evidence/human-fossils/species/orrorin-tugenensis',
@@ -706,6 +754,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'messinian', title: 'Мессинский кризис', age: 5_960_000, endAge: 5_330_000,
     category: 'earth', rank: 2, image: 'ocean',
+    placeType: 'regionalPoint',
     location: 'Средиземное море', lat: 36, lon: 15,
     description: 'Обмен водой между Атлантикой и Средиземным морем затрудняется. Из-за испарения на дне накапливаются мощные толщи соли. Как сильно падал уровень воды на разных этапах кризиса, исследователи ещё выясняют.',
     source: 'https://www.nature.com/articles/23231',
@@ -713,6 +762,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'kadabba', title: 'Ардипитек кадабба', age: 5_800_000, endAge: 5_200_000,
     category: 'human', rank: 3, image: 'hominin',
+    placeType: 'findSite',
     location: 'Средний Аваш, Эфиопия', lat: 10.42, lon: 40.6,
     description: 'По зубам и отдельным костям из долины Аваша палеоантропологи выделяют ранний вид ардипитека. О возможной ходьбе на двух ногах судят по строению кости пальца стопы.',
     source: 'https://humanorigins.si.edu/evidence/human-fossils/species/ardipithecus-kadabba',
@@ -720,6 +770,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'ardipithecus', title: 'Ардипитек Арди', age: 4_400_000,
     category: 'human', rank: 2, image: 'hominin',
+    placeType: 'findSite',
     location: 'Арамис, Эфиопия', lat: 10.5, lon: 40.52,
     description: 'У самки ардипитека по прозвищу Арди хватательная стопа с отведённым большим пальцем. Особенности таза показывают, что на земле она могла ходить на двух ногах, а на деревьях хвататься за ветви.',
     source: 'https://humanorigins.si.edu/evidence/human-fossils/species/ardipithecus-ramidus',
@@ -727,6 +778,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'australopithecus', title: 'Первые австралопитеки', age: 4_200_000, endAge: 3_800_000,
     category: 'human', rank: 2, image: 'hominin',
+    placeType: 'findSite',
     location: 'Канапои, Кения', lat: 2.31, lon: 36.26,
     description: 'На берегах озера Туркана живёт австралопитек анамский. Строение коленного сустава свидетельствует о регулярной ходьбе на двух ногах. Длинные руки всё ещё удобны для лазания.',
     source: 'https://humanorigins.si.edu/evidence/human-fossils/species/australopithecus-anamensis',
@@ -734,13 +786,15 @@ export const events: HistoryEvent[] = [
   {
     id: 'laetoli', title: 'Следы в Лаэтоли', age: 3_600_000,
     category: 'human', rank: 2, image: 'hominin',
-    location: 'Лаэтоли, Танзания', lat: -2.99, lon: 35.35,
+    placeType: 'findSite', coordinateStep: 0.001, coordinateSource: 'https://iugs-geoheritage.org/geoheritage_sites/laetoli-olduvai-gorge-palaeoanthropological-sites-of-human-evolution/',
+    location: 'Лаэтоли, Танзания', lat: -3.226, lon: 35.192,
     description: 'Несколько древних гоминин проходят по влажному вулканическому пеплу. Сверху ложится новый слой, и дорожки следов сохраняются. По ним можно восстановить шаг и то, как вес переносился с пятки на пальцы.',
     source: 'https://humanorigins.si.edu/evidence/behavior/footprints/laetoli-footprint-trails',
   },
   {
     id: 'kenyanthropus', title: 'Кениантроп', age: 3_500_000,
     category: 'human', rank: 3, image: 'hominin',
+    placeType: 'regionalPoint',
     location: 'Западный берег Турканы, Кения', lat: 3.91, lon: 35.85,
     description: 'На западном берегу Турканы сохраняется необычно плоский лицевой отдел черепа. Часть исследователей выделяет находку в отдельный род, другие объясняют форму деформацией кости.',
     source: 'https://humanorigins.si.edu/evidence/human-fossils/species/kenyanthropus-platyops',
@@ -748,6 +802,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'lomekwi', title: 'Камни Ломекви', age: 3_300_000,
     category: 'human', rank: 2, image: 'human',
+    placeType: 'findSite',
     location: 'Ломекви, Кения', lat: 3.91, lon: 35.85,
     description: 'На западе озера Туркана остаются массивные камни со следами ударов и отколов. Если предложенная интерпретация верна, гоминины обрабатывали камень ещё до появления известных представителей рода Homo.',
     source: 'https://www.nature.com/articles/nature14464',
@@ -755,6 +810,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'lucy', title: 'Австралопитек Люси', age: 3_200_000,
     category: 'human', rank: 1, image: 'hominin',
+    placeType: 'findSite',
     location: 'Хадар, Эфиопия', lat: 11.14, lon: 40.61,
     description: 'В долине Аваша живёт самка афарского австралопитека, чей скелет назовут Люси. Таз и бедренная кость рассказывают о двуногой ходьбе. При этом по размеру мозга Люси ещё близка к шимпанзе.',
     source: 'https://humanorigins.si.edu/evidence/human-fossils/fossils/al-288-1',
@@ -762,6 +818,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'oldowan', title: 'Орудия олдована', age: 2_900_000,
     category: 'human', rank: 2, image: 'human',
+    placeType: 'findSite',
     location: 'Ньяянга, Кения', lat: -0.39, lon: 34.46,
     description: 'У озера Виктория острыми каменными отщепами разделывают туши гиппопотамов, тяжёлыми камнями дробят пищу. Рядом с орудиями в Ньяянге найдены зубы парантропа. Кто именно изготовил инструменты, неизвестно.',
     source: 'https://www.si.edu/newsdesk/releases/29-million-year-old-butchery-site-reopens-case-who-made-first-stone-tools',
@@ -769,6 +826,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'panama', title: 'Панамский перешеек', age: 2_800_000,
     category: 'earth', rank: 2, image: 'continent',
+    placeType: 'regionalPoint',
     location: 'Панама', lat: 9, lon: -79.52,
     description: 'В результате долгого подъёма суши между Америками устанавливается устойчивый сухопутный мост. Животные переселяются с континента на континент, а морские популяции Атлантики и Тихого океана оказываются разделены.',
     source: 'https://www.si.edu/newsdesk/releases/recent-connection-between-north-and-south-america-reaffirmed',
@@ -776,6 +834,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'homo', title: 'Ранний род Homo', age: 2_800_000,
     category: 'human', rank: 1, image: 'hominin',
+    placeType: 'findSite',
     location: 'Леди-Герару, Эфиопия', lat: 11.22, lon: 40.85,
     description: 'У нижней челюсти из Леди-Герару сочетаются черты австралопитеков и более поздних людей. Её относят к числу древнейших свидетельств рода Homo. Определить вид по такому фрагменту пока невозможно.',
     source: 'https://www.nature.com/articles/s41586-025-09390-4',
@@ -783,6 +842,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'paranthropus', title: 'Массивные парантропы', age: 2_700_000, endAge: 2_300_000,
     category: 'human', rank: 3, image: 'hominin',
+    placeType: 'findSite',
     location: 'Туркана, Кения', lat: 3.75, lon: 35.85,
     description: 'Восточноафриканские парантропы развивают мощные челюсти и крупные коренные зубы. Гребень на знаменитом «чёрном черепе» служил местом крепления сильных жевательных мышц.',
     source: 'https://humanorigins.si.edu/evidence/human-fossils/species/paranthropus-aethiopicus',
@@ -796,6 +856,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'habilis', title: 'Человек умелый', age: 2_400_000, endAge: 1_400_000,
     category: 'human', rank: 2, image: 'hominin',
+    placeType: 'findSite',
     location: 'Олдувайское ущелье, Танзания', lat: -2.99, lon: 35.35,
     description: 'У Homo habilis немного крупнее мозг и меньше зубы, чем у многих австралопитеков. Название возникло из-за близости останков к каменным орудиям. Изготавливать инструменты могли и другие гоминины.',
     source: 'https://humanorigins.si.edu/evidence/human-fossils/species/homo-habilis',
@@ -803,6 +864,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'yellowstone', title: 'Взрыв Йеллоустона', age: 2_100_000,
     category: 'earth', rank: 3, image: 'volcano',
+    placeType: 'historicalSite',
     location: 'Йеллоустон, США', lat: 44.42, lon: -110.58,
     description: 'Огромное извержение в районе нынешнего Йеллоустона оставляет впадину обрушения. Ветер разносит пепел по обширной части запада Северной Америки. Впереди ещё два крупных извержения.',
     source: 'https://www.usgs.gov/volcanoes/yellowstone/questions-about-yellowstone-volcanic-history',
@@ -810,6 +872,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'rudolfensis', title: 'Человек рудольфский', age: 1_900_000, endAge: 1_800_000,
     category: 'human', rank: 3, image: 'hominin',
+    placeType: 'findSite',
     location: 'Кооби-Фора, Кения', lat: 3.95, lon: 36.19,
     description: 'Одновременно с человеком умелым в Восточной Африке обитает другой ранний Homo. Крупный череп с широким лицом из Кооби-Фора поставил вопрос о том, сколько видов людей тогда соседствовали друг с другом.',
     source: 'https://humanorigins.si.edu/evidence/human-fossils/species/homo-rudolfensis',
@@ -823,6 +886,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'dmanisi', title: 'Люди Дманиси', age: 1_770_000,
     category: 'human', rank: 2, image: 'hominin',
+    placeType: 'findSite',
     location: 'Дманиси, Грузия', lat: 41.33, lon: 44.35,
     description: 'У подножия Кавказа живут одни из древнейших известных людей за пределами Африки. Небольшие черепа и простые каменные орудия показывают, что для первых дальних миграций не требовался мозг современного объёма.',
     source: 'https://humanorigins.si.edu/evidence/human-fossils/fossils/d2282',
@@ -830,6 +894,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'acheulean', title: 'Ашельские рубила', age: 1_760_000,
     category: 'human', rank: 2, image: 'human',
+    placeType: 'findSite',
     location: 'Кокиселей, Кения', lat: 4.01, lon: 35.82,
     description: 'На западном берегу озера Туркана мастера оббивают каменную заготовку с двух сторон. Получается крупное рубило с длинной режущей кромкой. Простые орудия олдована при этом продолжают использовать.',
     source: 'https://www.nature.com/articles/nature10372',
@@ -837,6 +902,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'ileret', title: 'Следы у Илерета', age: 1_500_000,
     category: 'human', rank: 3, image: 'human',
+    placeType: 'findSite',
     location: 'Илерет, Кения', lat: 4.31, lon: 36.24,
     description: 'В мягком грунте на берегу древнего озера отпечатываются ступни людей. Несколько дорожек идут в одном направлении. Их связывают с группой Homo erectus, шедшей вдоль берега.',
     source: 'https://www.nature.com/articles/srep28766',
@@ -850,6 +916,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'wonderwerk', title: 'Огонь в пещере', age: 1_000_000,
     category: 'human', rank: 2, image: 'human',
+    placeType: 'findSite',
     location: 'Вондерверк, ЮАР', lat: -27.85, lon: 23.55,
     description: 'В глубине южноафриканской пещеры Вондерверк остаются обгоревшие кости и зола растений. Это одно из ранних свидетельств использования огня. Умели ли обитатели пещеры сами его добывать, неизвестно.',
     source: 'https://pubmed.ncbi.nlm.nih.gov/22474385/',
@@ -863,6 +930,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'heidelbergensis', title: 'Гейдельбергский человек', age: 700_000, endAge: 200_000,
     category: 'human', rank: 3, image: 'hominin',
+    placeType: 'findSite',
     location: 'Мауэр, Германия', lat: 49.33, lon: 8.8,
     description: 'К этому виду традиционно относят ряд находок людей среднего плейстоцена с массивными надбровьями и крупным мозгом. Название связано с челюстью из Мауэра. Состав и границы группы остаются предметом споров.',
     source: 'https://humanorigins.si.edu/evidence/human-fossils/species/homo-heidelbergensis',
@@ -870,6 +938,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'kalambo', title: 'Дерево из Каламбо', age: 476_000,
     category: 'human', rank: 3, image: 'human',
+    placeType: 'findSite',
     location: 'Водопад Каламбо, Замбия', lat: -8.6, lon: 31.24,
     description: 'У водопада мастера вырубают паз и соединяют два бревна поперёк друг друга. Влажный грунт сохранил древесину на сотни тысяч лет. Назначение конструкции неизвестно, она могла быть частью настила.',
     source: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC10550827/',
@@ -881,8 +950,9 @@ export const events: HistoryEvent[] = [
     source: 'https://humanorigins.si.edu/evidence/human-fossils/species/homo-neanderthalensis',
   },
   {
-    id: 'naledi', title: 'Человек наледи', age: 335_000, endAge: 236_000,
+    id: 'naledi', title: 'Человек наледи', age: 335_000, endAge: 236_000, uncertain: true,
     category: 'human', rank: 3, image: 'hominin',
+    placeType: 'findSite',
     location: 'Райзинг-Стар, ЮАР', lat: -26.03, lon: 27.71,
     description: 'В Южной Африке рядом по времени с ранними Homo sapiens живёт другой вид людей. У Homo naledi небольшая черепная коробка и изогнутые пальцы рук, а стопа похожа на нашу.',
     source: 'https://humanorigins.si.edu/evidence/human-fossils/species/homo-naledi',
@@ -890,13 +960,15 @@ export const events: HistoryEvent[] = [
   {
     id: 'sapiens', title: 'Человек разумный', age: 300_000,
     category: 'human', rank: 1, image: 'human',
+    placeType: 'findSite',
     location: 'Джебель-Ирхуд, Марокко', lat: 31.85, lon: -8.87,
     description: 'В Африке складывается наш вид, Homo sapiens. В Джебель-Ирхуде на территории Марокко сохранились одни из древнейших известных останков. Черты лица близки к современным, но череп ещё заметно вытянут.',
     source: 'https://www.nhm.ac.uk/discover/modern-humans-homo-sapiens-when-where-how-did-we-evolve.html',
   },
   {
-    id: 'denisovans', title: 'Денисовцы на Алтае', age: 250_000, endAge: 170_000,
+    id: 'denisovans', title: 'Денисовцы на Алтае', age: 250_000, endAge: 170_000, uncertain: true,
     category: 'human', rank: 2, image: 'hominin',
+    placeType: 'findSite',
     location: 'Денисова пещера, Россия', lat: 51.4, lon: 84.68,
     description: 'В осадках Денисовой пещеры остаются фрагменты ДНК денисовцев. Их древнейший местный след датирован широким интервалом. Позднее в этой же пещере будут жить неандертальцы.',
     source: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC8277575/',
@@ -904,6 +976,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'misliya', title: 'За пределами Африки', age: 185_000,
     category: 'human', rank: 3, image: 'human',
+    placeType: 'findSite',
     location: 'Кармель, Израиль', lat: 32.74, lon: 34.97,
     description: 'Фрагмент верхней челюсти из пещеры Мислия относят к ранним Homo sapiens. Его возраст оценивают в 177–194 тысячи лет. Люди могли покидать Африку несколькими волнами задолго до массового расселения.',
     source: 'https://pubmed.ncbi.nlm.nih.gov/29371468/',
@@ -911,6 +984,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'pinnacle', title: 'Жизнь у океана', age: 160_000,
     category: 'human', rank: 3, image: 'human',
+    placeType: 'findSite',
     location: 'Мосселбай, ЮАР', lat: -34.21, lon: 22.09,
     description: 'На южном побережье Африки люди пользуются укрытиями в прибрежных скалах. В тех же пещерах сохранились орудия и остатки морской пищи. Датировать слои помогает время последнего попадания света на песчинки.',
     source: 'https://news.asu.edu/b/20250528-archaeologists-use-sediment-and-sunlight-date-important-site-south-african-coast',
@@ -918,6 +992,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'flores', title: 'Люди острова Флорес', age: 100_000, endAge: 50_000,
     category: 'human', rank: 3, image: 'hominin',
+    placeType: 'findSite',
     location: 'Флорес, Индонезия', lat: -8.53, lon: 120.44,
     description: 'В Индонезии обитают люди ростом чуть больше метра. Кости из пещеры Лианг-Буа показывают, что в конце плейстоцена рядом с нашим видом ещё существовали другие, очень непохожие на нас люди.',
     source: 'https://humanorigins.si.edu/evidence/human-fossils/species/homo-floresiensis',
@@ -925,6 +1000,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'denny', title: 'Дочь неандерталки и денисовца', age: 90_000,
     category: 'human', rank: 3, image: 'human',
+    placeType: 'findSite',
     location: 'Денисова пещера, Россия', lat: 51.4, lon: 84.68,
     description: 'В Денисовой пещере остаётся маленький фрагмент кости девочки-подростка. По ДНК удалось установить, что её мать была неандерталкой, а отец денисовцем.',
     source: 'https://www.nhm.ac.uk/discover/news/2018/august/ancient-child-from-siberia-was-neanderthal-and-denisovan-hybrid-.html',
@@ -932,6 +1008,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'tam-pa-ling', title: 'Следы людей в Лаосе', age: 77_000,
     category: 'human', rank: 3, image: 'human',
+    placeType: 'findSite',
     location: 'Там-Па-Линг, Лаос', lat: 20.21, lon: 103.41,
     description: 'Из пещеры Там-Па-Линг известны кости, которые относят к ранним людям современного типа. Датировка даёт основания предполагать очень раннее присутствие Homo sapiens в Юго-Восточной Азии.',
     source: 'https://www.nhm.ac.uk/discover/news/2023/june/fossils-reveal-early-modern-humans-southeast-asia-77000-years-ago.html',
@@ -939,6 +1016,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'toba', title: 'Извержение Тобы', age: 74_000,
     category: 'earth', rank: 2, image: 'volcano',
+    placeType: 'historicalSite',
     location: 'Озеро Тоба, Индонезия', lat: 2.6, lon: 98.8,
     description: 'Гигантское извержение на Суматре выбрасывает пепел, частицы которого достигают юга Африки. Стоянки людей в этих слоях показывают, что местные сообщества пережили катастрофу.',
     source: 'https://pubmed.ncbi.nlm.nih.gov/29531318/',
@@ -946,6 +1024,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'blombos', title: 'Узор из охры', age: 73_000,
     category: 'human', rank: 3, image: 'human',
+    placeType: 'findSite',
     location: 'Бломбос, ЮАР', lat: -34.41, lon: 21.22,
     description: 'На каменной пластинке из пещеры Бломбос перекрещиваются красные линии. Под микроскопом различимы следы охряного мелка. Возможно, это лишь фрагмент более крупного рисунка.',
     source: 'https://www.nature.com/articles/s41586-018-0514-3',
@@ -953,6 +1032,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'sahul', title: 'Освоение Австралии', age: 65_000,
     category: 'human', rank: 2, image: 'human',
+    placeType: 'findSite',
     location: 'Маджедбебе, Австралия', lat: -12.49, lon: 132.89,
     description: 'На севере Австралии в скальном укрытии Маджедбебе оставлены каменные орудия и пигменты. По одной датировке, люди достигли древнего материка Сахул уже к этому времени. Точный срок заселения остаётся спорным.',
     source: 'https://www.nature.com/articles/nature22968',
@@ -966,6 +1046,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'ust-ishim', title: 'Человек из Усть-Ишима', age: 45_000,
     category: 'human', rank: 3, image: 'human',
+    placeType: 'findSite',
     location: 'Усть-Ишим, Россия', lat: 57.69, lon: 71.18,
     description: 'На берегу Иртыша сохраняется бедренная кость человека современного типа. В его геноме обнаружены длинные участки неандертальской ДНК. Их длина помогла оценить время смешения популяций.',
     source: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC4753769/',
@@ -979,6 +1060,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'flute', title: 'Флейта из бивня', age: 35_000,
     category: 'human', rank: 3, image: 'human',
+    placeType: 'findSite',
     location: 'Швабская Юра, Германия', lat: 48.4, lon: 9.77,
     description: 'В Швабской Юре мастер вырезает из бивня мамонта две половины полой трубки и соединяет их. Один из древнейших известных музыкальных инструментов обнаружен в пещере Гайсенклёстерле.',
     source: 'https://humanorigins.si.edu/evidence/behavior/art-music/musical-instruments/ancient-flute',
@@ -990,8 +1072,9 @@ export const events: HistoryEvent[] = [
     source: 'https://pubs.usgs.gov/publication/70036965',
   },
   {
-    id: 'white-sands', title: 'Следы в Америке', age: 23_000, endAge: 21_000,
+    id: 'white-sands', title: 'Следы в Америке', age: 23_000, endAge: 21_000, uncertain: true,
     category: 'human', rank: 2, image: 'human',
+    placeType: 'findSite',
     location: 'Уайт-Сэндс, США', lat: 32.78, lon: -106.17,
     description: 'На берегу древнего озера в Нью-Мексико люди оставляют следы. Независимые датировки песка и пыльцы поддерживают вывод, что здесь уже жили во время последнего ледникового максимума.',
     source: 'https://pubs.usgs.gov/publication/70249447',
@@ -1024,6 +1107,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'gobekli', title: 'Столбы Гёбекли-Тепе', age: 11_600,
     category: 'human', rank: 2, image: 'human',
+    placeType: 'findSite',
     location: 'Гёбекли-Тепе, Турция', lat: 37.223, lon: 38.922,
     description: 'На холме в Верхней Месопотамии охотники и собиратели возводят круглые сооружения с массивными Т-образными каменными столбами. На многих вырезаны изображения животных. Строительство начинается около 9600 года до н. э.',
     source: 'https://whc.unesco.org/en/list/1572/',
@@ -1031,6 +1115,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'catalhoyuk', title: 'Поселение Чатал-Хююк', age: 9_400,
     category: 'human', rank: 3, image: 'village',
+    placeType: 'findSite',
     location: 'Чатал-Хююк, Турция', lat: 37.67, lon: 32.827,
     description: 'С VIII тысячелетия до н. э. на равнине в Анатолии растёт плотное поселение. Глинобитные дома примыкают друг к другу стенами, и люди попадают внутрь через крыши.',
     source: 'https://whc.unesco.org/en/list/1405/',
@@ -1044,6 +1129,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'uruk', title: 'Город Урук', age: 5_500,
     category: 'human', rank: 2, image: 'village',
+    placeType: 'historicalSite',
     location: 'Урук, Ирак', lat: 31.322, lon: 45.638,
     description: 'В Южной Месопотамии в IV тысячелетии до н. э. вырастает один из первых крупных городов. За его стенами живут ремесленники, торговцы и земледельцы. В центре поднимаются монументальные храмы.',
     source: 'https://www.metmuseum.org/essays/uruk-the-first-city',
@@ -1051,6 +1137,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'writing', title: 'Рождение письменности', age: 5_200,
     category: 'human', rank: 1, image: 'writing',
+    placeType: 'findSite',
     location: 'Урук, Ирак', lat: 31.322, lon: 45.638,
     description: 'В конце IV тысячелетия до н. э. жители Урука фиксируют на глиняных табличках количества и виды товаров. Из этой системы знаков развивается клинопись. В других частях света письменность возникнет независимо.',
     source: 'https://www.metmuseum.org/fr/essays/the-origins-of-writing',
@@ -1058,6 +1145,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'caral', title: 'Пирамиды Караля', age: 5_000,
     category: 'human', rank: 3, image: 'village',
+    placeType: 'historicalSite',
     location: 'Караль, Перу', lat: -10.893, lon: -77.523,
     description: 'В засушливой долине реки Супе у тихоокеанского побережья Перу возникает один из древнейших городских центров Америки. В нём строят ступенчатые платформы и заглублённые круглые площади.',
     source: 'https://whc.unesco.org/en/list/1269',
@@ -1065,6 +1153,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'giza', title: 'Пирамиды Гизы', age: 4_600,
     category: 'human', rank: 2, image: 'city',
+    placeType: 'historicalSite',
     location: 'Гиза, Египет', lat: 29.979, lon: 31.134,
     description: 'На плато к западу от Нила фараоны IV династии возводят погребальные комплексы. Крупнейшая пирамида принадлежит Хуфу, известному также под греческим именем Хеопс.',
     source: 'https://giza.fas.harvard.edu/gizaintro/',
@@ -1072,6 +1161,7 @@ export const events: HistoryEvent[] = [
   {
     id: 'indus', title: 'Улицы Мохенджо-Даро', age: 4_500,
     category: 'human', rank: 3, image: 'village',
+    placeType: 'historicalSite',
     location: 'Мохенджо-Даро, Пакистан', lat: 27.33, lon: 68.14,
     description: 'В долине Инда жители возводят целые кварталы из обожжённого кирпича. Прямые улицы, колодцы и водоотводы показывают, как много внимания горожане уделяли водоснабжению.',
     source: 'https://whc.unesco.org/en/list/138/',
@@ -1079,91 +1169,106 @@ export const events: HistoryEvent[] = [
   {
     id: 'wrangel', title: 'Последние мамонты', age: 4_000,
     category: 'extinction', rank: 2, image: 'mammoth',
+    placeType: 'regionalPoint',
     location: 'Остров Врангеля, Россия', lat: 71.18, lon: -179.5,
     description: 'На острове Врангеля исчезает одна из последних известных популяций шерстистых мамонтов. Изоляция позволила этим гигантам пережить своих материковых сородичей на тысячи лет.',
     source: 'https://arts-sciences.buffalo.edu/biological-sciences/news-events/past-news/woolly-mammoth.html',
   },
   {
     id: 'hittites', title: 'Засуха в Анатолии', age: 3_223,
+    year: 1198, endYear: 1196, era: 'BCE', approximate: true,
     category: 'climate', rank: 3, image: 'village',
+    placeType: 'findSite',
     location: 'Гордион, Турция', lat: 39.65, lon: 31.99,
     description: 'Годичные кольца можжевельника в Центральной Анатолии указывают на несколько крайне сухих лет около 1198–1196 годов до н. э. Они совпадают с кризисом Хеттского царства. Роль засухи в его распаде ещё обсуждают.',
     source: 'https://archaeology.cornell.edu/news/rare-drought-coincided-hittite-empire-collapse',
   },
   {
     id: 'athens', title: 'Реформы в Афинах', age: 2_533,
+    year: 508, endYear: 507, era: 'BCE',
     category: 'human', rank: 3, image: 'ruins',
+    placeType: 'historicalSite',
     location: 'Афины, Греция', lat: 37.98, lon: 23.73,
     description: 'В 508–507 годах до н. э. реформы Клисфена меняют устройство афинского полиса. Граждан объединяют в новые территориальные группы. Влияние старых родов ослабевает.',
     source: 'https://artistproject.metmuseum.org/toah/ht/04/eusb.html',
   },
   {
     id: 'great-wall', title: 'Великая стена', age: 2_246,
+    year: 220, era: 'BCE', approximate: true, uncertain: true,
     category: 'human', rank: 2, image: 'wall',
+    placeType: 'regionalPoint',
     location: 'Северный Китай', lat: 40.36, lon: 116.01,
     description: 'После объединения Китая в III веке до н. э. при Цинь Шихуанди соединяют участки более ранних оборонительных стен. Их будут перестраивать веками. Многие сохранившиеся участки относятся к гораздо более поздней эпохе Мин.',
     source: 'https://whc.unesco.org/en/list/438',
   },
   {
     id: 'vesuvius', title: 'Извержение Везувия', age: 1_947,
-    year: 79,
+    year: 79, uncertain: true,
     category: 'earth', rank: 2, image: 'volcano',
+    placeType: 'historicalSite',
     location: 'Помпеи, Италия', lat: 40.75, lon: 14.49,
     description: 'В 79 году н. э. пепел, обломки породы и раскалённые потоки погребают Помпеи и Геркуланум. Под вулканическими отложениями сохраняются дома, росписи и следы повседневной жизни римских городов.',
     source: 'https://pompeiisites.org/en/pompeii-and-beyond-en/bound-for-disaster-pompeii-and-herculaneum-2/',
   },
   {
     id: 'teotihuacan', title: 'Расцвет Теотиуакана', age: 1_726,
-    year: 300, approximate: true,
+    year: 300, approximate: true, uncertain: true,
     category: 'human', rank: 3, image: 'city',
+    placeType: 'historicalSite',
     location: 'Теотиуакан, Мексика', lat: 19.69, lon: -98.84,
     description: 'В первые века нашей эры в долине Мехико вырастает один из крупнейших городов Америки. Вдоль широкой Дороги мёртвых поднимаются ступенчатые пирамиды Солнца и Луны.',
     source: 'https://whc.unesco.org/en/list/414',
   },
   {
     id: 'kyoto', title: 'Новая столица Японии', age: 1_232,
-    year: 794,
+    year: 794, uncertain: true,
     category: 'human', rank: 3, image: 'temple',
+    placeType: 'historicalSite',
     location: 'Киото, Япония', lat: 35.01, lon: 135.77,
     description: 'В 794 году императорский двор переезжает в Хэйан-кё, будущий Киото. Город спланирован по образцу китайских столиц и больше тысячи лет остаётся местом пребывания императорского двора.',
     source: 'https://whc.unesco.org/en/list/688',
   },
   {
     id: 'vinland', title: 'Викинги в Америке', age: 1_005,
-    year: 1021,
+    year: 1021, uncertain: true,
     category: 'human', rank: 2, image: 'ocean',
+    placeType: 'findSite',
     location: 'Л’Анс-о-Медоуз, Канада', lat: 51.59, lon: -55.53,
     description: 'В 1021 году скандинавы рубят деревья на севере Ньюфаундленда. Дату удалось установить по годичным кольцам и всплеску содержания радиоактивного углерода, вызванному солнечным событием 993 года.',
     source: 'https://science.nasa.gov/earth/earth-observatory/burst-of-new-evidence-for-viking-travels-149071/',
   },
   {
     id: 'sophia', title: 'София Киевская', age: 990,
-    year: 1001, endYear: 1050, approximate: true,
+    year: 1001, endYear: 1050, approximate: true, uncertain: true,
     category: 'human', rank: 3, image: 'church',
+    placeType: 'historicalSite',
     location: 'Киев, Украина', lat: 50.453, lon: 30.514,
     description: 'В первой половине XI века в Киеве возводят Софийский собор. В его интерьере сохраняется обширный ансамбль мозаик и фресок эпохи Древней Руси. Точный год основания обсуждается.',
     source: 'https://whc.unesco.org/en/list/527/',
   },
   {
     id: 'angkor', title: 'Храмы Ангкора', age: 900,
-    year: 1101, endYear: 1200, approximate: true,
+    year: 1101, endYear: 1200, approximate: true, uncertain: true,
     category: 'human', rank: 2, image: 'angkor',
+    placeType: 'historicalSite',
     location: 'Ангкор, Камбоджа', lat: 13.412, lon: 103.867,
     description: 'В XII веке в столичной области Кхмерской империи строят Ангкор-Ват. Храмы, каналы, дамбы и огромные водохранилища составляют части единого городского ландшафта.',
     source: 'https://whc.unesco.org/en/list/668',
   },
   {
     id: 'moscow', title: 'Москва в летописи', age: 879,
-    year: 1147,
+    year: 1147, uncertain: true,
     category: 'human', rank: 3, image: 'book',
+    placeType: 'historicalSite',
     location: 'Москва, Россия', lat: 55.751, lon: 37.617,
     description: 'Под 1147 годом в Ипатьевской летописи описана встреча князей Юрия Долгорукого и Святослава Ольговича в Москве. Так сохранилось первое известное письменное упоминание города. Поселение существовало и раньше.',
     source: 'https://www.prlib.ru/history/1955256',
   },
   {
     id: 'samalas', title: 'Извержение Самаласа', age: 769,
-    year: 1257,
+    year: 1257, uncertain: true,
     category: 'earth', rank: 3, image: 'volcano',
+    placeType: 'historicalSite',
     location: 'Ломбок, Индонезия', lat: -8.42, lon: 116.47,
     description: 'В 1257 году мощнейшее извержение на острове Ломбок разбрасывает пепел и обломки. С ним связывают резкий всплеск содержания сульфатов в ледяных кернах с обоих полюсов.',
     source: 'https://pubmed.ncbi.nlm.nih.gov/24082132/',
@@ -1172,30 +1277,34 @@ export const events: HistoryEvent[] = [
     id: 'timbuktu', title: 'Учёные Тимбукту', age: 600,
     year: 1401, endYear: 1600, approximate: true,
     category: 'human', rank: 3, image: 'book',
+    placeType: 'historicalSite',
     location: 'Тимбукту, Мали', lat: 16.77, lon: -3.005,
     description: 'В XV–XVI веках на пересечении торговых путей через Сахару процветает центр исламской учёности. Вокруг мечетей и школ города формируются богатые собрания рукописей.',
     source: 'https://whc.unesco.org/en/list/119',
   },
   {
     id: 'machu-picchu', title: 'Мачу-Пикчу', age: 576,
-    year: 1450, approximate: true,
+    year: 1450, approximate: true, uncertain: true,
     category: 'human', rank: 3, image: 'inca',
+    placeType: 'historicalSite',
     location: 'Мачу-Пикчу, Перу', lat: -13.163, lon: -72.545,
     description: 'В XV веке инки обустраивают горное поселение над долиной Урубамбы. Террасы, лестницы, водные каналы и каменные здания повторяют очертания крутого хребта.',
     source: 'https://whc.unesco.org/en/list/274/',
   },
   {
     id: 'gutenberg', title: 'Библия Гутенберга', age: 571,
-    year: 1455, approximate: true,
+    year: 1455, approximate: true, uncertain: true,
     category: 'human', rank: 2, image: 'book',
+    placeType: 'historicalSite',
     location: 'Майнц, Германия', lat: 49.995, lon: 8.273,
     description: 'Около 1455 года в Майнце завершается печать большой латинской Библии с помощью подвижных металлических литер. В Европе быстро распространяется книгопечатание. В Восточной Азии наборный шрифт использовали раньше.',
     source: 'https://guides.loc.gov/gutenberg',
   },
   {
     id: 'atlantic-crossing', title: 'Атлантический переход', age: 534,
-    year: 1492, month: 10,
+    year: 1492, month: 10, uncertain: true,
     category: 'human', rank: 2, image: 'sail',
+    placeType: 'regionalPoint',
     location: 'Багамские острова', lat: 24, lon: -74.5,
     description: 'В октябре 1492 года корабли экспедиции Христофора Колумба достигают обитаемых островов Карибского моря. Начинаются регулярные трансатлантические контакты, европейская колонизация и обмен растениями, животными и болезнями.',
     source: 'https://www.loc.gov/item/today-in-history/august-03',
@@ -1205,6 +1314,7 @@ export const events: HistoryEvent[] = [
     id: 'galileo', title: 'Спутники Юпитера', age: 416,
     date: '1610-01-07',
     category: 'space', rank: 2, image: 'space',
+    placeType: 'observationSite',
     location: 'Падуя, Италия', lat: 45.41, lon: 11.88,
     description: 'Галилео Галилей замечает в телескоп три светлые точки возле Юпитера. В следующие ночи он обнаружит четвёртую и проследит их движение. Наблюдения покажут, что у другой планеты тоже есть спутники.',
     source: 'https://www.nasa.gov/general/415-years-ago-astronomer-galileo-discovers-jupiters-moons/',
@@ -1213,6 +1323,7 @@ export const events: HistoryEvent[] = [
     id: 'petersburg', title: 'Основание Петербурга', age: 323,
     date: '1703-05-27',
     category: 'human', rank: 3, image: 'palace',
+    placeType: 'historicalSite',
     location: 'Санкт-Петербург, Россия', lat: 59.95, lon: 30.317,
     description: 'На Заячьем острове в устье Невы закладывают крепость, будущую Петропавловскую. Дату её основания, 16 мая по старому стилю, считают днём рождения Санкт-Петербурга.',
     source: 'https://www.prlib.ru/history/619267',
@@ -1221,6 +1332,7 @@ export const events: HistoryEvent[] = [
     id: 'poltava', title: 'Полтавская битва', age: 317,
     date: '1709-07-08',
     category: 'human', rank: 4, image: 'battle',
+    placeType: 'historicalSite',
     location: 'Полтава, Украина', lat: 49.637, lon: 34.555,
     description: 'К северу от Полтавы русская армия Петра I побеждает шведскую армию Карла XII. Битва, состоявшаяся 27 июня по старому стилю, становится переломом Северной войны.',
     source: 'https://www.prlib.ru/history/619368',
@@ -1229,6 +1341,7 @@ export const events: HistoryEvent[] = [
     id: 'catherine', title: 'Правление Екатерины II', age: 264, endAge: 230,
     date: '1762-07-09', endDate: '1796-11-17',
     category: 'human', rank: 3, image: 'palace',
+    placeType: 'historicalSite',
     location: 'Санкт-Петербург, Россия', lat: 59.941, lon: 30.313,
     description: 'После дворцового переворота в Петербурге Екатерина II занимает российский престол. За 34 года её правления меняются устройство губерний и управление городами. Обе границы периода приведены по новому стилю.',
     source: 'https://www.prlib.ru/history/619370',
@@ -1237,6 +1350,7 @@ export const events: HistoryEvent[] = [
     id: 'declaration', title: 'Декларация независимости США', age: 250,
     date: '1776-07-04',
     category: 'human', rank: 4, image: 'quill',
+    placeType: 'historicalSite',
     location: 'Филадельфия, США', lat: 39.949, lon: -75.15,
     description: 'Континентальный конгресс в Филадельфии принимает текст декларации о независимости тринадцати североамериканских колоний от Великобритании. Подписание сохранившегося пергаментного экземпляра начнётся позже.',
     source: 'https://www.archives.gov/milestone-documents/declaration-of-independence',
@@ -1245,6 +1359,7 @@ export const events: HistoryEvent[] = [
     id: 'borodino', title: 'Бородинское сражение', age: 214,
     date: '1812-09-07',
     category: 'human', rank: 4, image: 'battle',
+    placeType: 'historicalSite',
     location: 'Бородино, Россия', lat: 55.52, lon: 35.82,
     description: 'У села Бородино происходит крупнейшее однодневное сражение Отечественной войны 1812 года. Русской армией командует Михаил Кутузов, французской армией и её союзниками — Наполеон. По старому стилю это 26 августа.',
     source: 'https://www.prlib.ru/history/619518',
@@ -1253,6 +1368,7 @@ export const events: HistoryEvent[] = [
     id: 'tambora', title: 'Извержение Тамборы', age: 211,
     date: '1815-04-10',
     category: 'earth', rank: 2, image: 'volcano',
+    placeType: 'historicalSite',
     location: 'Сумбава, Индонезия', lat: -8.25, lon: 118,
     description: 'На острове Сумбава начинается главная фаза мощного извержения Тамборы. В стратосфере образуются аэрозоли, отражающие часть солнечного света. В следующем году многие районы Северного полушария переживут необычные холода.',
     source: 'https://science.nasa.gov/earth/earth-observatory/mount-tambora-volcano-sumbawa-island-indonesia-39412/',
@@ -1261,6 +1377,7 @@ export const events: HistoryEvent[] = [
     id: 'waterloo', title: 'Битва при Ватерлоо', age: 211,
     date: '1815-06-18',
     category: 'human', rank: 4, image: 'battle',
+    placeType: 'historicalSite',
     location: 'Ватерлоо, Бельгия', lat: 50.68, lon: 4.41,
     description: 'К югу от Брюсселя войска Веллингтона и Блюхера наносят поражение армии Наполеона. Битва завершает его последнюю военную кампанию.',
     source: 'https://blogs.loc.gov/maps/2020/12/waterloo-selected-maps-of-napoleons-final-battle/',
@@ -1269,6 +1386,7 @@ export const events: HistoryEvent[] = [
     id: 'railway', title: 'Царскосельская дорога', age: 189,
     date: '1837-11-11',
     category: 'human', rank: 4, image: 'steam',
+    placeType: 'historicalSite',
     location: 'Санкт-Петербург, Россия', lat: 59.92, lon: 30.33,
     description: 'Из Санкт-Петербурга в Царское Село отправляется поезд по первой в России железной дороге общего пользования. Торжественное открытие состоялось 30 октября по старому стилю.',
     source: 'https://www.prlib.ru/history/619711',
@@ -1277,6 +1395,7 @@ export const events: HistoryEvent[] = [
     id: 'darwin', title: 'Происхождение видов', age: 167,
     date: '1859-11-24',
     category: 'life', rank: 2, image: 'book',
+    placeType: 'historicalSite',
     location: 'Лондон, Великобритания', lat: 51.51, lon: -0.14,
     description: 'В Лондоне выходит книга Чарльза Дарвина «Происхождение видов». Дарвин показывает, как естественный отбор, действуя на наследственные различия, может постепенно менять популяции.',
     source: 'https://blog.library.si.edu/blog/2009/11/24/darwins-on-the-origin-of-species-was-published-today-in-1859/',
@@ -1285,6 +1404,7 @@ export const events: HistoryEvent[] = [
     id: 'emancipation', title: 'Отмена крепостного права', age: 165,
     date: '1861-03-03',
     category: 'human', rank: 4, image: 'quill',
+    placeType: 'historicalSite',
     location: 'Санкт-Петербург, Россия', lat: 59.941, lon: 30.313,
     description: 'Александр II подписывает манифест и положения о реформе. Помещичьи крестьяне получают личную свободу. Переход земельных наделов в собственность связан с выкупными платежами. Дата по старому стилю — 19 февраля.',
     source: 'https://www.prlib.ru/history/619069',
@@ -1293,6 +1413,7 @@ export const events: HistoryEvent[] = [
     id: 'pelee', title: 'Извержение Монтань-Пеле', age: 124,
     date: '1902-05-08',
     category: 'earth', rank: 4, image: 'volcano',
+    placeType: 'historicalSite',
     location: 'Сен-Пьер, Мартиника', lat: 14.74, lon: -61.18,
     description: 'Поток раскалённого газа и вулканических обломков за считаные минуты разрушает город Сен-Пьер на Мартинике. Изучение катастрофы помогло понять, как распространяются пирокластические потоки.',
     source: 'https://www.usgs.gov/news/volcano-watch-chronology-a-volcanic-disaster',
@@ -1301,6 +1422,7 @@ export const events: HistoryEvent[] = [
     id: 'wright', title: 'Полёт братьев Райт', age: 123,
     date: '1903-12-17',
     category: 'human', rank: 3, image: 'wright',
+    placeType: 'historicalSite',
     location: 'Килл-Девил-Хилс, США', lat: 36.018, lon: -75.671,
     description: 'На побережье Северной Каролины Орвилл Райт поднимает в воздух управляемый самолёт с двигателем. Первый полёт продолжается 12 секунд. В этот день братья совершат ещё три полёта.',
     source: 'https://www.loc.gov/item/today-in-history/december-17/',
@@ -1309,6 +1431,7 @@ export const events: HistoryEvent[] = [
     id: 'tunguska', title: 'Тунгусский взрыв', age: 118,
     date: '1908-06-30',
     category: 'space', rank: 2, image: 'asteroid',
+    placeType: 'regionalPoint',
     location: 'Эвенкия, Россия', lat: 60.89, lon: 101.89,
     description: 'Над тайгой близ Подкаменной Тунгуски разрушается космическое тело. Воздушная ударная волна валит лес на площади около двух тысяч квадратных километров. Крупного ударного кратера на месте события нет.',
     source: 'https://science.nasa.gov/earth/earth-observatory/a-cosmic-explosion-over-siberia-154488/',
@@ -1317,6 +1440,7 @@ export const events: HistoryEvent[] = [
     id: 'passenger-pigeon', title: 'Последний странствующий голубь', age: 112,
     date: '1914-09-01',
     category: 'extinction', rank: 3, image: 'pigeon',
+    placeType: 'historicalSite',
     location: 'Цинциннати, США', lat: 39.144, lon: -84.51,
     description: 'В зоопарке Цинциннати умирает самка Марта, последняя известная представительница вида. Всего за несколько десятилетий огромные стаи исчезли из-за массовой охоты и сокращения лесов.',
     source: 'https://naturalhistory.si.edu/research/vertebrate-zoology/birds/collections-overview/martha-last-passenger-pigeon',
@@ -1325,6 +1449,7 @@ export const events: HistoryEvent[] = [
     id: 'bent-light', title: 'Свет огибает Солнце', age: 107,
     date: '1919-05-29',
     category: 'space', rank: 3, image: 'eclipse',
+    placeType: 'observationSite',
     location: 'Остров Принсипи, Сан-Томе и Принсипи', lat: 1.68, lon: 7.4,
     description: 'Во время полного солнечного затмения астрономы фотографируют звёзды вблизи солнечного диска. Измеренное смещение положений звёзд становится одной из первых проверок общей теории относительности.',
     source: 'https://science.nasa.gov/mission/hubble/science/science-behind-the-discoveries/hubble-gravitational-lenses/',
@@ -1333,6 +1458,7 @@ export const events: HistoryEvent[] = [
     id: 'pluto', title: 'Открытие Плутона', age: 96,
     date: '1930-02-18',
     category: 'space', rank: 3, image: 'pluto',
+    placeType: 'observationSite',
     location: 'Флагстафф, США', lat: 35.2, lon: -111.66,
     description: 'В обсерватории Лоуэлла Клайд Томбо сравнивает фотопластинки звёздного неба. Среди неподвижных звёзд он замечает смещающуюся точку. Новое небесное тело получит имя Плутон.',
     source: 'https://www.loc.gov/everyday-mysteries/categories/astronomy/item/why-is-pluto-no-longer-a-planet/',
@@ -1341,6 +1467,7 @@ export const events: HistoryEvent[] = [
     id: 'thylacine', title: 'Последний тилацин в неволе', age: 90,
     date: '1936-09-07',
     category: 'extinction', rank: 3, image: 'mammal',
+    placeType: 'historicalSite',
     location: 'Хобарт, Австралия', lat: -42.88, lon: 147.32,
     description: 'В зоопарке Хобарта умирает последний известный тилацин в неволе. Вид получил официальную защиту лишь несколькими неделями ранее. Когда исчезли последние дикие сумчатые волки, точно неизвестно.',
     source: 'https://parks.tas.gov.au/discovery-and-learning/wildlife/tasmanian-tiger',
@@ -1349,6 +1476,7 @@ export const events: HistoryEvent[] = [
     id: 'un-charter', title: 'Подписание Устава ООН', age: 81,
     date: '1945-06-26',
     category: 'human', rank: 3, image: 'quill',
+    placeType: 'historicalSite',
     location: 'Сан-Франциско, США', lat: 37.78, lon: -122.42,
     description: 'В Сан-Франциско представители пятидесяти стран подписывают Устав Организации Объединённых Наций. Он вступит в силу 24 октября того же года после ратификации.',
     source: 'https://www.un.org/en/about-us/un-charter',
@@ -1357,23 +1485,26 @@ export const events: HistoryEvent[] = [
     id: 'dna', title: 'Двойная спираль ДНК', age: 73,
     date: '1953-04-25',
     category: 'life', rank: 2, image: 'dna',
+    placeType: 'historicalSite',
     location: 'Лондон, Великобритания', lat: 51.51, lon: -0.12,
     description: 'Журнал Nature публикует модель двойной спирали ДНК Уотсона и Крика вместе с экспериментальными работами групп Франклин и Уилкинса. Парность оснований подсказывает, как клетка может копировать наследственную информацию.',
     source: 'https://www.genome.gov/25520255/online-education-kit-1953-dna-double-helix',
   },
   {
-    id: 'sputnik', title: 'Первый спутник Земли', age: 69,
+    id: 'sputnik', title: 'Первый искусственный спутник Земли', age: 69,
     date: '1957-10-04',
     category: 'space', rank: 2, image: 'sputnik',
+    placeType: 'launchSite',
     location: 'Байконур, Казахстан', lat: 45.92, lon: 63.342,
-    description: 'С будущего космодрома Байконур стартует ракета с «ПС-1». Металлический шар с четырьмя антеннами выходит на орбиту. Его радиосигналы могут принять радиолюбители по всему миру.',
+    description: 'С будущего космодрома Байконур ракета выводит на орбиту «Спутник-1» (ПС-1). Радиосигналы металлического шара с четырьмя антеннами могут принять радиолюбители по всему миру.',
     source: 'https://www.prlib.ru/history/619601',
   },
   {
     id: 'antarctic-treaty', title: 'Договор об Антарктике', age: 67,
     date: '1959-12-01',
     category: 'human', rank: 4, image: 'snow',
-    location: 'Вашингтон, США', lat: 38.9, lon: -77.04,
+    placeType: 'historicalSite',
+    location: 'Вашингтон, округ Колумбия, США', lat: 38.9, lon: -77.04,
     description: 'В Вашингтоне двенадцать государств подписывают договор о мирном использовании Антарктики. Одной из главных целей становится свободное научное сотрудничество на континенте.',
     source: 'https://1997-2001.state.gov/global/arms/treaties/arctic1.html',
   },
@@ -1381,6 +1512,7 @@ export const events: HistoryEvent[] = [
     id: 'valdivia', title: 'Великое чилийское землетрясение', age: 66,
     date: '1960-05-22',
     category: 'earth', rank: 2, image: 'earth',
+    placeType: 'historicalSite',
     location: 'Чили', lat: -38.143, lon: -73.407,
     description: 'У южного побережья Чили происходит землетрясение магнитудой 9,5. Это крупнейшее землетрясение за время инструментальных наблюдений. Волны цунами пересекают Тихий океан.',
     source: 'https://earthquake.usgs.gov/earthquakes/eventpage/official19600522191120_30',
@@ -1389,6 +1521,7 @@ export const events: HistoryEvent[] = [
     id: 'gagarin', title: 'Первый человек в космосе', age: 65,
     date: '1961-04-12',
     category: 'space', rank: 1, image: 'launch',
+    placeType: 'launchSite',
     location: 'Байконур, Казахстан', lat: 45.92, lon: 63.342,
     description: 'Юрий Гагарин стартует с Байконура на корабле «Восток-1». За 108 минут он совершает виток вокруг Земли и возвращается на сушу под Саратовом. Впервые человек видит планету с орбиты.',
     source: 'https://www.prlib.ru/history/1864421',
@@ -1397,6 +1530,7 @@ export const events: HistoryEvent[] = [
     id: 'tereshkova', title: 'Первая женщина в космосе', age: 63,
     date: '1963-06-16',
     category: 'space', rank: 3, image: 'launch',
+    placeType: 'launchSite',
     location: 'Байконур, Казахстан', lat: 45.92, lon: 63.342,
     description: 'Валентина Терешкова начинает полёт на корабле «Восток-6». Её позывной — «Чайка». За неполные трое суток она совершит 48 витков вокруг Земли.',
     source: 'https://www.nasa.gov/history/sally-ride-first-american-woman-in-space/',
@@ -1426,6 +1560,7 @@ export const events: HistoryEvent[] = [
     id: 'voyager', title: 'Старт «Вояджера-1»', age: 49,
     date: '1977-09-05',
     category: 'space', rank: 2, image: 'voyager',
+    placeType: 'launchSite',
     location: 'Мыс Канаверал, США', lat: 28.59, lon: -80.58,
     description: 'С мыса Канаверал стартует аппарат для изучения Юпитера и Сатурна. Его маршрут выведет зонд далеко за орбиты планет. Спустя 35 лет он первым из созданных человеком аппаратов пересечёт гелиопаузу.',
     source: 'https://science.nasa.gov/photojournal/voyager-1-launch/',
@@ -1434,7 +1569,8 @@ export const events: HistoryEvent[] = [
     id: 'st-helens', title: 'Извержение Сент-Хеленс', age: 46,
     date: '1980-05-18',
     category: 'earth', rank: 3, image: 'volcano',
-    location: 'Вашингтон, США', lat: 46.2, lon: -122.18,
+    placeType: 'historicalSite', coordinateStep: 0.01, coordinateSource: 'https://www.usgs.gov/volcanoes/mount-st.-helens',
+    location: 'Штат Вашингтон, США', lat: 46.2, lon: -122.18,
     description: 'Северный склон вулкана обрушивается, и вслед за гигантским оползнем происходит направленный взрыв. Горячее облако валит лес, а на месте вершины остаётся открытый к северу кратер.',
     source: 'https://www.usgs.gov/volcanoes/mount-st.-helens/science/1980-cataclysmic-eruption',
   },
@@ -1442,6 +1578,7 @@ export const events: HistoryEvent[] = [
     id: 'mir', title: 'Базовый блок «Мира»', age: 40,
     date: '1986-02-19',
     category: 'space', rank: 3, image: 'launch',
+    placeType: 'launchSite',
     location: 'Байконур, Казахстан', lat: 45.96, lon: 63.3,
     description: 'С Байконура выводят на орбиту первый блок станции «Мир». Позже к нему пристыкуют научные модули. Дата дана по всемирному времени. В Москве к моменту старта уже наступило 20 февраля.',
     source: 'https://www.nasa.gov/history/35-years-ago-launch-of-mir-space-stations-first-module/',
@@ -1450,6 +1587,7 @@ export const events: HistoryEvent[] = [
     id: 'hubble', title: 'Старт «Хаббла»', age: 36,
     date: '1990-04-24',
     category: 'space', rank: 3, image: 'space',
+    placeType: 'launchSite',
     location: 'Космический центр Кеннеди, США', lat: 28.627, lon: -80.62,
     description: 'Шаттл «Дискавери» выводит на орбиту космический телескоп «Хаббл». За пределами плотной атмосферы его зеркало сможет собирать в том числе ультрафиолетовое излучение далёких звёзд и галактик.',
     source: 'https://www.nasa.gov/mission/sts-31/',
@@ -1458,6 +1596,7 @@ export const events: HistoryEvent[] = [
     id: 'pinatubo', title: 'Пепел Пинатубо', age: 35,
     date: '1991-06-15',
     category: 'climate', rank: 2, image: 'volcano',
+    placeType: 'historicalSite',
     location: 'Лусон, Филиппины', lat: 15.14, lon: 120.35,
     description: 'Мощное извержение на Лусоне выбрасывает в стратосферу диоксид серы. Из него образуются аэрозоли, отражающие солнечный свет. В последующие месяцы средняя температура у поверхности Земли понижается.',
     source: 'https://volcanoes.usgs.gov/volcanic_ash/pinatubo_1991.html',
@@ -1466,6 +1605,7 @@ export const events: HistoryEvent[] = [
     id: 'web', title: 'Открытая Всемирная паутина', age: 33,
     date: '1993-04-30',
     category: 'human', rank: 2, image: 'web',
+    placeType: 'historicalSite',
     location: 'Мерен, Швейцария', lat: 46.234, lon: 6.053,
     description: 'ЦЕРН передаёт программное обеспечение Всемирной паутины в общественное достояние. Разработчики по всему миру могут свободно использовать его для создания сайтов, серверов и браузеров.',
     source: 'https://home.cern/science/computing/the-birth-of-the-web/short-history-web/',
@@ -1474,6 +1614,7 @@ export const events: HistoryEvent[] = [
     id: 'iss', title: 'Первый модуль МКС', age: 28,
     date: '1998-11-20',
     category: 'space', rank: 3, image: 'launch',
+    placeType: 'launchSite',
     location: 'Байконур, Казахстан', lat: 45.96, lon: 63.3,
     description: 'С Байконура стартует ракета «Протон» с российским блоком «Заря». Он становится первой частью Международной космической станции. В декабре астронавты соединят «Зарю» с американским модулем Unity.',
     source: 'https://www.nasa.gov/international-space-station/zarya-module/',
@@ -1496,6 +1637,7 @@ export const events: HistoryEvent[] = [
     id: 'tohoku', title: 'Землетрясение Тохоку', age: 15,
     date: '2011-03-11',
     category: 'earth', rank: 3, image: 'ocean',
+    placeType: 'historicalSite',
     location: 'К востоку от Хонсю, Япония', lat: 38.297, lon: 142.373,
     description: 'В Тихом океане у берегов Хонсю происходит землетрясение магнитудой 9,1. Смещение морского дна вызывает разрушительное цунами, которое достигает северо-восточного побережья Японии.',
     source: 'https://earthquake.usgs.gov/earthquakes/eventpage/usc0001xgp',
@@ -1511,6 +1653,7 @@ export const events: HistoryEvent[] = [
     id: 'chelyabinsk', title: 'Челябинский метеор', age: 13,
     date: '2013-02-15',
     category: 'space', rank: 3, image: 'asteroid',
+    placeType: 'regionalPoint',
     location: 'Челябинская область, Россия', lat: 54.84, lon: 61.1,
     description: 'Над Южным Уралом в атмосфере разрушается небольшой астероид. Яркую вспышку запечатлели сотни камер, а пришедшая позже ударная волна выбила окна во многих зданиях.',
     source: 'https://www.jpl.nasa.gov/news/additional-details-on-the-large-feb-15-fireball-over-russia/',
@@ -1540,6 +1683,7 @@ export const events: HistoryEvent[] = [
     id: 'hayabusa', title: 'Грунт с Рюгу', age: 6,
     date: '2020-12-06',
     category: 'space', rank: 3, image: 'asteroid',
+    placeType: 'landingSite',
     location: 'Вумера, Австралия', lat: -30.96, lon: 136.81,
     description: 'В австралийской пустыне приземляется капсула японской миссии «Хаябуса-2». Образцы с углеродистого астероида Рюгу позволяют изучать в лаборатории материал, сохранившийся с ранних этапов истории Солнечной системы.',
     source: 'https://ares.jsc.nasa.gov/missions/hayabusa2/index.html',
@@ -1548,6 +1692,7 @@ export const events: HistoryEvent[] = [
     id: 'webb', title: 'Старт «Джеймса Уэбба»', age: 5,
     date: '2021-12-25',
     category: 'space', rank: 2, image: 'jwst',
+    placeType: 'launchSite',
     location: 'Куру, Французская Гвиана', lat: 5.24, lon: -52.78,
     description: 'С космодрома Куру ракета Ariane 5 отправляет в космос инфракрасный телескоп. В пути к окрестностям второй точки Лагранжа ему предстоит развернуть солнцезащитный экран и зеркало из 18 сегментов.',
     source: 'https://science.nasa.gov/mission/webb/launch/',
@@ -1556,6 +1701,7 @@ export const events: HistoryEvent[] = [
     id: 'tonga', title: 'Извержение у Тонга', age: 4,
     date: '2022-01-15',
     category: 'earth', rank: 3, image: 'volcano',
+    placeType: 'historicalSite',
     location: 'Тонга', lat: -20.54, lon: -175.38,
     description: 'В Тихом океане взрывается подводный вулкан Хунга-Тонга — Хунга-Хаапай. Огромный столб пепла и водяного пара виден со спутников, атмосферные волны регистрируют по всей планете.',
     source: 'https://airs.jpl.nasa.gov/news/184/airs-observations-of-the-tonga-undersea-volcano-eruptions-in-january-2022/',
@@ -1571,6 +1717,7 @@ export const events: HistoryEvent[] = [
     id: 'juice', title: 'К ледяным лунам Юпитера', age: 3,
     date: '2023-04-14',
     category: 'space', rank: 4, image: 'launch',
+    placeType: 'launchSite',
     location: 'Куру, Французская Гвиана', lat: 5.24, lon: -52.78,
     description: 'С космодрома Куру отправляется европейская станция JUICE. Её главные цели — Ганимед, Европа и Каллисто. Под ледяной корой этих спутников могут скрываться океаны жидкой воды.',
     source: 'https://www.esa.int/Newsroom/Press_Releases/ESA_s_Juice_lifts_off_on_quest_to_discover_secrets_of_Jupiter_s_icy_moons',
@@ -1579,6 +1726,7 @@ export const events: HistoryEvent[] = [
     id: 'bennu', title: 'Капсула с Бенну', age: 3,
     date: '2023-09-24',
     category: 'space', rank: 3, image: 'asteroid',
+    placeType: 'landingSite',
     location: 'Юта, США', lat: 40.23, lon: -113.23,
     description: 'В пустыне штата Юта приземляется капсула миссии OSIRIS-REx. Внутри находится вещество с поверхности астероида Бенну. Анализ образцов помогает исследовать состав раннего протопланетного диска.',
     source: 'https://science.nasa.gov/blogs/osiris-rex/2023/09/24/capsule-containing-asteroid-bennu-sample-has-landed/',
@@ -1608,6 +1756,7 @@ export const events: HistoryEvent[] = [
     id: 'kamchatka', title: 'Землетрясение у Камчатки', age: 1,
     date: '2025-07-29',
     category: 'earth', rank: 3, image: 'ocean',
+    placeType: 'historicalSite',
     location: 'У берегов Камчатки, Россия', lat: 52.495, lon: 160.24,
     description: 'У восточного берега Камчатки происходит землетрясение магнитудой 8,8. Подводный разрыв вызывает цунами. На шкале указана дата по всемирному времени. На самой Камчатке к этому моменту уже наступило 30 июля.',
     source: 'https://earthquake.usgs.gov/earthquakes/eventpage/at00t06p1k',
@@ -1630,6 +1779,7 @@ export const events: HistoryEvent[] = [
     id: 'crew13', title: 'Старт Crew-13', age: 0,
     date: '2026-10-01',
     category: 'space', rank: 4, image: 'launch',
+    placeType: 'launchSite',
     location: 'Мыс Канаверал, США', lat: 28.56, lon: -80.58,
     description: 'С мыса Канаверал стартует очередная экспедиция к Международной космической станции. Корабль Dragon доставляет сменный экипаж для научных исследований и обслуживания орбитальной лаборатории.',
     source: 'https://www.nasa.gov/blogs/spacestation/2026/10/01/liftoff-nasas-spacex-crew-13-begins-journey-to-international-space-station/',

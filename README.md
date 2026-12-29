@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <a href="#requirements"><img src="docs/badges/node.svg" alt="Node.js 24 or later"></a>
+  <a href="#requirements"><img src="docs/badges/node.svg" alt="Node.js 24.x or ≥26"></a>
   <a href="#offline-use"><img src="docs/badges/pwa.svg" alt="Installable app in English and Russian"></a>
 </p>
 
@@ -34,9 +34,11 @@
 
 Click the overview strip to move the time window or drag its edges when the frame is wide enough. On either scale, use `←` and `→` to move, hold `Shift` for larger steps and use `+` or `−` to zoom. `Home` and `End` move to the limits. Select the central distance to enter a value.
 
-Select the central value for **Go to**, or the tick spacing between the zoom buttons for **Span**. The map can zoom in around the current date. Presets select rectangles that may include parts of neighbouring regions. Drag a rectangle or use **Two corners** with the arrow keys and Enter.
+Select the central value for **Go to**, or the tick spacing between the zoom buttons for **Span**. The map can zoom in around the current date. Presets select rectangles that may include parts of neighbouring regions. Drag a rectangle or use **Two corners** with the arrow keys and Enter. **Coordinates** accepts southern, western, northern and eastern limits in degrees. To cross the antimeridian, set the west limit higher than the east limit. Preview the rectangle and count, then apply. The map in an entry also lets you filter the timeline and return to your original view.
 
-An empty search offers two guided tours. Choose **Compare** in an entry, then pick the second item. **Copy link** shares the current view, selected filters, language and entry key. Collections remain private. **View → Save view** adds a named view under **Bookmarks → Collections and views**. Use this panel to switch collections, export the active one as JSON or preview and merge an import. Failed writes leave the previous bookmark state intact.
+An empty search offers two guided tours. Choose **Compare** in an entry, then pick the second item. **Copy link** shares the current view, selected filters, language and entry key. Use **Share comparison** to include both entries. Collections remain private. You can step through results in an entry or choose **Entire interval** to fit both endpoints on the timeline. **View → Save view** adds a named view under **Bookmarks → Collections and views**. Use this panel to switch collections, export the active one as JSON or preview and merge an import. To rename a collection, enter a new name and choose **Rename**. Move checked entries between collections and delete empty collections. You can undo removal of a view for 15 seconds.
+
+**Back up entire library** saves all collections and named views in a local JSON file (version 2). Import previews new names and conflicts. Keep both versions, skip a conflict or merge collections. The importer also accepts one collection (version 1) and older arrays of keys. If some entries cannot be read, the panel identifies unavailable views and disables incomplete backups. Other readable collections remain available.
 
 ## Gallery
 
@@ -77,7 +79,7 @@ Select any screenshot to open the full PNG. [How to reproduce these views](docs/
 
 ## Requirements
 
-Use a modern browser to [open World Scale](https://worldscale.ru/). No account, location permission or database is required. To run it locally, use Node.js 24 or later and npm. Browser tests and screenshot capture also need Chromium.
+Use a modern browser to [open World Scale](https://worldscale.ru/). No account, location permission or database is required. To run it locally, use Node.js 24.x or ≥26 and npm. Browser tests and screenshot capture also need Chromium.
 
 ## Quick start
 
@@ -101,7 +103,7 @@ Direct links also open [Distances in English](http://127.0.0.1:4173/?lang=en#dis
 
 ## Offline use
 
-Open **View → Offline** and wait for **Available offline** before disconnecting. This panel checks the active build’s cache and shows download progress and version. If files are missing, reconnect and select **Retry**. To activate a waiting update, close all atlas windows and reopen the app. Both scales, search, the map and all illustrations are cached. Following external sources requires a connection. Language and bookmarks use the browser’s `localStorage` for this origin.
+Open **View → Offline** and wait for **Available offline** before disconnecting. The panel verifies file contents and web resource types. It shows progress, the active and waiting versions and a reason if a download fails. **Copy diagnostics** excludes the page URL and your library. Updates reuse validated cached files. If files are missing, reconnect and select **Retry**. To activate a waiting update, close all atlas windows and reopen the app. Both scales, search, the map and all illustrations are cached. Following external sources requires a connection. Language and bookmarks use the browser’s `localStorage` for this origin.
 
 [Install the PWA](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Making_PWAs_installable) from a supporting browser’s menu. On iPhone, choose **Share → Add to Home Screen**. Close all tabs and app windows running the old version to let an update activate.
 
@@ -137,7 +139,7 @@ npm exec -- playwright install chromium --only-shell
 
 ## Data and limits
 
-- **History** covers 233 events from the protoplanetary disk to the device’s local date. Of these, 142 have coordinates, 56 specify a day and 5 specify a year only, one specifies a month and 6 have approximate calendar dates. [Period boundaries](src/data/periods.ts) follow the [ICS chart, December 2024](https://stratigraphy.org/ICSchart/ChronostratChart2024-12.pdf). Geological dates are approximate. The map uses local [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/) vectors.
+- **History** covers 233 events from the protoplanetary disk to the device’s local date. Of these, 142 have coordinates, 56 specify a day and 5 specify a year only, one specifies a month and 8 have approximate calendar dates. Three events use explicit BCE dates, including the two-year span of the Athenian reforms. [Period boundaries](src/data/periods.ts) follow the [ICS chart, December 2024](https://stratigraphy.org/ICSchart/ChronostratChart2024-12.pdf). Geological dates are approximate. The map uses local [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/) vectors.
 - **Distances** contains 600 entries as of 29 December 2026. These include the Sun, Proxima Centauri, 8 planets, 5 dwarf planets, 486 moons, 60 other minor planets, 9 comets, 5 spacecraft and 25 regions. Planetary and Plutonian moons come from the [JPL catalogue](https://ssd.jpl.nasa.gov/sats/discovery.html), with Earth’s Moon added separately. Small bodies and their moons are a selection.
 
 Horizontal position represents an orbital semi-major axis or a characteristic distance. Spacecraft positions use a fixed date. Icon sizes and vertical offsets are illustrative. The display cannot predict where an object is in the sky. The heliosphere, Oort Cloud and Sun’s gravitational sphere of influence have different physical boundaries.

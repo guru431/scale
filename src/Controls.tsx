@@ -3,6 +3,7 @@ import { ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Li
 import { clamp, intersects, position, zoom, type Domain, type Frame, type Ticks, type View } from './scale'
 import type { HistoryEvent } from './data/history'
 import { periodFor, type Period } from './data/periods'
+import { keyFor } from './catalog'
 import { useLocale } from './locale'
 
 export const colorVar = (color: string) => ({ '--tone': color }) as CSSProperties
@@ -35,11 +36,12 @@ type ToolProps = {
   conditions: string
   filtered: boolean
   focus: string
+  description?: string
   scaleLabel: string
   children?: ReactNode
 }
 
-export function Toolbar({ view, domain, change, reset, showFilters, showList, showScale, go, count, conditions, filtered, focus, scaleLabel, children }: ToolProps) {
+export function Toolbar({ view, domain, change, reset, showFilters, showList, showScale, go, count, conditions, filtered, focus, description, scaleLabel, children }: ToolProps) {
   const { t } = useLocale()
   return <div className="tools" data-controls>
     <div className="left-tools">
@@ -51,7 +53,7 @@ export function Toolbar({ view, domain, change, reset, showFilters, showList, sh
         <List /><span>{t.countList}</span>{count}
       </button>
     </div>
-    <button className="focus-value" title={t.go} onClick={go}>{focus}</button>
+    <button className="focus-value" aria-description={description} title={t.go} onClick={go}>{focus}</button>
     <div className="right-tools">
       <div className="zoom">
         <IconButton label={t.zoomOut} action={() => change(zoom(view, domain, 2))} disabled={view.span >= domain.max - domain.min}><Minus /></IconButton>
@@ -86,9 +88,10 @@ export function Ruler({ view, divisions, change }: { view: Frame; divisions: Tic
 
 type OverviewProps = {
   view: Frame; domain: Domain; change: (view: View) => void; onStart: () => void; onEnd: () => void
+  visit: (view: View, e: HistoryEvent) => void; windowChange: (view: View) => void; target?: string
   focus: string; items: HistoryEvent[]; select: (event: HistoryEvent) => void
 }
-export function Overview({ view, domain: full, change, onStart, onEnd, focus, items, select }: OverviewProps) {
+export function Overview({ view, domain: full, change, onStart, onEnd, focus, items, select, target, visit: moveTo, windowChange }: OverviewProps) {
   const { t, lang, periods } = useLocale()
   const [mode, setMode] = useState('full')
   const period = periodFor(-view.focus)
@@ -100,16 +103,20 @@ export function Overview({ view, domain: full, change, onStart, onEnd, focus, it
   const drag = useRef({ mode: 'seek', x: 0, initial: view, moved: false })
   const bins = window.innerWidth <= 700 ? 8 : 20
   const bin = range / bins
-  const counts = Array.from({ length: bins }, () => 0)
-  const subset = items.filter(e => intersects(e, domain.min, domain.max, mode === 'period'))
-  for (const e of subset) counts[clamp(Math.floor((-e.age - domain.min) / bin), 0, bins - 1)]++
+  const counts = Array.from({ length: bins }, (_, i) => {
+    const start = domain.min + i * bin
+    return items.filter(e => intersects(e, start, start + bin)).length
+  })
   const max = Math.max(1, ...counts)
-  const points = subset.map(item => ({ item, at: Math.max(-item.age, domain.min) }))
-  const prev = points.filter(p => p.at < view.focus).at(-1)
-  const next = points.find(p => p.at > view.focus)
+  const points = items.filter(e => intersects(e, domain.min, domain.max, mode === 'period')).map(item => ({
+    item, at: clamp(item.year ? -(item.age + item.endAge!) / 2 : -item.age, domain.min, domain.max),
+  }))
+  const index = points.findIndex(p => keyFor(p.item) === target)
+  const prev = index >= 0 ? points[index - 1] : points.filter(p => p.at < view.focus).at(-1)
+  const next = index >= 0 ? points[index + 1] : points.find(p => p.at > view.focus)
   const visit = (point: typeof prev) => {
     if (!point) return
-    change({ focus: point.at, span: Math.min(view.span, range) })
+    moveTo({ focus: point.at, span: Math.min(view.span, range) }, point.item)
     select(point.item)
   }
   const visibleWidth = (p: Period) => Math.max(0, Math.min(domain.max, -p.end) - Math.max(domain.min, -p.start)) / range * 100
@@ -139,7 +146,7 @@ export function Overview({ view, domain: full, change, onStart, onEnd, focus, it
       <div className="density">{counts.map((n, i) =>
         <button key={i} style={{'--share': (100 * n / max) + '%'} as CSSProperties}
           title={Math.abs(domain.min + i * bin).toLocaleString(lang) + ' – ' + Math.abs(domain.min + (i + 1) * bin).toLocaleString(lang) + ' · ' + t.yearsAgo + ' · ' + n}
-          onClick={() => change({focus: domain.min + (i + .5) * bin, span: bin})}>{n || '·'}</button>)}</div>
+          onClick={() => windowChange({focus: domain.min + (i + .5) * bin, span: bin})}>{n || '·'}</button>)}</div>
       <IconButton label={t.nextEvent} disabled={!next} action={() => visit(next)}><ChevronRight /></IconButton>
     </div>
     <button onClick={onStart} title={t.firstTitle}><ChevronsLeft />{t.first}</button>

@@ -315,3 +315,31 @@
   .hero-text .about { font-size: 0; gap: 0; width: 34px }
   .hero-text .eyebrow { max-width: 35vw }
 }
+
+.chips + .history { touch-action: pan-y }
+@media (min-width: 701px) and (max-width: 1100px) {
+  .tools .focus-value { position: static; transform: none; margin-inline: 5px; white-space: normal; padding: 3px 7px; overflow-wrap: anywhere }
+  .tools .left-tools, .tools .right-tools { flex-shrink: 0 }
+}
+@media (min-width: 701px) and (min-height: 501px) and (max-height: 760px) {
+  .history { touch-action: pan-y }
+  .chips + .history { grid-template-rows: minmax(160px, 1fr) max-content var(--bottom) }
+  .chips + .history .hero { padding-block: 8px }
+  .chips + .history .about { margin-top: 16px }
+  .chips + .history .arrows { bottom: 12px }
+}
+@media (max-width: 700px) and (min-height: 501px) and (max-height: 670px) {
+  .chips + .history { --card: 130px; --lead: 16px; grid-template-rows: minmax(155px, 1fr) max-content 63px }
+  .chips + .history .hero-text h1 { font-size: 24px }
+  .chips + .history .hero-text .about { margin-top: 7px }
+}
+@media (forced-colors: active) {
+  .tick, .cursor, .pin, .projection, .projection::after, .window i, .density button::before {
+    forced-color-adjust: none; background: CanvasText
+  }
+  .cursor, .projection.linked::after { background: Highlight }
+  .cursor::before { border-top-color: Highlight }
+  .periods .current { border-bottom: 4px solid Highlight; text-decoration: underline }
+  .planet-link { stroke: Highlight }
+  .planet-strip .linked { outline: 2px solid Highlight }
+}

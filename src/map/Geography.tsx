@@ -4,7 +4,7 @@ import earth from './earth.json'
 import { useLocale } from '../locale'
 import { namesEN } from './names.en'
 
-export interface MapPoint { id: string; title: string; caption: string; lat: number; lon: number }
+export interface MapPoint { id: string; title: string; caption: string; location?: string; source?: string; reference?: string; lat: number; lon: number }
 export interface Size { width: number; height: number }
 interface Group extends Position { points: MapPoint[] }
 

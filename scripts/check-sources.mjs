@@ -1,4 +1,5 @@
 // Manual editorial check. Never overwrite reviewed catalogue values.
+import { normalize, sourceRows } from './source-rows.ts'
 import { moonOrbits } from '../src/data/moons.ts'
 
 async function rows(url) {
@@ -18,19 +19,16 @@ const [elements, discoveries, periods] = await Promise.all([
   rows('https://ssd.jpl.nasa.gov/sats/discovery.html'),
   rows('https://nssdc.gsfc.nasa.gov/planetary/factsheet/joviansatfact.html'),
 ])
-const normalize = name => name.toLowerCase().replace(/[^a-z0-9]/g, '').replace(/^philophrosyn$/, 'philophrosyne').replace(/^magaclite$/, 'megaclite')
-const remote = new Map(elements.filter(row => row.length >= 14 && /^\d+$/.test(row[0]))
-  .map(row => [normalize(row[2]), row]))
-const years = new Map(discoveries.filter(row => row.length > 4 && /^\d{4}(,|$)/.test(row[3]))
-  .map(row => [normalize(row[1] || row[2]), Number(row[3].split(',')[0])]))
-const changes = []
+const { remote, years, changes } = sourceRows(elements, discoveries)
 for (const [,id,,axis,period,e,year] of moonOrbits) {
   const key = normalize(id)
   const row = remote.get(key)
   if (!row) { changes.push([id, 'missing elements']); continue }
   remote.delete(key)
   const nasa = ['io','europa','ganymede','callisto'].includes(id)
-  const p = nasa ? periods.find(r => r[0]?.toLowerCase().startsWith(id + ' (') && r[4] === 'S')?.[3] : row[13]
+  const solutions = nasa ? periods.filter(r => r[0]?.toLowerCase().startsWith(id + ' (') && r[4] === 'S') : []
+  if (nasa && solutions.length !== 1) changes.push([id, 'expected one sidereal period', solutions.length])
+  const p = nasa ? solutions[0]?.[3] : row[13]
   for (const [field, stored, actual] of [
     ['axis (km)', axis, row[7]], ['eccentricity', e, row[8]], ['period (d)', period, p],
     ['discovery', year, year ? years.get(key) : 0],

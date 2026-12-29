@@ -225,7 +225,7 @@ test('named collections, JSON preview, duplicate import and damaged file across 
   await upload('{')
   await expect(page.getByRole('alert')).toBeVisible()
   await expect(page.locator('.result b')).toHaveText('Ganymede')
-  await page.locator('.library select').selectOption('')
+  await page.getByLabel('Collections and views', { exact:true }).selectOption('')
   await expect(page.locator('.result b')).toHaveText('Ganymede')
   await page.goto('/?v=1&item=solar/invalid&view=%7B%7D#distances')
   await expect(page.locator('h1')).toHaveText('Solar System')

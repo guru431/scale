@@ -206,7 +206,7 @@ for (const [parent, id, name, axis, , e, year] of moonOrbits) {
   const orbit = e > 0
     ? `In the elliptical orbit model, its distance from the ${center} ranges from about ${km.format(axis * (1 - e))} to ${km.format(axis * (1 + e))} km.`
     : `Its nearly circular orbit lies about ${km.format(axis)} km from the ${center}.`
-  texts[id] = [title, moonFacts[id] ?? `This moon of ${planet} was discovered in ${year}. ${orbit}`]
+  texts[id] = [title, moonFacts[id] ?? `JPL lists ${year} for this moon of ${planet}. ${orbit}`]
 }
 
 export function translateBody(body: SolarObject): SolarObject {

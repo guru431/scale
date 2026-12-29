@@ -15,6 +15,9 @@ export interface SolarObject {
   periodDays?: number
   eccentricity?: number
   discoveryYear?: number
+  horizons?: number
+  circular?: string
+  relative?: boolean
   description: string
   source: string
   rank: 1 | 2 | 3 | 4
@@ -227,27 +230,27 @@ const planetaryRings: SolarObject[] = [
 
 const probes: SolarObject[] = [
   {
-    id: 'new-horizons', title: 'Новые горизонты', kind: 'probe', rank: 2, au: 66.41,
+    id: 'new-horizons', horizons: -98, title: 'Новые горизонты', kind: 'probe', rank: 2, au: 66.41,
     description: 'В 2015 году зонд впервые показал вблизи ледяные горы Плутона. Спустя три с половиной года он сфотографировал Аррокот в поясе Койпера. Расчётное расстояние на 29 декабря 2026 года.',
     source: nasa + 'mission/new-horizons/',
   },
   {
-    id: 'pioneer-11', title: 'Пионер-11', kind: 'probe', rank: 3, au: 118.52,
+    id: 'pioneer-11', horizons: -24, title: 'Пионер-11', kind: 'probe', rank: 3, au: 118.52,
     description: 'Первый аппарат, пролетевший рядом с Сатурном. Его снимки открыли тонкое кольцо F за краем главных колец. Связь прервалась в 1995 году. Расчётное расстояние на 29 декабря 2026 года.',
     source: nasa + 'mission/pioneer-11/',
   },
   {
-    id: 'pioneer-10', title: 'Пионер-10', kind: 'probe', rank: 3, au: 142.54,
+    id: 'pioneer-10', horizons: -23, title: 'Пионер-10', kind: 'probe', rank: 3, au: 142.54,
     description: 'В 1973 году этот аппарат первым достиг Юпитера. На его борту осталась металлическая пластинка с изображением людей и картой ближайших пульсаров. Расчётное расстояние на 29 декабря 2026 года.',
     source: nasa + 'mission/pioneer-10/',
   },
   {
-    id: 'voyager-2', title: 'Вояджер-2', kind: 'probe', rank: 2, au: 144.86,
+    id: 'voyager-2', horizons: -32, title: 'Вояджер-2', kind: 'probe', rank: 2, au: 144.86,
     description: 'Единственный аппарат, посетивший все четыре планеты-гиганта. В 2018 году он пересёк гелиопаузу и начал измерять свойства межзвёздной плазмы. Расчётное расстояние на 29 декабря 2026 года.',
     source: voyager,
   },
   {
-    id: 'voyager-1', title: 'Вояджер-1', kind: 'probe', rank: 1, au: 172.78,
+    id: 'voyager-1', horizons: -31, title: 'Вояджер-1', kind: 'probe', rank: 1, au: 172.78,
     description: 'Самый далёкий рукотворный объект. В 2012 году он первым пересёк гелиопаузу. На показанном расстоянии сигналу от Солнца до зонда нужны почти сутки. Расчёт на 29 декабря 2026 года.',
     source: voyager,
   },
@@ -752,6 +755,14 @@ const moonParents: Record<string, string> = {
 
 const km = new Intl.NumberFormat('ru-RU', { maximumSignificantDigits: 4 })
 
+// IAU announcement of 26 March 2026. Numbers refer to MPEC 2026-Fxx.
+const circulars: Record<string, string> = {
+  's-2011-j4':'09', 's-2018-j5':'10', 's-2024-j1':'11', 's-2011-j5':'12',
+  's-2020-s45':'14', 's-2020-s46':'14', 's-2020-s47':'14', 's-2020-s48':'14',
+  's-2023-s51':'14', 's-2023-s52':'14', 's-2023-s53':'14', 's-2023-s54':'14',
+  's-2023-s55':'14', 's-2023-s56':'14', 's-2023-s57':'14',
+}
+
 const planetaryMoons = moonOrbits.map<SolarObject>(
   ([parent, id, title, axis, periodDays, e, year, radiusKm]) => {
     const center = parent === 'pluto' ? 'центра масс системы Плутон — Харон' : 'центра ' + moonParents[parent]
@@ -759,8 +770,9 @@ const planetaryMoons = moonOrbits.map<SolarObject>(
       ? `В модели эллиптической орбиты расстояние до ${center} меняется примерно от ${km.format(axis * (1 - e))} до ${km.format(axis * (1 + e))} км.`
       : `Орбита близка к круговой и проходит примерно в ${km.format(axis)} км от ${center}.`
     return {
+      circular: circulars[id], relative: id === 'charon',
       id, title, kind: 'moon', parent, au: axis / AU_KM, periodDays, radiusKm, eccentricity: e, discoveryYear: year || undefined,
-      description: moonFacts[id] ?? `Спутник ${moonParents[parent]} открыт в ${year} году. ${extremes}`,
+      description: moonFacts[id] ?? `В каталоге JPL для этого спутника ${moonParents[parent]} указан ${year} год. ${extremes}`,
       rank: moonPriorities.has(id) ? 2 : title.startsWith('S/') ? 4 : 3,
       source: 'https://ssd.jpl.nasa.gov/sats/elem/',
     }
@@ -774,7 +786,7 @@ const additionalMoons: SolarObject[] = [
     source: 'https://doi.org/10.1088/0004-6256/140/6/1747',
   },
   {
-    id: 'dimorphos', title: 'Диморф', kind: 'moon', parent: 'didymos', rank: 2,
+    id: 'dimorphos', relative: true, title: 'Диморф', kind: 'moon', parent: 'didymos', rank: 2,
     au: 1.152 / AU_KM, periodDays: 0.47365,
     description: 'В сентябре 2022 года зонд DART врезался в Диморф. Период обращения спутника вокруг Дидима сократился примерно на 33 минуты, а среднее расстояние между ними уменьшилось на 37 метров. Показана орбита после удара.',
     source: 'https://www.nasa.gov/missions/dart/nasa-study-asteroids-orbit-shape-changed-after-dart-impact/',
@@ -809,7 +821,7 @@ const additionalMoons: SolarObject[] = [
     source: 'https://oulurepo.oulu.fi/bitstream/handle/10024/45904/nbnfi-fe20230929137815.pdf?isAllowed=y&sequence=1#page=10',
   },
   {
-    id: 'vanth', title: 'Вант', kind: 'moon', parent: 'orcus', rank: 2,
+    id: 'vanth', relative: true, title: 'Вант', kind: 'moon', parent: 'orcus', rank: 2,
     au: 8980 / AU_KM, periodDays: 9.5393,
     description: 'Спутник Орка летит по почти круговой орбите. Удалось измерить её размер, наблюдая с Земли крошечное смещение Ванта относительно Орка.',
     source: 'https://web.gps.caltech.edu/~mbrown/papers/ps/orcus.pdf',
@@ -851,7 +863,7 @@ const additionalMoons: SolarObject[] = [
     source: 'https://www.johnstonsarchive.net/astro/astmoons/am-00031.html',
   },
   {
-    id: 'antiope-b', title: 'S/2000 (90) 1', kind: 'moon', parent: 'antiope', rank: 2,
+    id: 'antiope-b', relative: true, title: 'S/2000 (90) 1', kind: 'moon', parent: 'antiope', rank: 2,
     au: 171 / AU_KM, periodDays: 0.6877,
     description: 'Второй компонент двойной Антиопы почти равен первому по размеру. Отметка показывает расстояние между их центрами. Оба тела постоянно повёрнуты друг к другу одной стороной.',
     source: 'https://www.johnstonsarchive.net/astro/astmoons/am-00090.html',
@@ -887,7 +899,7 @@ const additionalMoons: SolarObject[] = [
     source: 'https://www.johnstonsarchive.net/astro/astmoons/am-00243.html',
   },
   {
-    id: 'menoetius', title: 'Менетий', kind: 'moon', parent: 'patroclus', rank: 2,
+    id: 'menoetius', relative: true, title: 'Менетий', kind: 'moon', parent: 'patroclus', rank: 2,
     au: 695 / AU_KM, periodDays: 4.28276,
     description: 'Менетий сопоставим по размеру с Патроклом. Они обращаются вокруг общего центра масс, всегда показывая друг другу одно полушарие. Показана большая полуось их относительной орбиты.',
     source: 'https://www.johnstonsarchive.net/astro/astmoons/am-00617.html',
@@ -911,7 +923,7 @@ const additionalMoons: SolarObject[] = [
     source: 'https://www.johnstonsarchive.net/astro/astmoons/am-120347.html',
   },
   {
-    id: 'ilmare', title: 'Ильмарэ', kind: 'moon', parent: 'varda', rank: 2,
+    id: 'ilmare', relative: true, title: 'Ильмарэ', kind: 'moon', parent: 'varda', rank: 2,
     au: 4800 / AU_KM, periodDays: 5.7508,
     description: 'Ильмарэ движется примерно в восемьдесят раз ближе к Варде, чем Луна к Земле. Один оборот занимает меньше недели.',
     source: 'https://www.johnstonsarchive.net/astro/astmoons/am-174567.html',

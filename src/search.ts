@@ -16,7 +16,7 @@ function rank(name: string, query: string) {
 }
 
 export function search(items: Item[], value: string, lang: Language, includeBands = false) {
-  const query = simplify(value)
+  const query = simplify(value).replace(/^пангея$/, 'панге')
   const { t, categories, kinds, periods } = catalogs[lang]
   const other = catalogs[lang === 'ru' ? 'en' : 'ru']
   const rows: Hit[] = []
@@ -40,7 +40,8 @@ export function search(items: Item[], value: string, lang: Language, includeBand
     row.rank = Math.min(local, foreign)
     if (foreign < local) row.extra = alias
     if (row.rank === 5) {
-      const fields = e ? [item.location, item.date, item.year, categories[item.category].title] : [kinds[item.kind].title]
+      const fields = e ? [item.location, item.date, item.endDate, item.year, item.endYear,
+        item.month && item.year + '-' + String(item.month).padStart(2, '0'), categories[item.category].title] : [kinds[item.kind].title]
       const field = [...fields, item.id].find(s => s && simplify(String(s)).includes(query))
       const pos = simplify(item.description).indexOf(query)
       if (!field && pos < 0) continue
