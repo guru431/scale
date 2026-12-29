@@ -1,4 +1,4 @@
-import { useRef, useState, type CSSProperties, type ReactNode, type PointerEvent } from 'react'
+import { useMemo, useRef, useState, type CSSProperties, type ReactNode, type PointerEvent } from 'react'
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, List, Minus, Plus, RotateCcw, SlidersHorizontal } from 'lucide-react'
 import { clamp, intersects, position, zoom, type Domain, type Frame, type Ticks, type View } from './scale'
 import type { HistoryEvent } from './data/history'
@@ -103,18 +103,25 @@ export function Overview({ view, domain: full, change, onStart, onEnd, focus, it
   const drag = useRef({ mode: 'seek', x: 0, initial: view, moved: false })
   const bins = window.innerWidth <= 700 ? 8 : 20
   const bin = range / bins
-  const counts = Array.from({ length: bins }, (_, i) => {
+  const counts = useMemo(() => Array.from({ length: bins }, (_, i) => {
     const start = domain.min + i * bin
-    return items.filter(e => intersects(e, start, start + bin)).length
-  })
+    let count = 0
+    for (const e of items) if (intersects(e, start, start + bin)) count++
+    return count
+  }), [items, bins, bin, domain.min])
   const max = Math.max(1, ...counts)
-  const points = items.filter(e => intersects(e, domain.min, domain.max, mode === 'period')).map(item => ({
+  const points = useMemo(() => items.filter(e => intersects(e, domain.min, domain.max, mode === 'period')).map(item => ({
     item, at: clamp(item.year ? -(item.age + item.endAge!) / 2 : -item.age, domain.min, domain.max),
-  }))
-  const index = points.findIndex(p => keyFor(p.item) === target)
-  const prev = index >= 0 ? points[index - 1] : points.filter(p => p.at < view.focus).at(-1)
+  })), [items, mode, domain.min, domain.max])
+  const index = target ? points.findIndex(p => keyFor(p.item) === target) : -1
+  let before = index - 1
+  if (index < 0) {
+    before = points.length - 1
+    while (before >= 0 && points[before].at >= view.focus) before--
+  }
+  const prev = points[before]
   const next = index >= 0 ? points[index + 1] : points.find(p => p.at > view.focus)
-  const visit = (point: typeof prev) => {
+  const visit = (point: typeof prev | undefined) => {
     if (!point) return
     moveTo({ focus: point.at, span: Math.min(view.span, range) }, point.item)
     select(point.item)
@@ -146,7 +153,9 @@ export function Overview({ view, domain: full, change, onStart, onEnd, focus, it
       <div className="density">{counts.map((n, i) =>
         <button key={i} style={{'--share': (100 * n / max) + '%'} as CSSProperties}
           title={Math.abs(domain.min + i * bin).toLocaleString(lang) + ' – ' + Math.abs(domain.min + (i + 1) * bin).toLocaleString(lang) + ' · ' + t.yearsAgo + ' · ' + n}
-          onClick={() => windowChange({focus: domain.min + (i + .5) * bin, span: bin})}>{n || '·'}</button>)}</div>
+          onClick={() => windowChange({focus: domain.min + (i + .5) * bin, span: bin})}>
+          {n && n >= 1000 && window.innerWidth < 960 ? Math.round(n / 1000) + 'k' : n || '·'}
+        </button>)}</div>
       <IconButton label={t.nextEvent} disabled={!next} action={() => visit(next)}><ChevronRight /></IconButton>
     </div>
     <button onClick={onStart} title={t.firstTitle}><ChevronsLeft />{t.first}</button>

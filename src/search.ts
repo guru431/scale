@@ -11,13 +11,61 @@ export const simplify = (s: string) => s.toLowerCase().replaceAll('ё', 'е')
   .replace(/s\s*\/\s*(\d{4})\s*([a-z])\s*(\d+)/g, 's/$1 $2 $3')
 
 function rank(name: string, query: string) {
-  const text = simplify(name)
+  return score(simplify(name), query)
+}
+
+function score(text: string, query: string) {
   return text === query ? 0 : text.startsWith(query) ? 1 : text.includes(query) ? 2 : 5
+}
+
+type SearchEntry = { local: string; foreign: string; alias: string; fields: string; terms: string; description: string }
+const cache = { ru: new WeakMap<Item, SearchEntry>(), en: new WeakMap<Item, SearchEntry>() }
+
+function index(item: Item, lang: Language) {
+  const cached = cache[lang].get(item)
+  if (cached) return cached
+  const { t, categories, kinds } = catalogs[lang]
+  const other = catalogs[lang === 'ru' ? 'en' : 'ru']
+  const e = 'age' in item
+  const alias = (e ? other.eventById : other.byId).get(item.id)!.title
+  const values = e ? [item.location !== item.title && item.location, item.date, item.endDate, item.year, item.endYear,
+    item.month && item.year + '-' + String(item.month).padStart(2, '0'), categories[item.category].title,
+    t[item.topic], item.action && t[item.action], ...(!item.action ? item.wiki : [])] : [kinds[item.kind].title]
+  const fields = [...values, item.id].filter(Boolean).join('\n')
+  const entry = { local: simplify(item.title), foreign: simplify(alias), alias, fields,
+    terms: simplify(fields), description: item.description ? simplify(item.description) : '' }
+  cache[lang].set(item, entry)
+  return entry
+}
+
+// Queries can use the partially prepared cache. Yield between slices for gestures and rendering.
+export function warmSearch(items: Item[], lang: Language) {
+  let position = 0
+  let cancel: () => void
+  function run() {
+    const start = performance.now()
+    while (position < items.length) {
+      index(items[position++], lang)
+      if (position % 64 === 0 && performance.now() - start >= 4) break
+    }
+    if (position < items.length) schedule()
+  }
+  function schedule() {
+    if (window.requestIdleCallback) {
+      const id = window.requestIdleCallback(run)
+      cancel = () => window.cancelIdleCallback(id)
+    } else {
+      const id = window.setTimeout(run, 32)
+      cancel = () => window.clearTimeout(id)
+    }
+  }
+  schedule()
+  return () => cancel()
 }
 
 export function search(items: Item[], value: string, lang: Language, includeBands = false) {
   const query = simplify(value).replace(/^пангея$/, 'панге')
-  const { t, categories, kinds, periods } = catalogs[lang]
+  const { t, periods } = catalogs[lang]
   const other = catalogs[lang === 'ru' ? 'en' : 'ru']
   const rows: Hit[] = []
   if (includeBands && query) {
@@ -32,23 +80,19 @@ export function search(items: Item[], value: string, lang: Language, includeBand
     })
   }
   for (const item of items) {
-    const row: Hit = { title: item.title, key: keyFor(item), item, rank: 1 }
-    if (!query) { rows.push(row); continue }
-    const e = 'age' in item
-    const alias = (e ? other.eventById : other.byId).get(item.id)!.title
-    const local = rank(item.title, query), foreign = rank(alias, query)
-    row.rank = Math.min(local, foreign)
-    if (foreign < local) row.extra = alias
-    if (row.rank === 5) {
-      const fields = e ? [item.location, item.date, item.endDate, item.year, item.endYear,
-        item.month && item.year + '-' + String(item.month).padStart(2, '0'), categories[item.category].title] : [kinds[item.kind].title]
-      const field = [...fields, item.id].find(s => s && simplify(String(s)).includes(query))
-      const pos = simplify(item.description).indexOf(query)
+    if (!query) { rows.push({ title: item.title, key: keyFor(item), item, rank: 1 }); continue }
+    const entry = index(item, lang)
+    const local = score(entry.local, query), foreign = score(entry.foreign, query)
+    let order = Math.min(local, foreign)
+    let extra = foreign < local ? entry.alias : undefined
+    if (order === 5) {
+      const field = entry.terms.includes(query) && entry.fields.split('\n').find(s => simplify(s).includes(query))
+      const pos = entry.description.indexOf(query)
       if (!field && pos < 0) continue
-      row.rank = field ? 3 : 4
-      row.extra = t.mention + ' · ' + (field || ((pos > 32 ? '…' : '') + item.description.slice(Math.max(0, pos - 32), pos + query.length + 36) + '…'))
-    } else if (row.rank === 0) row.extra = [t.match, row.extra].filter(Boolean).join(' · ')
-    rows.push(row)
+      order = field ? 3 : 4
+      extra = t.mention + ' · ' + (field || ((pos > 32 ? '…' : '') + item.description!.slice(Math.max(0, pos - 32), pos + query.length + 36) + '…'))
+    } else if (order === 0) extra = [t.match, extra].filter(Boolean).join(' · ')
+    rows.push({ title: item.title, key: keyFor(item), item, rank: order, extra })
   }
-  return rows.sort((a, b) => a.rank - b.rank)
+  return query ? rows.sort((a, b) => a.rank - b.rank) : rows
 }

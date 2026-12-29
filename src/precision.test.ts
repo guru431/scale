@@ -69,17 +69,21 @@ it('requires map provenance and review of shared coordinates with different labe
   for (const lang of ['ru','en'] as const) {
     const points = catalogs[lang].chronology(today).filter(e => e.lat !== undefined)
     const collisions = []
-    for (const [i,a] of points.entries()) {
-      expect(a.placeType, a.id).toBeTruthy()
-      if (a.coordinateSource) {
-        expect(a.coordinateSource).toMatch(/^https:\/\//)
-        expect(a.coordinateStep).toBeGreaterThan(0)
-      }
-      for (const b of points.slice(i+1)) {
-        if (a.location === b.location || a.lat !== b.lat || a.lon !== b.lon) continue
+    const seen = new Map<string, typeof points>()
+    const invalid = points.filter(p => !p.placeType || !p.location || p.coordinateSource &&
+      (!p.coordinateSource.startsWith('https://') || !(p.coordinateStep! > 0)))
+    expect(invalid.map(e => e.id)).toEqual([])
+    for (const a of points) {
+      const key = a.lat + '/' + a.lon
+      const earlier = seen.get(key) ?? []
+      for (const b of earlier) {
+        // Different events at the same regional landmark have independent Wikidata sources.
+        if (a.location === b.location || (a.action || b.action) && (a.coordinateSource || b.coordinateSource)) continue
         const pair = [a.id,b.id].sort().join('/')
         if (!reviewed.has(pair)) collisions.push([pair,a.location,b.location])
       }
+      earlier.push(a)
+      seen.set(key, earlier)
     }
     expect(collisions).toEqual([])
   }

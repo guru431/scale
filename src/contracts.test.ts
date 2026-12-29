@@ -23,7 +23,7 @@ it('selects one period at the boundary, includes ongoing events and finds the cl
     expect(periods.filter(p => intersects(event, -p.start, -p.end, true))).toHaveLength(1)
   }
   const dec = (Date.parse('1796-12-05') - today) / DAY_MS / YEAR
-  const closest = nearest(entries, dec)
+  const closest = nearest(entries.filter(e => !e.action), dec)
   expect(closest.item.id).toBe('catherine')
   expect(closest.at).toBe(-closest.item.endAge!)
   expect(nearest([closest.item], -400).at).toBe(-closest.item.age)
@@ -75,7 +75,9 @@ describe('release documentation', () => {
     expect(en).toContain(years + ' specify a year')
     expect(ru).toContain(years + ' известен')
     const approximate = entries.filter(e => e.approximate).length
-    expect(entries.filter(e => e.month)).toHaveLength(1)
+    const months = entries.filter(e => e.month).length
+    expect(en).toContain(months + ' specify a month')
+    expect(ru).toContain(months + ' известен месяц')
     expect(en).toContain(approximate + ' have approximate calendar dates')
     expect(ru).toContain(approximate + ' указана приблизительная')
     expect(solar).toContain('В каталоге ' + bodies.length)

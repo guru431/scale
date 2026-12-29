@@ -1,14 +1,16 @@
-import { useState, useRef, useEffect, useLayoutEffect, type ReactNode } from 'react'
-import { ArrowRight, ArrowUpRight, Bookmark, Check, ChevronRight, Download, Globe2, MapPin, Orbit, Search, X } from 'lucide-react'
+import { useState, useRef, useEffect, useLayoutEffect, useMemo, type ReactNode } from 'react'
+import { ArrowRight, ArrowUpRight, Bookmark, Check, ChevronRight, Download, Globe2, MapPin, Minus, Orbit, Search, X } from 'lucide-react'
 import { measure, orbitRange, solarDomain, distance, scaleDistance, hasSatellites, keyFor, lightTime, orbit, type Item } from './catalog'
 import { useLocale } from './locale'
 import { Globe } from './Solar'
 import { IconButton, colorVar } from './Controls'
 import { MA, ORIGIN, chart, periodFor, type Period } from './data/periods'
 import { AU_KM, DAY_MS, YEAR, eventTime, number, periodDates, years, absoluteTime, focusDate, frame, intersects, ruler, wholeSystem, type Domain, type Frame, type View } from './scale'
-import type { HistoryEvent } from './data/history'
+import type { HistoryCategory, HistoryEvent } from './data/history'
+import { expandTopics, packTopics, parentOf, sections, type Topic } from './topics'
 import { search, type Hit, type Band } from './search'
 import { Artwork, EventImage, ThumbnailLabel } from './Artwork'
+import { Reading } from './Reading'
 import { OfflinePanel, type useOffline } from './offline'
 import { photos } from './data/photos'
 
@@ -31,35 +33,66 @@ export function Modal({ label, close, children, variant = '' }: { label: string;
   </dialog>
 }
 
-export function Filters({ options, active, apply, counts }: {
+export function Filters({ history, options, active, apply, counts }: {
+  history: boolean
   options: Record<string, { title: string; color: string }>; counts: Record<string, number>; active: string[]; apply: (next: string[]) => void
 }) {
   const { t, lang } = useLocale()
-  const [values, set] = useState(active)
+  const [values, set] = useState(() => history ? expandTopics(active) : active)
+  const [expanded, expand] = useState(() => new Set<string>(history ? active.filter(k => !Object.hasOwn(options, k))
+    .map(k => parentOf[k as Topic]) : []))
   const names = Object.keys(options)
-  const all = values.length === names.length
+  const leaves = history ? expandTopics(names) : names
+  const all = values.length === leaves.length
   const total = values.reduce((n, k) => n + (counts[k] ?? 0), 0)
   const plural = new Intl.PluralRules(lang).select(total)
   const noun = lang === 'en' ? (names.includes('earth') ? 'event' : 'object') + (plural === 'one' ? '' : 's') :
     names.includes('earth') ? (plural === 'one' ? 'событие' : plural === 'few' ? 'события' : 'событий') :
       (plural === 'one' ? 'объект' : plural === 'few' ? 'объекта' : 'объектов')
-  const alternative = names.find(k => counts[k] && !values.includes(k))
+  const alternative = names.find(k => counts[k])
+  function option(id: string, title: string, keys: readonly string[], color: string, parent = false) {
+    const checked = keys.every(k => values.includes(k))
+    const partial = !checked && keys.some(k => values.includes(k))
+    const rest = values.filter(k => !keys.includes(k))
+    return <div key={id} className={'filter-row' + (parent ? ' branch' : '')} style={colorVar(color)}>
+      {parent && <button className="disclosure" aria-label={t.outline + ' · ' + title} aria-expanded={expanded.has(id)}
+        onClick={() => {
+          const next = new Set(expanded)
+          if (next.has(id)) next.delete(id)
+          else next.add(id)
+          expand(next)
+        }}><ChevronRight /></button>}
+      <button className="filter-choice" aria-pressed={partial ? 'mixed' : checked}
+        onClick={() => set(checked ? rest : [...rest, ...keys])}>
+        <i /><span>{title}</span> <small>{counts[id] ?? 0}</small>
+        <span className="check">{checked ? <Check /> : partial && <Minus />}</span>
+      </button>
+      <button className="only" onClick={() => set([...keys])} aria-label={t.only + ' · ' + title}>{t.only}</button>
+    </div>
+  }
   return <div className="pad">
     <h2>{t.filters}</h2>
     <div className="check-list">
-      <button onClick={() => set(all ? [] : names)} aria-pressed={all} className="all">
+      <button onClick={() => set(all ? [] : leaves)} aria-pressed={all} className="all">
         {t.all} <span className="check">{all && <Check />}</span>
       </button>
-      {names.map(key => <div key={key} className="filter-row"><button aria-pressed={values.includes(key)} style={colorVar(options[key].color)}
-        onClick={() => set(values.includes(key) ? values.filter(k => k !== key) : [...values, key])}>
-        <i /><span>{options[key].title}</span> <small>{counts[key] ?? 0}</small> <span className="check">{values.includes(key) && <Check />}</span>
-      </button><button className="only" onClick={() => set([key])} aria-label={t.only + ' · ' + options[key].title}>{t.only}</button></div>)}
+      {names.map(key => {
+        const { title, color } = options[key]
+        if (!history) return option(key, title, [key], color)
+        const children = sections[key as HistoryCategory]
+        return <div key={key}>
+          {option(key, title, children, color, true)}
+          {expanded.has(key) && <div className="subtopics" role="group" aria-label={title}>
+            {children.map(k => option(k, t[k], [k], color))}
+          </div>}
+        </div>
+      })}
     </div>
     {!total && <p>{alternative ? t.show + ' · ' + options[alternative].title : t.noItems}</p>}
     <p>{t.legend}</p>
     <div className="panel-actions">
-      <button className="text-button" onClick={() => set(names)}>{t.reset}</button>
-      <button className="primary" onClick={() => apply(values)} disabled={!values.length} aria-description={t.apply}>{t.show} {total} {noun}</button>
+      <button className="text-button" onClick={() => set(leaves)}>{t.reset}</button>
+      <button className="primary" onClick={() => apply(history ? packTopics(values) : values)} disabled={!values.length} aria-description={t.apply}>{t.show} {total} {noun}</button>
     </div>
   </div>
 }
@@ -73,8 +106,8 @@ type Context = { parent?: string; km: boolean }
 export function Result({ item, select, context, extra }: {
   item: Item; select: (item: Item) => void; context?: Context; extra?: string
 }) {
-  const { lang, t, categories, kinds, byId } = useLocale()
-  const caption = 'age' in item ? eventTime(item, lang) + ' · ' + categories[item.category].title :
+  const { lang, t, kinds, byId } = useLocale()
+  const caption = 'age' in item ? [eventTime(item, lang), item.action && item.action !== 'datedEvent' && t[item.action], t[item.topic]].filter(Boolean).join(' · ') :
     context?.parent === item.id ? distance(0, context.km, lang) + ' · ' + t.reference :
       [item.parent ? byId.get(item.parent)?.title : kinds[item.kind].title, orbit(item, lang, context?.km),
         item.kind === 'moon' && t[measure(item)]].filter(Boolean).join(' · ')
@@ -101,9 +134,11 @@ export function Results({ items, select, title, mode, jump, context, system, cur
     rows.current!.scrollTop = 0
     setCount(50)
   }, [value, scope])
-  const source = scope === 'window' ? current : scope === 'inSystem' ? system! :
-    scope === 'everywhere' ? items : items.filter(item => ('age' in item ? 'history' : 'distances') === scope)
-  const found = search(source, value, lang, mode === 'search' && ['history', 'everywhere'].includes(scope))
+  const source = useMemo(() => scope === 'window' ? current : scope === 'inSystem' ? system! :
+    scope === 'everywhere' ? items : items.filter(item => ('age' in item ? 'history' : 'distances') === scope),
+  [scope, items, current, system])
+  const found = useMemo(() => search(source, value, lang, mode === 'search' && ['history', 'everywhere'].includes(scope)),
+    [source, value, lang, mode, scope])
   useLayoutEffect(() => {
     const id = previous.current
     previous.current = returning
@@ -122,7 +157,7 @@ export function Results({ items, select, title, mode, jump, context, system, cur
   }, [returning, count])
   const openRow = (item: Item) => select(item, found.flatMap(hit => hit.item ? [hit.key] : []))
   const choose = (hit: Hit) => hit.item ? openRow(hit.item) : jump(hit.band!)
-  const groups = new Set<string>(source.map(i => 'age' in i ? i.category : i.kind))
+  const groups = useMemo(() => new Set<string>(mode === 'list' ? source.map(i => 'age' in i ? i.category : i.kind) : []), [source, mode])
   const themes = Object.entries({...kinds, ...categories}).filter(([key]) => groups.has(key))
   return <div className="pad catalog">
     <h2>{title}</h2>
@@ -187,6 +222,7 @@ export function PeriodList({ current, jump, bands }: { current: Period; jump: (p
 
 export function PeriodInfo({ period, history, select }: { period: Period; history: HistoryEvent[]; select: (item: Item) => void }) {
   const { t, lang } = useLocale()
+  const [count, setCount] = useState(50)
   const items = history.filter(e => intersects(e, -period.start, -period.end, true))
   return <>
     <img className="scene-top" alt="" src={'/scenes/' + period.image + '.webp'} />
@@ -197,7 +233,8 @@ export function PeriodInfo({ period, history, select }: { period: Period; histor
       <p>{period.story}</p>
       <a href={chart} target="_blank" rel="noreferrer">{t.chart} <ArrowUpRight /></a>
       <h3>{t.periodEvents} · {items.length}</h3>
-      {items.map(e => <Result key={e.id} item={e} select={select} extra={e.age > period.start ? t.earlier : undefined} />)}
+      {items.slice(0, count).map(e => <Result key={e.id} item={e} select={select} extra={e.age > period.start ? t.earlier : undefined} />)}
+      {count < items.length && <button className="text-button more" onClick={() => setCount(count + 50)}>{t.more} · {items.length - count}</button>}
     </div>
   </>
 }
@@ -258,15 +295,15 @@ export function Info({ item: it, connections, locate, bookmark, saved, system, b
     </div>}
     <Artwork item={it} large={large} enlarge={() => enlarge(!large)} />
     <div className="pad detail" style={colorVar(theme.color)}>
-      <div className="section-name">◆ {theme.title}</div>
+      <div className="section-name">◆ {theme.title}{event && ' · ' + t[it.topic]}</div>
       <h2>{it.title}</h2>
-      <div className="detail-time">{event ? eventTime(it, lang) : (parent ? parent.title + ' · ' : '') + orbit(it, lang)}</div>
-      {event ? <small>{it.uncertain && !it.year ? t.uncertainRange : it.approximate ? t.approxYear : it.month ? t.uncertainMonth : it.year && !it.endYear ? t.uncertainYear : it.endAge !== undefined ? t.duration : it.date || it.age === 0 ? t.exactDate : t.estimate}</small> :
+      <div className="detail-time">{event ? (it.action && it.action !== 'datedEvent' ? t[it.action] + ' · ' : '') + eventTime(it, lang) : (parent ? parent.title + ' · ' : '') + orbit(it, lang)}</div>
+      {event ? <small>{it.action === 'firstRecord' ? t.fossilSpan : it.uncertain && !it.year ? t.uncertainRange : it.approximate ? t.approxYear : it.month ? t.uncertainMonth : it.year && !it.endYear ? t.uncertainYear : it.endAge !== undefined ? t.duration : it.date || it.age === 0 ? t.exactDate : t.estimate}</small> :
         <small>{t[measure(it)]}</small>}
       {event && boundary && <p>{t.boundary} · {boundary.short} / {periodFor(it.age, lang).short}</p>}
       {event && it.location && <button className="place" onClick={place}><MapPin />{it.location} · {t.place}</button>}
       {first && keyFor(first) !== keyFor(it) && <Comparison a={first} b={it} />}
-      <p>{it.description}</p>
+      {event ? <Reading key={lang + it.id} event={it} /> : <p>{it.description}</p>}
       {!event && <dl className="facts">
         {it.au > 0 && <><dt>{parent ? t.center : t.fromSun}</dt>
           <dd>{parent ? parent.title : distance(it.au, true, lang) + (it.toAu ? ' – ' + distance(it.toAu, true, lang) : '')}</dd></>}

@@ -16,11 +16,11 @@ import { Filters, Help, Info, Modal, PeriodInfo, PeriodList, Results, Scales, Sy
 import { LibraryTools, SaveView, linkFor, readLink, useLibrary, type Snapshot } from './library'
 import { OfflinePanel, useOffline } from './offline'
 import type { HistoryEvent } from './data/history'
-import type { Band } from './search'
+import { categories as allCategories, includesEvent, packTopics, expandTopics, type Topic } from './topics'
+import { warmSearch, type Band } from './search'
 
 type Panel = 'search' | 'list' | 'filters' | 'saved' | 'period' | 'periods' | 'map' | 'system' | 'scale' | 'go' | 'help' | 'view' | 'offlinePanel'
 type InstallEvent = Event & { prompt: () => Promise<unknown> }
-const allCategories = Object.keys(catalogs.ru.categories)
 const allKinds = Object.keys(catalogs.ru.kinds)
 const tours = [
   [['history/galileo', 'timeToOrbit'], ['solar/ganymede', 'orbitToTime'], ['history/juice', 'juiceQuestion']],
@@ -59,7 +59,7 @@ export function App() {
   const km = units[parent ?? 'sun'] ?? !!parent
   const [previousSun, rememberSun] = useState({ view: startSolar, types: allKinds })
   const [region, setRegion] = useState<Bounds | null>(initial?.section === 'history' ? initial.region ?? null : null)
-  const [topics, setTopics] = useState(initial?.section === 'history' ? initial.filters : allCategories)
+  const [topics, setTopics] = useState<string[]>(initial?.section === 'history' ? packTopics(expandTopics(initial.filters)) : allCategories)
   const [types, setTypes] = useState(initial?.section === 'distances' ? initial.filters : allKinds)
   const [panel, show] = useState<Panel | null>(null)
   const [selection, select] = useState(link?.item)
@@ -228,8 +228,11 @@ export function App() {
   }, [today, clock.focus, time.day])
   const period = periodFor(-clock.focus, lang)
   const history = useMemo(() => chronology(today), [chronology, today])
-  const themed = useMemo(() => history.filter(e => topics.includes(e.category)), [history, topics])
-  const eraEvents = useMemo(() => themed.filter(e => inRegion(e, region)), [region, themed])
+  const themed = useMemo(() => {
+    const active = new Set(expandTopics(topics))
+    return history.filter(e => active.has(e.topic))
+  }, [history, topics])
+  const eraEvents = useMemo(() => region ? themed.filter(e => inRegion(e, region)) : themed, [region, themed])
   const inRange = (e: HistoryEvent) => intersects(e, clock.start, clock.end)
   const spaceSystem = useMemo(() => system(parent), [parent, system])
   const options = useMemo(() => {
@@ -273,9 +276,9 @@ export function App() {
   function locate(item: Item, whole = false) {
     const adjustments = []
     if ('age' in item) {
-      if (!topics.includes(item.category)) {
-        setTopics([...topics, item.category])
-        adjustments.push(categories[item.category].title)
+      if (!includesEvent(topics, item)) {
+        setTopics(packTopics([...expandTopics(topics), item.topic]))
+        adjustments.push(t[item.topic])
       }
       if (region && !inRegion(item, region)) { setRegion(null); adjustments.push(t[region.label]) }
       const span = whole ? (item.age - item.endAge!) * 1.15 : item.date || item.year ? Math.max(3, (item.age - (item.endAge ?? item.age)) * 1.2) :
@@ -305,8 +308,18 @@ export function App() {
   }
 
   const target = isSolar ? solarTarget : timeTarget
-  const current = isSolar ? visibleBodies(filtered, solar) : eraEvents.filter(inRange)
-  const viewTarget = current.some(item => keyFor(item) === target) ? target : undefined
+  const inWindow = useMemo(() => {
+    if (isSolar) return []
+    const events = eraEvents.filter(inRange)
+    // At calendar zoom the selected day comes first, then dated entries, then broader estimates.
+    if (clock.span <= 1) {
+      const priority = (e: HistoryEvent) => e.year ? 2 : e.date && Math.abs(e.age + clock.focus) < 0.5 / YEAR ? 0 : 1
+      events.sort((a, b) => priority(a) - priority(b))
+    }
+    return events
+  }, [isSolar, eraEvents, clock.start, clock.end, clock.span, clock.focus])
+  const current = isSolar ? visibleBodies(filtered, solar) : inWindow
+  const viewTarget = target && current.some(item => keyFor(item) === target) ? target : undefined
   const activeSpread = spread && byId.get(spread)?.parent === parent ? spread : undefined
   const snapshot: Snapshot = isSolar
     ? { section, parent, km, filters: types, focus: solar.focus, span: solar.span, target: viewTarget, spread: activeSpread }
@@ -315,7 +328,7 @@ export function App() {
     if (v.section === 'history') {
       setTime({focus: v.focus, span: v.span, day: v.day})
       pinTime(v.target)
-      setTopics(v.filters)
+      setTopics(packTopics(expandTopics(v.filters)))
       setRegion(v.span <= MAP_LIMIT ? v.region ?? null : null)
     } else {
       if (v.parent) keepSun()
@@ -332,6 +345,7 @@ export function App() {
     navigate(v.section)
   }
   const items = useMemo(() => isSolar ? [...bodies, ...history] : [...history, ...bodies], [isSolar, bodies, history])
+  useEffect(() => warmSearch(items, lang), [items, lang])
   const index = useMemo(() => new Map(items.map(item => [keyFor(item), item])), [items])
   const item = index.get(selection ?? '')
   const position = sequence.indexOf(selection ?? '')
@@ -342,30 +356,31 @@ export function App() {
   }
   const lookup = (ids: string[]) => ids.flatMap(id => index.get(id) ?? [])
   const counts: Record<string, number> = {}
-  for (const e of isSolar ? visibleBodies(spaceSystem.objects, solar) : history.filter(e => inRange(e) && inRegion(e, region))) {
+  if (panel === 'filters') for (const e of isSolar ? visibleBodies(spaceSystem.objects, solar) : history.filter(e => inRange(e) && inRegion(e, region))) {
     const key = 'age' in e ? e.category : e.kind
     counts[key] = (counts[key] ?? 0) + 1
+    if ('age' in e) counts[e.topic] = (counts[e.topic] ?? 0) + 1
   }
   const choices: Record<string, { title: string; color: string }> = isSolar ? options : categories
   const active = isSolar ? types.filter(key => key in options) : topics
-  const narrowed = active.length < Object.keys(choices).length
-  const chips = narrowed ? active.map(k => ({ title: choices[k].title, remove: () => {
+  const narrowed = !Object.keys(choices).every(key => active.includes(key))
+  const chips = narrowed ? active.map(k => ({ title: choices[k]?.title ?? t[k as Topic], remove: () => {
     const next = active.length === 1 ? undefined : active.filter(id => id !== k)
     if (isSolar) setTypes(next ?? allKinds)
     else setTopics(next ?? allCategories)
   }})) : []
   if (!isSolar && region) chips.unshift({title: t.box + ' · ' + t[region.label], remove: () => setRegion(null)})
   const conditions = chips.map(chip => chip.title).join(', ')
-  const mapped = themed.filter(e => e.lat !== undefined)
+  const mapped = useMemo(() => themed.filter(e => e.lat !== undefined), [themed])
   const closeUp = frame({focus: clock.focus, span: MAP_LIMIT}, historyDomain)
   const startMap = (view: View) => { rememberTime(snapshot); changeTime(view, view.focus === 0 ? null : undefined) }
   const place = spot ? history.find(e => e.id === spot) : undefined
   const nearby = place && (clock.span > MAP_LIMIT || !inRange(place))
     ? frame({focus: -place.age, span: Math.min(MAP_LIMIT, Math.max(150, place.age * .6))}, historyDomain)
     : clock
-  const placeTopics = place && !topics.includes(place.category) ? [...topics, place.category] : topics
-  const places = place ? history.filter(e => placeTopics.includes(e.category) && e.lat !== undefined && intersects(e,nearby.start,nearby.end))
-    : mapped.filter(inRange)
+  const placeTopics = place && !includesEvent(topics, place) ? packTopics([...expandTopics(topics), place.topic]) : topics
+  const places = place ? history.filter(e => includesEvent(placeTopics, e) && e.lat !== undefined && intersects(e,nearby.start,nearby.end))
+    : panel === 'map' && clock.span <= MAP_LIMIT ? mapped.filter(inRange) : []
   const mapProps = {
     spanLabel: place ? focusDate(-nearby.start, nearby.span, today, lang) + ' – ' + focusDate(-nearby.end, nearby.span, today, lang) : undefined,
     points: places.map(e => ({
@@ -425,7 +440,7 @@ export function App() {
       <History view={clock} today={today} width={width} change={changeTime} activePeriod={period} jump={jump} region={region}
         todayCommand={view => changeTime(view, null)}
         visit={(view, event) => changeTime(view, undefined, event)} windowChange={v => changeTime(v, undefined, undefined, true)}
-        items={eraEvents} filtered={narrowed} blocked={blocked} saved={saved} clear={clearHistory} target={target}
+        items={eraEvents} current={inWindow} filtered={narrowed} blocked={blocked} saved={saved} clear={clearHistory} target={target}
         detail={detail} conditions={conditions} open={open} />
       : <Solar key={parent ?? 'sun'} view={solar} domain={spaceSystem.domain} parent={parent} change={changeSpace}
         preset={preset} exit={() => preset(previousSun.view)} reset={() => changeSpace(spaceSystem.initial)}
@@ -453,7 +468,7 @@ export function App() {
         <SaveView library={library} view={snapshot} done={() => show('saved')} />
       </div>}
       {panel === 'offlinePanel' && <div className="pad"><h2>{t.offlinePanel}</h2><OfflinePanel offline={offline} /></div>}
-      {panel === 'filters' && <Filters options={choices} counts={counts} active={active} apply={values => {
+      {panel === 'filters' && <Filters history={!isSolar} options={choices} counts={counts} active={active} apply={values => {
         if (isSolar) setTypes(values.length === Object.keys(options).length ? allKinds : values)
         else setTopics(values)
         close()
@@ -479,7 +494,7 @@ export function App() {
         returning={selection}
         context={isSolar ? { parent, km } : undefined}
         system={panel === 'list' && isSolar && !group ? filtered.slice().sort((a,b) => a.au - b.au) : undefined}
-        shown={panel === 'list' && !isSolar ? arrange(eraEvents.filter(inRange), clock, width, target).cards.length : undefined}
+        shown={panel === 'list' && !isSolar ? arrange(inWindow, clock, width, target).cards.length : undefined}
         filter={key => {
           if (isSolar) setTypes(key ? [key] : allKinds)
           else if (key) setTopics([key])

@@ -92,10 +92,11 @@ test('date precision, focus through midnight and empty interval', async ({page})
   await date('0001-01-01')
   await expect(focus).toHaveText(/1 янв/)
   await expect(page.locator('.periods')).not.toContainText('Голоцен')
-  await date('1796-12-05')
+  // The expanded edition has events throughout 1796. The end of 78 CE is still empty.
+  await date('0078-12-05')
   await page.locator('.empty-band button').click()
-  await expect(page.locator('.detail h2')).toContainText('Екатерины')
-  await expect(focus).toHaveText(/17 нояб/)
+  await expect(page.locator('.detail h2')).toContainText('Везувия')
+  await expect(focus).toHaveText(/79 г/)
 })
 
 test('map framing, two corners, return from marker and compatible filters', async ({page}) => {

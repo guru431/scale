@@ -1,4 +1,5 @@
 import { events, type HistoryCategory, type HistoryEvent } from './data/history'
+import { additionalEvents } from './data/edition'
 import { earlyEN } from './data/early.en'
 import { lateEN } from './data/late.en'
 import { bodies as originalBodies, type SolarKind, type SolarObject } from './data/solar'
@@ -36,7 +37,7 @@ function translateEvent(event: HistoryEvent): HistoryEvent {
 // Keep positions, IDs and source data identical when switching languages.
 function createCatalog(lang: Language) {
   const t = words[lang]
-  const entries = lang === 'ru' ? events : events.map(translateEvent)
+  const entries = [...(lang === 'ru' ? events : events.map(translateEvent)), ...additionalEvents(lang)]
   const bodies = lang === 'ru' ? originalBodies : originalBodies.map(translateBody)
   const byId = new Map(bodies.map(b => [b.id, b]))
   const eventById = new Map(entries.map(e => [e.id, e]))

@@ -10,11 +10,13 @@ interface Group extends Position { points: MapPoint[] }
 
 export function groupPoints(view: View, size: Size, points: MapPoint[]) {
   const groups: Group[] = []
+  // Dense views have multi-digit labels and sometimes a selected/total fraction.
+  const radius = points.length > 500 ? 60 : 27
   for (const point of points) {
     const { x, y } = project(view, point.lon, point.lat)
     if (x < 0 || y < 0 || x > 1 || y > 1) continue
     const group = groups.find(item =>
-      Math.hypot((x - item.x) * size.width, (y - item.y) * size.height) < 27)
+      ((x - item.x) * size.width) ** 2 + ((y - item.y) * size.height) ** 2 < radius ** 2)
     if (group) group.points.push(point)
     else groups.push({ x, y, points: [point] })
   }
@@ -46,7 +48,7 @@ export const Geography = memo(function Geography({ view, size, groups }: LayerPr
   const labels = level < 2.4
     ? continentCenters.map(c => ({ ...c, name: t[c.name] }))
     : lang === 'en' ? labelsEN : earth.labels
-  const used = groups.map(group => ({ x: group.x, y: group.y, half: 13 }))
+  const used = groups.map(group => ({ x: group.x, y: group.y, half: group.points.length > 99 ? 20 : 13 }))
 
   return (
     <>
@@ -73,11 +75,13 @@ export const Geography = memo(function Geography({ view, size, groups }: LayerPr
       </svg>
       {labels.map(label => {
         if (label.level > level) return null
-        const { x, y } = project(view, label.lon, label.lat)
+        const { x, y: center } = project(view, label.lon, label.lat)
         const half = label.name.length * 3.6
-        if (Math.min(x, 1 - x) * size.width < half || Math.min(y, 1 - y) * size.height < 10) return null
-        if (used.some(other => Math.abs(x - other.x) * size.width < half + other.half + 6
-          && Math.abs(y - other.y) * size.height < 21)) return null
+        if (Math.min(x, 1 - x) * size.width < half || center < 0 || center > 1) return null
+        const y = [center, center - 23 / size.height, center + 23 / size.height].find(at =>
+          Math.min(at, 1 - at) * size.height >= 10 && !used.some(other =>
+            Math.abs(x - other.x) * size.width < half + other.half + 6 && Math.abs(at - other.y) * size.height < 21))
+        if (y === undefined) return null
         used.push({ x, y, half })
         return <span key={label.name} className="region-map-label" style={{ left: 100 * x + '%', top: 100 * y + '%' }}>{label.name}</span>
       })}

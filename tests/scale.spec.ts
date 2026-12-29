@@ -75,10 +75,13 @@ test('карта применяет географию и сбрасываетс
   await page.locator('.map').click()
   await expect(page.locator('.region-map-surface')).toBeVisible()
   await button(page, 'Европа').click()
+  const total = Number((await page.locator('.region-map-footer [aria-live]').innerText()).match(/(\d+) из \d+/)![1])
+  expect(total).toBeGreaterThan(2)
   await button(page, 'Применить').click()
   await expect(page.locator('.map')).toContainText('Европа')
   await button(page, 'Показать списком').click()
-  await expect(page.locator('.result')).toHaveCount(2)
+  await expect(page.locator('.legend summary')).toContainText('из ' + total)
+  await expect(page.locator('.result')).toHaveCount(Math.min(50, total))
   await page.keyboard.press('Escape')
   await button(page, 'Сбросить вид').click()
   await expect(page.locator('.map')).toBeEnabled()
@@ -175,7 +178,7 @@ test('события и объекты связаны в обоих направ
   await page.locator('.planet').filter({ hasText: 'Ганимед' }).click()
   await expect(page.locator('.credit')).toContainText('NASA')
   await page.locator('.detail .result').filter({ hasText: 'Спутники Юпитера' }).click()
-  await expect(page.locator('.event-card')).toContainText('Спутники Юпитера')
+  await expect(page.locator('.event-card').filter({ hasText: 'Спутники Юпитера' })).toHaveCount(1)
 })
 
 test('каталог спутников, полная система, фильтр и единицы измерения', async ({ page }) => {

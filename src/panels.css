@@ -26,7 +26,7 @@ dialog .icon.save:hover, dialog .icon.close:hover { background: #384752 }
 .text-button:hover { color: #abffed }
 .map-dialog { width: min(94vw, 900px, max(700px, 185dvh - 610px)); max-height: 96dvh }
 .help-dialog, .period-dialog { width: min(94vw, 640px) }
-.filters-dialog { width: min(94vw, 385px) }
+.filters-dialog { width: min(94vw, 454px) }
 .check-list button, .row { display: flex; justify-content: start; width: 100%; height: 49px; padding: 0 10px; text-align: left; font-size: 15px; border-radius: 9px; gap: 14px }
 .check-list .all { margin-bottom: 6px; border-bottom: 1px solid var(--line); border-radius: 0; height: 43px }
 .check-list i { width: 9px; height: 9px; border-radius: 50%; background: var(--tone) }
@@ -70,6 +70,10 @@ dialog .icon.save:hover, dialog .icon.close:hover { background: #384752 }
 .place svg.lucide, .help svg.lucide { width: 17px; vertical-align: middle; color: var(--mint) }
 .detail p { margin: 17px 0; color: #d3dde2; font-size: 16px }
 .detail a { font-size: 14px }
+.detail a.wiki-link { display: flex; width: fit-content; gap: 5px; align-items: center; margin-top: 12px; font-weight: 600 }
+.detail h2, .detail p, .result b { overflow-wrap: anywhere }
+.detail .reading-text h3 { margin-top: 21px; padding-top: 16px; border-top: 1px solid var(--line) }
+.reading-text small a { font-size: 12px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px }
 .source-row { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-top: 18px }
 .source-row span { color: var(--muted); font-size: 12px }
 .detail .panel-actions { padding-top: 20px; border-top: 1px solid var(--line) }
@@ -116,7 +120,27 @@ dialog .detail-bar .icon { position: static }
 .body-thumb > img:not(.globe) { width: 100%; height: 100%; object-fit: cover; min-height: 0 }
 .filter-row { display: grid; grid-template-columns: 1fr auto; align-items: center }
 .filter-row .only { font-size: 12px; color: var(--mint); padding: 0 6px }
-.filter-row button:first-child { gap: 8px }
+.filter-row.branch { grid-template-columns: 36px minmax(0, 1fr) auto }
+.filter-row .disclosure { padding: 0; justify-content: center; color: var(--muted) }
+.disclosure[aria-expanded=true] svg { transform: rotate(90deg); color: var(--mint) }
+.filter-row .filter-choice { gap: 8px; height: auto; min-height: 46px; padding: 7px 5px }
+.filter-choice i, .filter-choice .check { flex: none }
+.filter-choice small { color: var(--muted); font-variant-numeric: tabular-nums; margin-left: auto }
+.filter-choice .check { margin-left: 3px }
+[aria-pressed=mixed] .check { border-color: var(--mint); color: var(--mint) }
+.subtopics { margin-left: 17px; padding-left: 13px; border-left: 1px solid var(--line); background: #070e1559 }
+.subtopics .filter-choice { font-size: 14px; min-height: 40px }
+.subtopics i { display: none }
+.filters-dialog .panel-actions { position: sticky; bottom: 0; background: var(--panel); padding: 10px 0; border-top: 1px solid var(--line) }
+.filters-dialog .pad { padding-bottom: 8px }
+.filters-dialog .primary { margin-left: auto }
+.filters-dialog .check-list .only { min-width: 46px; justify-content: center }
+@media (max-width: 400px) {
+  .filters-dialog .panel-actions { gap: 6px; font-size: 13px }
+  .filter-row .filter-choice { font-size: 14px; gap: 5px }
+  .filter-choice i { display: none }
+  .filter-row.branch { grid-template-columns: 31px minmax(0, 1fr) auto }
+}
 .filters-dialog .pad p { font-size: 13px }
 .quick button[aria-pressed=true], button.text-button[aria-pressed=true] { color: var(--mint); border-color: var(--mint); background: #5ce4c812 }
 .legend, .library { margin-bottom: 10px; font-size: 14px; color: var(--muted); max-height: 40dvh; overflow-y: auto }

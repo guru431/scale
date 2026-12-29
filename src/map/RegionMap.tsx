@@ -70,16 +70,21 @@ export default function RegionMap({ points, value, onApply, onClose, place, span
   const [draft, setDraft] = useState<Bounds | null>(null)
   const [mode, setMode] = useState<Mode>('select')
   const [detail, setDetail] = useState<string | undefined>(place)
+  const [limit, setLimit] = useState(30)
   const [size, setSize] = useState<Size>({ width: 800, height: 400 })
   const surface = useRef<HTMLDivElement>(null)
   const contacts = useRef(new Map<number, Position>())
   const gesture = useRef<Gesture | null>(null)
   const bounds = draft ?? selection
   const inside = (p: MapPoint) => !bounds || contains(bounds, p.lat, p.lon)
-  const groups = useMemo(() => groupPoints(view, size, [...points].sort((a, b) => Number(inside(b)) - Number(inside(a)))), [view, size, points, bounds])
+  const groups = useMemo(() => {
+    const ordered = pin ? [pin, ...points.filter(p => p !== pin)] : points
+    return groupPoints(view, size, bounds ? [...ordered.filter(inside), ...ordered.filter(p => !inside(p))] : ordered)
+  }, [view, size, points, bounds, pin])
   const active = groups.find(group => group.points.some(p => p.id === detail))
 
   useLayoutEffect(() => {
+    setLimit(30)
     if (detail && fromMarker.current) list.current?.querySelector('button')?.focus()
   }, [detail])
 
@@ -263,7 +268,7 @@ export default function RegionMap({ points, value, onApply, onClose, place, span
             return (
               <button type="button" className="region-map-point" data-marker={id} key={id}
                 data-outside={!count} aria-expanded={active === group}
-                aria-label={count + ' ' + t.of + ' ' + total + ' · ' + group.points.map(p => p.title).join(', ')}
+                aria-label={count + ' ' + t.of + ' ' + total + ' · ' + group.points.slice(0, 3).map(p => p.title).join(', ') + (total > 3 ? '…' : '')}
                 onClick={event => {
                   if (!event.detail) { fromMarker.current = event.currentTarget; setDetail(id) }
                 }}
@@ -274,13 +279,16 @@ export default function RegionMap({ points, value, onApply, onClose, place, span
           })}
         </div>
         {active && <div className="region-map-detail" ref={list}>
-          <div>{active.points.map(p => (
+          <div key={detail}>{active.points.slice(0, limit).map(p => (
             <div key={p.id} data-outside={!inside(p)}>
               <button onClick={() => detailItem(p.id)}><MapPin size={14} />{p.title} · {p.caption}{!inside(p) && ' · ' + t.outside}</button>
               <button className="text-button" onClick={() => locate(p.id)}>{t.onTimeline}</button>
               <small>{p.location} <a href={p.source ?? p.reference} target="_blank" rel="noreferrer">{p.source ? t.coordinateSource : t.placeSource}</a></small>
             </div>
-          ))}</div>
+          ))}
+          {limit < active.points.length && <button className="text-button more" onClick={() => setLimit(limit + 30)}>
+            {t.more} · {active.points.length - limit}
+          </button>}</div>
           <button type="button" className="region-map-icon" onClick={() => {
             setDetail(undefined)
             if (fromMarker.current?.isConnected) fromMarker.current.focus()

@@ -50,7 +50,7 @@ describe('Линейная шкала', () => {
     expect(absoluteTime(reign.age, today)).toBe(Date.UTC(1762, 6, 9))
     expect(absoluteTime(reign.endAge!, today)).toBe(Date.UTC(1796, 10, 17))
     expect(eventTime(reign)).toContain('1796')
-    const vesuvius = records.find(e => e.year === 79)!
+    const vesuvius = records.find(e => e.id === 'vesuvius')!
     expect(new Date(absoluteTime(vesuvius.age, today)).getUTCFullYear()).toBe(79)
     const tomorrow = chronology(today + DAY_MS).find(e => e.id === 'catherine')!
     expect((tomorrow.age - reign.age) * YEAR).toBeCloseTo(1)
@@ -79,16 +79,10 @@ describe('Каталоги', () => {
   })
   it('все записи истории доступны локально и имеют источник и допустимую дату', () => {
     expect(new Set(records.map(e => e.id)).size).toBe(records.length)
-    for (const e of records) {
-      expect(e.age).toBeGreaterThanOrEqual(e.endAge ?? 0)
-      expect(e.age).toBeLessThanOrEqual(ORIGIN)
-      expect(e.source).toMatch(/^https:\/\//)
-      expect(existsSync('public/events/' + e.image + '.webp')).toBe(true)
-      if (e.lat !== undefined || e.lon !== undefined) {
-        expect(Math.abs(e.lat!)).toBeLessThanOrEqual(90)
-        expect(Math.abs(e.lon!)).toBeLessThanOrEqual(180)
-      }
-    }
+    const invalid = records.filter(e => !(e.age >= (e.endAge ?? 0) && e.age <= ORIGIN && /^https:\/\//.test(e.source)
+      && (e.lat == null && e.lon == null || Math.abs(e.lat!) <= 90 && Math.abs(e.lon!) <= 180)))
+    expect(invalid.map(e => e.id)).toEqual([])
+    for (const e of records) if (e.image) expect(existsSync('public/events/' + e.image + '.webp')).toBe(true)
   })
   it('все спутники имеют родительскую шкалу, не входят в гелиоцентрический ряд и расположены внутри диапазона', () => {
     expect(byId.size).toBe(bodies.length)

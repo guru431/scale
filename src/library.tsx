@@ -3,6 +3,7 @@ import { catalogs, orbitRange, hasSatellites, keyFor, type Section } from './cat
 import { frame, historyDomain, intersects, normalizeDates, DAY_MS, YEAR, type View } from './scale'
 import { contains, type Bounds } from './map/bounds'
 import { MAP_LIMIT } from './data/periods'
+import { includesEvent, validTopics } from './topics'
 import { useLocale } from './locale'
 
 export type Snapshot = View & {
@@ -46,11 +47,11 @@ export function validView(v: Snapshot, today = 0) {
   const r = v.region
   if (v.target !== undefined) {
     const item = catalog.eventById.get(v.target.slice('history/'.length))
-    if (!v.target.startsWith('history/') || !item || !v.filters.includes(item.category)
+    if (!v.target.startsWith('history/') || !item || !includesEvent(v.filters, item)
       || !intersects(normalizeDates(item, today), f.start, f.end)
       || (r && (item.lat == null || !contains(r, item.lat, item.lon!)))) return false
   }
-  return focus === f.focus && v.filters.every(k => Object.hasOwn(catalog.categories, k))
+  return focus === f.focus && validTopics(v.filters)
     && (r == null || v.span <= MAP_LIMIT && (['customRegion', 'europe', 'asia', 'africa', 'northAmerica', 'southAmerica', 'oceania'].includes(r.label)
       && [r.north, r.south, r.east, r.west].every(Number.isFinite)
       && r.south >= -90 && r.north <= 90 && r.north > r.south && Math.abs(r.east) <= 180 && Math.abs(r.west) <= 180 && r.east !== r.west

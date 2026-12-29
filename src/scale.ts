@@ -73,16 +73,24 @@ export function intersects(e: HistoryEvent, start: number, end: number, period =
 }
 
 export function nearest(items: HistoryEvent[], focus: number) {
-  return items.map(item => ({ item, at: clamp(focus, -item.age, -(item.endAge ?? item.age)) }))
-    .sort((a, b) => Math.abs(a.at - focus) - Math.abs(b.at - focus))[0]
+  let best
+  for (const item of items) {
+    const at = clamp(focus, -item.age, -(item.endAge ?? item.age))
+    if (!best || Math.abs(at - focus) < Math.abs(best.at - focus)) best = { item, at }
+    if (at === focus) break
+  }
+  return best!
 }
 
+const calendarFormats = new Map<string, Intl.DateTimeFormat>()
 function calendarDate(ms: number, lang: Language) {
   const date = new Date(ms)
-  return date.toLocaleDateString(lang, {
-    day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC',
-    ...(date.getUTCFullYear() < 1 ? {era:'short'} : {}),
-  }).replace(/ г\.$/, '')
+  const bce = date.getUTCFullYear() < 1
+  const key = lang + bce
+  if (!calendarFormats.has(key)) calendarFormats.set(key, new Intl.DateTimeFormat(lang, {
+    day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC', era: bce ? 'short' : undefined,
+  }))
+  return calendarFormats.get(key)!.format(date).replace(/ г\.$/, '')
 }
 
 export function absoluteTime(age: number, today: number) {

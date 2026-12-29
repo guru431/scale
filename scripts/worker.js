@@ -8,8 +8,8 @@ const report = (state, count, problem) => ({
 })
 const types = {
   html: ['text/html'], css: ['text/css'], js: ['text/javascript','application/javascript'],
-  webp: ['image/webp'], png: ['image/png'], svg: ['image/svg+xml'],
-  webmanifest: ['application/manifest+json','application/json'],
+  webp: ['image/webp'], png: ['image/png'], jpg: ['image/jpeg'], svg: ['image/svg+xml'],
+  webmanifest: ['application/manifest+json','application/json'], json: ['application/json'],
 }
 
 async function problem(file, response) {

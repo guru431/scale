@@ -1,0 +1,30 @@
+import { useRecord } from './edition'
+import { ArrowUpRight } from 'lucide-react'
+import { article } from './data/edition'
+import type { HistoryEvent } from './data/history'
+import type { Language } from './language'
+import { useLocale } from './locale'
+
+type Extract = [text: string, revision: number, translatedFrom?: Language]
+
+export function Reading({ event }: { event: HistoryEvent }) {
+  const { t, lang } = useLocale()
+  const { record: reading, retry } = useRecord<Extract>(lang, event)
+  const link = article(event, lang)
+  return <>
+    <a className="wiki-link" href={link} hrefLang={lang} target="_blank" rel="noreferrer">
+      {t.wikiLink} <ArrowUpRight />
+    </a>
+    {event.description && <p>{event.description}</p>}
+    {reading === undefined && <p role="status">{t.readingArticle}</p>}
+    {reading === null && <p role="alert">{t.readIssue} <button className="text-button" onClick={retry}>{t.retry}</button></p>}
+    {reading && <section className="reading-text">
+      {event.description && <h3>{event.wiki[lang === 'ru' ? 0 : 1]}</h3>}
+      {reading[0].split('\n').map((paragraph, i) => <p key={i}>{paragraph}</p>)}
+      <small>
+        <a href={article(event, reading[2] ?? lang) + '?oldid=' + reading[1]} target="_blank" rel="noreferrer">{reading[2] ? t.wikiTranslation : t.wikiLead}</a>
+        {' · '}<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a>
+      </small>
+    </section>}
+  </>
+}

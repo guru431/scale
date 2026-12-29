@@ -37,7 +37,7 @@ The script uses fresh Chromium contexts, the bundled atlas and fictional browsin
 | --- | --- | --- |
 | `history.png` | Open `/?lang=en` at the Jurassic Period. | Откройте `/?lang=ru` на юрском периоде. |
 | `map.png` | Today → Worldwide → Europe, before applying. | Сегодня → Вся Земля → Европа, до применения фильтра. |
-| `distances.png` | Apply, check the two results, then open Distances. | Примените фильтр, проверьте две записи в списке и откройте «Расстояния». |
+| `distances.png` | Apply, match the list total to the region count, then open Distances. | Примените фильтр, сверьте итог в списке со счётчиком на карте и откройте «Расстояния». |
 | `oort.png` | Select Oort Cloud in the bottom bar. | Выберите «Облако Оорта» внизу. |
 | `jupiter.png` | Follow the [Ganymede example](../../README.md#quick-start), close the card and choose Inner orbits. | Пройдите [пример с Ганимедом](../../README.ru.md#быстрый-старт), закройте карточку и выберите «Ближние орбиты». |
 | `phone.png` | Open History in a fresh phone session. | Откройте историю в новом сеансе телефона. |

@@ -56,7 +56,7 @@ test('failed installation, retry and A → B → A with existing clients', async
   const a = html.match(/scale-[0-9a-f]{16}/)![0], b = 'scale-bbbbbbbbbbbbbbbb'
   const hash = (s: string) => createHash('sha256').update(s).digest('hex')
   const types: Record<string,string> = { js: 'application/javascript', css: 'text/css', html: 'text/html', webp: 'image/webp',
-    woff2: 'font/woff2', svg: 'image/svg+xml', webmanifest: 'application/manifest+json', png: 'image/png' }
+    woff2: 'font/woff2', svg: 'image/svg+xml', webmanifest: 'application/manifest+json', png: 'image/png', jpg: 'image/jpeg', json: 'application/json' }
   const requests: string[] = []
   let version = a, fail = true
   let broken = false, wrongType = false, stall = false

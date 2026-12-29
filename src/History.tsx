@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { ArrowRight, ChevronDown, Globe2, CalendarRange, ArrowUpRight, Bookmark, LocateFixed } from 'lucide-react'
 import type { HistoryEvent } from './data/history'
 import { ORIGIN, sceneFor, type Period, MA } from './data/periods'
@@ -17,21 +17,18 @@ export function arrange(items: HistoryEvent[], f: Frame, width: number, target?:
   const slots = Math.max(2, Math.round(width / (width < 700 ? 173 : 237)))
   const gap = width / slots
   const rankLimit = f.span > 680 * MA ? 1 : f.span > 100 * MA ? 2 : f.span > 15 * MA ? 3 : 4
-  const visible = items.filter(e => e.rank <= rankLimit || -e.age === f.focus || e.endAge === -f.focus || keyFor(e) === target)
+  const visible = rankLimit === 4 ? items : items.filter(e => e.rank <= rankLimit || -e.age === f.focus || e.endAge === -f.focus || target && keyFor(e) === target)
   const pool = visible.length < slots ? items : visible
-  const cells = Array.from({ length: slots }, (_, i) => {
+  const cells = new Array<{ e: HistoryEvent; center: number; score: number; x: number } | undefined>(slots)
+  for (const e of pool) {
+    const start = clamp(-e.age, f.start, f.end)
+    const end = clamp(-(e.endAge ?? e.age), f.start, f.end)
+    const x = position((start + end) / 2, f) * width
+    const i = clamp(Math.floor(x / gap), 0, slots - 1)
     const center = gap * (i + 0.5)
-    let best
-    for (const e of pool) {
-      const start = clamp(-e.age, f.start, f.end)
-      const end = clamp(-(e.endAge ?? e.age), f.start, f.end)
-      const x = position((start + end) / 2, f) * width
-      if (clamp(Math.floor(x / gap), 0, slots - 1) !== i) continue
-      const score = keyFor(e) === target ? -2 : -e.age === f.focus || e.endAge === -f.focus ? -1 : Math.abs(center - x) / gap + (e.rank - 1) * 0.21
-      if (!best || score < best.score) best = { e, x, score, center }
-    }
-    return best
-  })
+    const score = target && keyFor(e) === target ? -2 : -e.age === f.focus || e.endAge === -f.focus ? -1 : Math.abs(center - x) / gap + (e.rank - 1) * 0.21
+    if (!cells[i] || score < cells[i].score) cells[i] = { e, x, score, center }
+  }
   const cards = cells.flatMap((cell, i) => {
     if (!cell) return []
     const { e, x, center } = cell
@@ -48,21 +45,20 @@ type HistoryProps = {
   todayCommand: (view: View) => void
   visit: (view: View, e: HistoryEvent) => void; windowChange: (view: View) => void
   conditions: string; target?: string; activePeriod: Period; jump: (period: Period) => void
-  items: HistoryEvent[]; filtered: boolean; region: Bounds | null; blocked: boolean; saved: string[]
+  items: HistoryEvent[]; current: HistoryEvent[]; filtered: boolean; region: Bounds | null; blocked: boolean; saved: string[]
   open: (id: 'filters' | 'map' | 'list' | 'period' | 'periods' | 'scale' | 'go') => void
   detail: (event: HistoryEvent) => void; clear: () => void
 }
 
-export function History({ width, view: f, today, change, activePeriod: period, jump, items, conditions, target, filtered, region, blocked, open, saved, detail, clear, visit, todayCommand, windowChange }: HistoryProps) {
+export function History({ width, view: f, today, change, activePeriod: period, jump, items, current, conditions, target, filtered, region, blocked, open, saved, detail, clear, visit, todayCommand, windowChange }: HistoryProps) {
   const { t, lang, categories, periods } = useLocale()
   const now = -f.focus
   const [expanded, setExpanded] = useState(false)
   const nav = useNavigation(f, historyDomain, change, blocked)
   const selected = periods.indexOf(period)
   const divisions = ruler(f, width, today, undefined, lang)
-  const current = useMemo(() => items.filter(e => intersects(e, f.start, f.end)), [items, f.start, f.end])
   const { cards, gap } = arrange(current, f, width, target)
-  const anchored = current.find(e => keyFor(e) === target && intersects(e, f.focus, f.focus))
+  const anchored = target ? current.find(e => keyFor(e) === target && intersects(e, f.focus, f.focus)) : undefined
   const focus = anchored?.year ? eventTime(anchored, lang) : focusDate(now, f.span, today, lang)
   divisions.unit = calendarMode(f, today) ? t.calendar : divisions.unit + ' ' + t.ago
   const scene = sceneFor(now)
@@ -133,7 +129,7 @@ export function History({ width, view: f, today, change, activePeriod: period, j
               </div>
               <div className="caption">
                 <div className="when">{eventTime(e, lang)}{e.year && !e.approximate && <small> · {t.dayUnknown}</small>}</div>
-                <h3>{e.title}</h3>
+                <h3>{e.action && e.action !== 'datedEvent' && <>{t[e.action]} · </>}{e.title}</h3>
               </div>
             </button>
           </div>
