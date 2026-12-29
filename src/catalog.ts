@@ -4,12 +4,18 @@ import { earlyEN } from './data/early.en'
 import { lateEN } from './data/late.en'
 import { bodies as originalBodies, type SolarKind, type SolarObject } from './data/solar'
 import { translateBody } from './data/solar.en'
+import { additionalBodies } from './data/universe'
+import { LY, horizon, unitName } from './scale'
 import { periodsFor } from './data/periods'
 import { words, type Language } from './language'
 import { normalizeDates, AU_KM, number } from './scale'
 
 export type Item = HistoryEvent | SolarObject
 export const keyFor = (item: Item) => ('kind' in item ? 'solar/' : 'history/') + item.id
+export function itemByKey(key: string, history: Map<string,HistoryEvent>, space: Map<string,SolarObject>) {
+  if (key.startsWith('solar/')) return space.get(key.slice(6))
+  if (key.startsWith('history/')) return history.get(key.slice(8))
+}
 export type Section = 'history' | 'distances'
 
 // Each pair can be followed in both directions. IDs are local to a section.
@@ -25,7 +31,7 @@ export const links: Record<string, string[]> = {
 }
 
 export const hasSatellites = new Set(originalBodies.map(b => b.parent).filter(Boolean))
-export const solarDomain = { min: 0, max: 300_000, minSpan: 1 / AU_KM }
+export const solarDomain = { min: 0, max: horizon, minSpan: 1 / AU_KM }
 export const startSolar = { focus: 1, span: 2.08 }
 
 const eventText = { ...earlyEN, ...lateEN }
@@ -38,11 +44,13 @@ function translateEvent(event: HistoryEvent): HistoryEvent {
 function createCatalog(lang: Language) {
   const t = words[lang]
   const entries = [...(lang === 'ru' ? events : events.map(translateEvent)), ...additionalEvents(lang)]
-  const bodies = lang === 'ru' ? originalBodies : originalBodies.map(translateBody)
+  const solar = lang === 'ru' ? originalBodies : originalBodies.map(translateBody)
+  const bodies = [...solar, ...additionalBodies(lang)]
+  const main = bodies.filter(b => !b.parent).sort((a,b) => a.au - b.au)
   const byId = new Map(bodies.map(b => [b.id, b]))
   const eventById = new Map(entries.map(e => [e.id, e]))
   const chronology = (today: number) => entries.map(e => normalizeDates(e, today)).sort((a, b) => b.age - a.age)
-  const satellites = (parent: string) => bodies.filter(b => b.parent === parent)
+  const satellites = (parent: string) => solar.filter(b => b.parent === parent)
 
   const categories: Record<HistoryCategory, { title: string; color: string }> = {
     earth: { title: t.earth, color: '#ffc073' },
@@ -61,6 +69,16 @@ function createCatalog(lang: Language) {
     comet: { title: t.comet, color: '#7dd0ed' },
     region: { title: t.region, color: '#6f9fdc' },
     probe: { title: t.probe, color: '#f392b5' },
+    galaxy: { title: t.galaxy, color: '#86bbff' },
+    nebula: { title: t.nebula, color: '#ffa3d8' },
+    starCluster: { title: t.starCluster, color: '#fff1aa' },
+    group: { title: t.group, color: '#63ecd2' },
+    cluster: { title: t.cluster, color: '#a5baff' },
+    filament: { title: t.filament, color: '#be99ff' },
+    void: { title: t.void, color: '#7de2ff' },
+    cosmos: { title: t.cosmos, color: '#ffac72' },
+    quasar: { title: t.quasar, color: '#f0a3ff' },
+    blackHole: { title: t.blackHole, color: '#ffc984' },
   }
   const solarViews = [
     { title: t.rockyPlanets, ...startSolar },
@@ -70,9 +88,16 @@ function createCatalog(lang: Language) {
     { title: t.heliopause, focus: 90, span: 180 },
     { title: t.oort, focus: 55_000, span: 110_000 },
     { title: t.proxima, focus: 150_000, span: 300_000 },
+    { title: t.nearbyStars, focus: 8 * LY, span: 16 * LY },
+    { title: t.starlight, focus: 1100 * LY, span: 2200 * LY },
+    { title: t.milkyWay, focus: 28_000 * LY, span: 56_000 * LY },
+    { title: t.localGroup, focus: 1.65e6 * LY, span: 3.3e6 * LY },
+    { title: t.clusters, focus: 180e6 * LY, span: 360e6 * LY },
+    { title: t.web, focus: 550e6 * LY, span: 1.1e9 * LY },
+    { title: t.universe, focus: horizon / 2, span: horizon },
   ]
   function system(parent?: string) {
-    if (!parent) return { objects: bodies.filter(b => !b.parent), domain: solarDomain, initial: startSolar }
+    if (!parent) return { objects: main, domain: solarDomain, initial: startSolar }
     const center = byId.get(parent)!
     const moons = satellites(parent)
     const max = Math.max(...moons.map(b => orbitRange(b)?.[1] ?? b.toAu ?? b.au)) * 1.1
@@ -93,11 +118,12 @@ function createCatalog(lang: Language) {
 export const catalogs = { ru: createCatalog('ru'), en: createCatalog('en') }
 
 export function measure(b: SolarObject) {
+  if (b.marker) return b.marker
   if (b.id === 'mk2') return 'projection'
   if (b.id === 's-2009-s1') return 'observation'
   if (b.relative) return 'relative'
   if (b.parent === 'pluto') return 'barycenter'
-  if (b.kind === 'probe' || b.kind === 'star' || b.kind === 'region') return 'distance'
+  if (!['planet','moon','asteroid','comet','dwarf'].includes(b.kind)) return 'distance'
   return 'axis'
 }
 
@@ -107,6 +133,7 @@ export function orbitRange(b: SolarObject) {
 }
 
 export function compactDistance(au: number, km: boolean, lang: Language) {
+  if (!km && au > 300_000) return skyDistance(au, lang)
   const n = au * (km ? AU_KM : 1)
   const unit = km ? words[lang].km : words[lang].au
   const scientific = n >= 1e7 || (n > 0 && n < 0.0001)
@@ -114,13 +141,23 @@ export function compactDistance(au: number, km: boolean, lang: Language) {
     notation: scientific ? 'scientific' : 'standard' }) + ' ' + unit
 }
 
-export function scaleDistance(au: number, step: number, km: boolean, lang: Language) {
+function skyDistance(au: number, lang: Language) {
+  const unit = au >= 1e9 * LY ? 1e9 * LY : au >= 1e6 * LY ? 1e6 * LY : LY
+  return (au / unit).toLocaleString(lang, {maximumSignificantDigits: 4}) + ' ' + unitName(unit, lang)
+}
+
+export function scaleDistance(au: number, step: number, km: boolean, lang: Language, base = km ? 1 / AU_KM : 1) {
+  if (base > 1 || km && au > 300_000) {
+    const digits = Math.max(4, Math.min(15, 2 + Math.ceil(Math.log10(Math.max(au, step) / step))))
+    return (au / base).toLocaleString(lang, {maximumSignificantDigits: digits, notation: km ? 'scientific' : 'standard'}) + ' ' + unitName(base, lang)
+  }
   const factor = km ? AU_KM : 1
   const digits = Math.min(16, Math.max(km ? 1 : 4, 1 + Math.ceil(-Math.log10(step * factor))))
   return number(au * factor, digits, lang) + ' ' + (km ? words[lang].km : words[lang].au)
 }
 
 export function distance(au: number, km: boolean, lang: Language) {
+  if (au > 300_000) return compactDistance(au, km, lang)
   if (au && au * (km ? AU_KM : 1) < .001) return compactDistance(au, km, lang)
   if (km) return number(au * AU_KM, 2, lang) + ' ' + words[lang].km
   return number(au, au > 1e4 ? 0 : au < .01 ? 10 : 4, lang) + ' ' + words[lang].au
@@ -138,14 +175,13 @@ export function lightTime(au: number, lang: Language) {
 }
 
 export function artwork(b: SolarObject) {
-  if (b.id.startsWith('voyager-')) return '/events/voyager.webp'
-  if (b.kind === 'comet') return '/scenes/oort.webp'
-  if (b.kind === 'asteroid') return '/scenes/asteroids.webp'
-  if (b.kind !== 'region') return
-  if (b.parent) return b.parent === 'saturn' ? '/scenes/rings.webp' : undefined
-  if (['kuiper-belt', 'oort-cloud', 'scattered-disk', 'hill-sphere'].includes(b.id)) return '/scenes/oort.webp'
-  if (['asteroid-belt', 'trojans'].includes(b.id)) return '/scenes/asteroids.webp'
-  return b.id === 'habitable-zone' ? '/scenes/earth.webp' : '/events/deep.webp'
+  if (b.deep?.[1]) return '/hubble/' + b.id + '.webp'
+  if (b.id === 'voyager-1') return '/events/voyager.webp'
+  if (b.id === 'asteroid-belt') return '/scenes/asteroids.webp'
+  if (b.id === 'oort-cloud') return '/scenes/oort.webp'
+  if (b.id === 'saturn-ring-b') return '/scenes/rings.webp'
+  if (b.id === 'habitable-zone') return '/scenes/earth.webp'
+  if (b.id === 'heliopause') return '/events/deep.webp'
 }
 
 export function orbit(b: SolarObject, lang: Language, km = !!b.parent) {

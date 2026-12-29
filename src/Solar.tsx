@@ -1,12 +1,14 @@
 import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import { ArrowLeft, ChevronDown, ChevronRight, CircleDashed, Info, Orbit, Satellite, Sparkles } from 'lucide-react'
+import { ArrowLeft, Box, ChevronDown, ChevronRight, CircleDashed, Info, Orbit, Satellite, Sparkles } from 'lucide-react'
 import type { SolarObject } from './data/solar'
 import { photos } from './data/photos'
 import { catalogs, compactDistance, scaleDistance, keyFor, orbitRange } from './catalog'
 import { useLocale } from './locale'
 import { colorVar, Ruler, Toolbar } from './Controls'
 import { useNavigation } from './navigation'
-import { AU_KM, clamp, position, ruler, wholeSystem, type Domain, type Frame, type View } from './scale'
+import { AU_KM, LY, clamp, distanceUnit, position, ruler, unitName, wholeSystem, type Domain, type Frame, type View } from './scale'
+import { tint } from './space/scene'
+import { morphology } from './data/universe'
 
 const diameters: Record<string, number> = {
   sun: 237, mercury: 61, venus: 91, earth: 96, mars: 74, jupiter: 145,
@@ -16,12 +18,15 @@ const diameters: Record<string, number> = {
 export const photoGlobe = (body: SolarObject) => !!photos[body.id] && !['ariel', 'miranda', 'deimos', 'phobos'].includes(body.id)
 
 export function Globe({ body }: { body: SolarObject }) {
+  if (body.deep?.[1]) return <img className="globe hubble" src={'/hubble/' + body.id + '.webp'} draggable={false} loading="lazy" alt="" />
   if (photoGlobe(body))
     return <img className="globe photo-body" src={'/photos/' + body.id + '.webp'} draggable={false} alt="" />
   if (diameters[body.id]) return <img className={'globe ' + body.id} src={'/planets/' + body.id + '.webp'} draggable={false} alt="" />
   if (body.kind === 'probe') return <Satellite className="globe glyph" />
   if (body.kind === 'region') return <CircleDashed className="globe glyph" />
   if (body.kind === 'comet') return <Sparkles className="globe glyph" />
+  if (body.au > 240_000 && !body.parent) return <i className={'globe distant ' + (body.kind === 'cluster' ? 'galaxy-cluster' : body.kind) + ' ' + morphology(body.deep?.[10] ?? '')}
+    style={{ color: tint(body), transform: 'rotate(' + (body.deep?.[9] ?? -25) + 'deg)' }} />
   return <i className={'globe stone ' + body.kind} />
 }
 
@@ -35,28 +40,48 @@ function layout(items: SolarObject[], f: Frame, width: number, height: number, p
   const size = clamp(Math.min(width / 1210, height / 420), 0.46, 1)
   const groups: Group[] = []
   const planets = items.filter(b => b.kind !== 'region')
+  const far = f.end > 300_000
   const compact = width >= 920 && f.start === 0 && !parent && f.span >= 12 && f.span <= 36
   const labelWidth = width < 680 ? 101 : 133
   const priority = (b: SolarObject) => {
-    if (keyFor(b) === target) return -4
+    if (target && keyFor(b) === target) return -4
     if (b.id === parent || b.id === 'sun') return -3
+    if (far && b.id === 'horizon') return -2
+    if (far && (b.id === 'milky-way' || b.id === 'm31' || b.id === 'm42' || b.id === 'hip-32349') && b.au > f.span * .06) return -1
+    if (far && b.au < f.span * .01 && f.start === 0) return 6
+    if (far && b.au <= 240_000) return 5
+    if (far && b.marker && !b.deep) return 0
     if (Math.abs(b.au - f.focus) < f.span * 1e-8) return -2
     if (b.kind === 'planet') return -1
     return b.rank
   }
-  planets.sort((a, b) => priority(a) - priority(b) || (b.radiusKm ?? 0) - (a.radiusKm ?? 0))
+  const candidates: SolarObject[] = [], extra: SolarObject[] = []
+  const buckets = new Set<number>()
+  for (const b of planets) {
+    const bucket = Math.floor(position(b.au, f) * width / 24)
+    if (planets.length < 200 || priority(b) < 3 || !buckets.has(bucket)) candidates.push(b)
+    else extra.push(b)
+    buckets.add(bucket)
+  }
+  candidates.sort((a, b) => priority(a) - priority(b) || (b.radiusKm ?? 0) - (a.radiusKm ?? 0))
   const inner = ['mercury', 'venus', 'earth', 'mars']
   const ready = (x: number) => clamp(x, labelWidth / 2, width - labelWidth / 2)
-  for (const body of planets) {
+  function group(body: SolarObject, x: number) {
+    let nearest: Group | undefined
+    for (const g of groups) if (!g.compact && (!nearest || Math.abs(g.x - x) < Math.abs(nearest.x - x))) nearest = g
+    const destination = nearest ?? groups[0]
+    destination.members.push(body)
+  }
+  for (const body of candidates) {
     const x = position(body.au, f) * width
-    const base = (diameters[body.id] || (photos[body.id] ? 82 : body.kind === 'moon' ? 50 : 39)) * size
+    const base = (far && body.id === 'sun' ? 34 : diameters[body.id] || (body.deep?.[1] ? 116 : body.au > 240000 && body.kind !== 'star' ? 87 : photos[body.id] ? 82 : body.kind === 'moon' ? 50 : 39)) * size
     const slot = inner.indexOf(body.id)
     if (compact && slot >= 0) {
       groups.push({ members: [body], x, d: 24, y: height * [0.11, 0.23, 0.76, 0.88][slot], compact: true })
       continue
     }
     const scaled = !parent && f.span > 3 && f.span <= 65 ? base * .8 : base
-    const d = body.id === 'sun' && compact ? Math.min(115, height * .23) : Math.min(height * .53, scaled)
+    const d = body.id === 'sun' && compact ? Math.min(115, height * .23) : Math.min(height * (far ? .29 : .53), scaled)
     const neighbors = groups.filter(g => Math.abs(ready(g.x) - ready(x)) < Math.max(labelWidth, (d + g.d) / 2 + 14))
     const primary = height * .46
     const choices = [{ y: primary, diameter: d }]
@@ -67,15 +92,12 @@ function layout(items: SolarObject[], f: Frame, width: number, height: number, p
     const crowded = compact && x < 155 && body.kind !== 'planet' && body.id !== 'sun'
     const found = choices.find(({ y, diameter }) => !crowded && neighbors.every(g => {
       const room = (diameter + g.d) / 2 + (width < 700 ? 48 : 64)
-      return Math.abs(y - g.y) > room && Math.abs(x - g.x) > 16
+      return Math.abs(y - g.y) > room && Math.abs(x - g.x) > (far ? 4 : 16)
     }))
     if (found || !groups.length) groups.push({ members: [body], x, d: found?.diameter ?? d, y: found?.y ?? primary })
-    else {
-      const candidates = groups.filter(g => !g.compact)
-      const nearest = (candidates.length ? candidates : groups).reduce((a, b) => Math.abs(a.x - x) <= Math.abs(b.x - x) ? a : b)
-      nearest.members.push(body)
-    }
+    else group(body, x)
   }
+  for (const body of extra) group(body, position(body.au, f) * width)
   return groups
 }
 
@@ -108,10 +130,10 @@ type SolarProps = {
   objects: SolarObject[]; change: (v: View) => void; preset: (v: View) => void; reset: () => void
   conditions: string; km: boolean; setKm: (km: boolean) => void; target?: string; spread?: string
   open: (id: 'filters' | 'scale' | 'system' | 'help' | 'go' | 'list') => void; detail: (b: SolarObject) => void
-  list: (members: SolarObject[], title: string) => void; clear: () => void; exit: () => void
+  list: (members: SolarObject[], title: string) => void; clear: () => void; exit: () => void; explore: () => void
 }
 
-export function Solar({ width, view: f, domain, change, preset, reset, parent, filtered, blocked, open, objects, detail, list, clear, exit, target, spread, km, setKm, conditions }: SolarProps) {
+export function Solar({ width, view: f, domain, change, preset, reset, parent, filtered, blocked, open, objects, detail, list, clear, exit, target, spread, km, setKm, conditions, explore }: SolarProps) {
   const { t, lang, byId, kinds, solarViews } = useLocale()
   const nav = useNavigation(f, domain, change, blocked)
   const center = byId.get(parent ?? 'sun')!
@@ -145,30 +167,50 @@ export function Solar({ width, view: f, domain, change, preset, reset, parent, f
     const box = button.getBoundingClientRect()
     setLineStart({ x: box.x + box.width / 2, y: box.bottom - node.getBoundingClientRect().top })
   }, [active, width, height])
-  const groups = layout(strip ? visible.filter(b => b.kind !== 'planet') : visible, f, width, height, parent, target)
+  const groups = useMemo(() => layout(strip ? visible.filter(b => b.kind !== 'planet') : visible, f, width, height, parent, target),
+    [visible, strip, f.focus, f.span, width, height, parent, target])
+  const projections = useMemo(() => {
+    if (visible.length < 300) return visible
+    const bins = new Map<number, SolarObject>()
+    for (const b of visible) {
+      const bin = Math.round(position(b.au, f) * width / 3)
+      if ((bins.get(bin)?.rank ?? 5) > b.rank) bins.set(bin, b)
+    }
+    return [...bins.values()]
+  }, [visible, f.span, width])
   const rangeBody = objects.find(b => b.id === spread)
   const range = rangeBody && orbitRange(rangeBody)
   const regions = visible.filter(b => b.kind === 'region')
   const labels = zoneLabels(regions, f, width, target)
-  const divisions = ruler(f, width, 0, km ? 1 / AU_KM : 1, lang)
+  const base = distanceUnit(f, km)
+  const divisions = ruler(f, width, 0, base, lang)
+  const far = f.end > 300_000
   const present = solarViews.find(v => v.span === f.span && v.focus === f.focus)
   const selected = parent ? t.moon : present?.title ?? t.customScale
-  const backdrop = parent ? undefined : f.focus >= 1e3 ? 'oort' : f.focus >= 2.1 && f.focus <= 3.3 && f.span <= 3 ? 'asteroids' : undefined
-  const focusLabel = scaleDistance(f.focus, divisions.step, km, lang)
+  const backdrop = parent || far ? undefined : f.focus >= 1e3 ? 'oort' : f.focus >= 2.1 && f.focus <= 3.3 && f.span <= 3 ? 'asteroids' : undefined
+  const focusLabel = scaleDistance(f.focus, divisions.step, km, lang, base)
   return <main className="solar" {...nav}>
-    <section className="space">
+    <section className={'space' + (far ? ' beyond' : '')}>
       <div className="sky" />
       {backdrop && <img className="sky-art" draggable={false} src={'/scenes/' + backdrop + '.webp'} alt="" />}
       <div className="system-head" data-controls>
         <div>
           {parent ? <button className="eyebrow" onClick={exit}><ArrowLeft /> {t.toSun}</button>
             : null}
-          <h1>{parent ? (lang === 'en' ? center.title + ' system' : 'Система · ' + center.title) : t.solarSystem}</h1>
+          <h1>{parent ? (lang === 'en' ? center.title + ' system' : 'Система · ' + center.title) : far ? t.universe : t.solarSystem}</h1>
           <button className="note" onClick={() => open('help')}><Info /> {t.solarNote}</button>
         </div>
+        <div className="space-actions">
+        {!parent && <>
+          <button className="space-jump" onClick={() => far ? reset() : preset(solarViews[7])}>
+            {far ? t.toSun : t.universe}<ChevronRight />
+          </button>
+          <button className="explore" onClick={explore} aria-label={t.mode3d}><Box />3D</button>
+        </>}
         <div className="units">
-          <button className={!km ? 'on' : ''} aria-pressed={!km} onClick={() => setKm(false)}>{t.au}</button>
+          <button className={!km ? 'on' : ''} aria-pressed={!km} onClick={() => setKm(false)}>{far ? unitName(LY, lang) : t.au}</button>
           <button className={km ? 'on' : ''} aria-pressed={km} onClick={() => setKm(true)}>{t.km}</button>
+        </div>
         </div>
       </div>
       {strip && <div className="planet-strip" data-controls>{planets.map(b =>
@@ -201,7 +243,7 @@ export function Solar({ width, view: f, domain, change, preset, reset, parent, f
         {range && rangeBody && range[0] <= f.end && range[1] >= f.start &&
           <div className="orbit-line" role="img" aria-label={t.spread + ' · ' + rangeBody.title}
             style={{ left: position(range[0], f) * width, width: Math.max(2, (range[1] - range[0]) / f.span * width) }}><i /></div>}
-        {visible.map(b => <i className={'projection' + (active === b ? ' linked' : '')} key={b.id} title={b.title}
+        {projections.map(b => <i className={'projection' + (active === b ? ' linked' : '')} key={b.id} title={b.title}
           style={{ ...colorVar(kinds[b.kind].color), left: position(b.au, f) * width }} />)}
         {groups.map(({ members, x, d, y, compact }) => {
           const b = members[0]
@@ -211,7 +253,7 @@ export function Solar({ width, view: f, domain, change, preset, reset, parent, f
           const label = b.au === 0 ? t.reference : compactDistance(b.au, km, lang)
           const style = { left: x, top: y, width: d, height: d, '--offset': offset + 'px' } as CSSProperties
           return <div key={b.id} className={'marker' + (compact ? ' compact' : '')} style={style}>
-            <button className="planet" title={[b.title, label, photoGlobe(b) ? t.nasaPhoto : t.diagram].join(' · ')} onClick={() => detail(exact)}>
+            <button className="planet" title={[b.title, label, photoGlobe(b) || b.deep?.[1] ? t.nasaPhoto : t.diagram].join(' · ')} onClick={() => detail(exact)}>
               <Globe body={b} />
               <span className="body-title"><b>{b.title}</b><small>{label}</small></span>
             </button>
@@ -228,8 +270,8 @@ export function Solar({ width, view: f, domain, change, preset, reset, parent, f
     <section className="timeline">
       <Toolbar view={f} domain={domain} change={change} reset={reset} showFilters={() => open('filters')}
         showList={() => open('list')} filtered={filtered} conditions={conditions} count={visible.length} go={() => open('go')}
-        focus={focusLabel} description={(f.focus * (km ? AU_KM : 1)).toLocaleString(lang, {maximumSignificantDigits: 16}) + ' ' + (km ? t.km : t.au)}
-        scaleLabel={compactDistance(divisions.step, km, lang)} showScale={() => open('scale')}>
+        focus={focusLabel} description={(f.focus / base).toLocaleString(lang, {maximumSignificantDigits: 16}) + ' ' + divisions.unit}
+        scaleLabel={base > 1 ? scaleDistance(divisions.step, divisions.step, km, lang, base) : compactDistance(divisions.step, km, lang)} showScale={() => open('scale')}>
         <button className="tool systems" onClick={() => open('system')} aria-label={t.system} title={t.system}><Orbit /><span>{t.system}</span><ChevronDown /></button>
       </Toolbar>
       <Ruler view={f} change={change} divisions={divisions} />
@@ -241,9 +283,11 @@ export function Solar({ width, view: f, domain, change, preset, reset, parent, f
         <button onClick={() => change(wholeSystem(domain))}>{t.wholeSystem}</button>
       </nav>}
       {!parent && <nav aria-label={t.distanceScales}>
-        {solarViews.map((v, i) => <button key={v.title} onClick={() => preset(v)} className={!parent && v === present ? 'active' : ''}>
-          {i === 0 ? t.innerPlanets : v.title}
+        {far && <button onClick={reset}><ArrowLeft />{t.solarSystem}</button>}
+        {solarViews.filter(v => (v.span > 300_000) === far).map(v => <button key={v.title} onClick={() => preset(v)} className={v === present ? 'active' : ''}>
+          {v === solarViews[0] ? t.innerPlanets : v.title}
         </button>)}
+        {!far && <button className="beyond-link" title={t.beyond} onClick={() => preset(solarViews[7])}>{t.universe}<ChevronRight /></button>}
       </nav>}
     </div>
   </main>

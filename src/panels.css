@@ -60,6 +60,9 @@ dialog .icon.save:hover, dialog .icon.close:hover { background: #384752 }
 .detail-art img:not(.globe) { width: 100%; height: 100%; object-fit: cover; position: absolute }
 .detail-art img.nasa { object-fit: contain; mix-blend-mode: screen }
 .source-row a.credit { color: #b6c4ce; font-size: 12px; overflow-wrap: anywhere }
+.space-wiki { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 14px; padding: 10px 0 }
+.space-wiki a { display: inline-flex; gap: 6px; align-items: center }
+.facts dt { overflow-wrap: anywhere }
 .detail-art.cosmos { background: linear-gradient(0deg,#0e171e,transparent 30%), url('/planets/stars.webp') center / cover }
 .detail-art .globe { width: min(45vw, 23dvh); height: min(45vw, 23dvh) }
 .detail-art .globe.saturn { width: min(78vw, 34dvh); height: min(78vw, 34dvh); position: absolute }

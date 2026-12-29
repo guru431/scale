@@ -38,12 +38,14 @@ it('сохраняет хронологию, координаты и ключи 
 
 it('переводит каждый объект без изменения орбитальных данных и связей', () => {
   expect(en.bodies.map(keyFor)).toEqual(ru.bodies.map(keyFor))
-  for (const b of en.bodies) {
-    expect(b.title.trim() && b.description.trim()).toBeTruthy()
-    expect(b.title + b.description).not.toMatch(cyrillic)
-    expect(b).toEqual({ ...ru.byId.get(b.id), title: b.title, description: b.description })
-    if (b.parent) expect(en.byId.has(b.parent)).toBe(true)
-  }
+  const mismatches = en.bodies.filter(b => {
+    const original = ru.byId.get(b.id)!
+    const description = b.description
+    return !b.title.trim() || !description.trim() || cyrillic.test(b.title + description) ||
+      b.parent && !en.byId.has(b.parent) || b.source !== original.source ||
+      JSON.stringify({...b, description, title:b.title}) !== JSON.stringify({...original, description, title:b.title})
+  })
+  expect(mismatches.map(b => b.id)).toEqual([])
   expect(en.byId.get('ganymede')?.title).toBe('Ganymede')
   expect(en.byId.get('titan')?.title).toBe('Titan')
 })

@@ -1,6 +1,9 @@
 import { moonOrbits } from './moons'
+import { elements } from '../orbits'
+import type { Star, Minor, Deep } from './universe'
 
 export type SolarKind = 'star' | 'planet' | 'dwarf' | 'moon' | 'asteroid' | 'comet' | 'region' | 'probe'
+  | 'nebula' | 'starCluster' | 'galaxy' | 'group' | 'cluster' | 'filament' | 'void' | 'cosmos' | 'quasar' | 'blackHole'
 
 export interface SolarObject {
   id: string
@@ -18,6 +21,11 @@ export interface SolarObject {
   horizons?: number
   circular?: string
   relative?: boolean
+  star?: Star
+  minor?: Minor
+  deep?: Deep
+  redshift?: number
+  marker?: 'structure' | 'comoving'
   description: string
   source: string
   rank: 1 | 2 | 3 | 4
@@ -937,6 +945,7 @@ const additionalMoons: SolarObject[] = [
 ]
 
 export const bodies: SolarObject[] = [
-  ...majorBodies, ...regions, ...minorBodies, ...probes,
+  ...majorBodies.map(b => b.kind === 'planet' ? { ...b, eccentricity: elements[b.id][0] } : b),
+  ...regions, ...minorBodies, ...probes,
   ...planetaryMoons, ...additionalMoons, ...planetaryRings,
 ]

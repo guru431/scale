@@ -1,10 +1,11 @@
 import { useEffect, useState, useRef } from 'react'
-import { catalogs, orbitRange, hasSatellites, keyFor, type Section } from './catalog'
+import { catalogs, orbitRange, hasSatellites, itemByKey, keyFor, type Section } from './catalog'
 import { frame, historyDomain, intersects, normalizeDates, DAY_MS, YEAR, type View } from './scale'
 import { contains, type Bounds } from './map/bounds'
 import { MAP_LIMIT } from './data/periods'
 import { includesEvent, validTopics } from './topics'
 import { useLocale } from './locale'
+import { examples, levels, type Model } from './space/scene'
 
 export type Snapshot = View & {
   section: Section
@@ -15,26 +16,32 @@ export type Snapshot = View & {
   region?: Bounds | null
   target?: string
   spread?: string
+  model?: Model
 }
 export type SavedView = { name: string; view: Snapshot }
 
 const base = 'scale-bookmarks'
 const views = 'scale-views-v1'
 const key = (name: string) => name ? base + ':' + name : base
-const known = new Set([...catalogs.ru.bodies, ...catalogs.ru.eventById.values()].map(keyFor))
+const known = (key: unknown) => typeof key === 'string' && !!itemByKey(key, catalogs.ru.eventById, catalogs.ru.byId)
 const keys = (value: unknown): value is string[] => Array.isArray(value) && value.every(k => typeof k === 'string')
 
 export function validView(v: Snapshot, today = 0) {
   if (!v || !['history', 'distances'].includes(v.section) || !Number.isFinite(v.focus) ||
     !Number.isFinite(v.span) || v.span <= 0 || !keys(v.filters) || !v.filters.length) return false
-  if (new Set(v.filters).size !== v.filters.length || (v.target !== undefined && !known.has(v.target))) return false
+  if (new Set(v.filters).size !== v.filters.length || (v.target !== undefined && !known(v.target))) return false
   const catalog = catalogs.en
+  const m = v.model
+  if (m !== undefined && (!m || v.section !== 'distances' || v.parent || !levels.includes(m.level) ||
+    (m.example !== undefined && (m.level !== 'galaxy' || !examples.includes(m.example))) ||
+    (m.cut !== undefined && (typeof m.cut !== 'boolean' || !['oort','web'].includes(m.level))))) return false
   if (v.section === 'distances') {
     if ((v.parent !== undefined && !hasSatellites.has(v.parent)) || typeof v.km !== 'boolean'
       || !v.filters.every(k => Object.hasOwn(catalog.kinds, k))) return false
     const { domain, objects } = catalog.system(v.parent)
     const f = frame(v, domain)
-    if (v.focus !== f.focus || (v.filters.length !== Object.keys(catalog.kinds).length &&
+    const legacy = v.filters.length === 8 && ['star','planet','moon','dwarf','asteroid','comet','region','probe'].every(k=>v.filters.includes(k))
+    if (v.focus !== f.focus || (!legacy && v.filters.length !== Object.keys(catalog.kinds).length &&
       !v.filters.every(k => objects.some(b => b.kind === k)))) return false
     if (v.spread !== undefined && !objects.some(b => b.id === v.spread && b.id !== v.parent && orbitRange(b))) return false
     return v.target === undefined || objects.some(b => keyFor(b) === v.target && v.filters.includes(b.kind)
@@ -76,7 +83,7 @@ export function readLink(today: number): { view: Snapshot; item: string; first?:
     const view = JSON.parse(params.get('view') ?? 'null')
     const item = params.get('item') ?? ''
     const first = params.get('compare') ?? ''
-    if (known.has(item) && validView(view, today)) return { view, item, first: first !== item && known.has(first) ? first : undefined }
+    if (known(item) && validView(view, today)) return { view, item, first: first !== item && known(first) ? first : undefined }
   } catch { /* Invalid links open the default section. */ }
 }
 
@@ -136,7 +143,7 @@ function countKeys(values: string[], current: string[]) {
   const additions: string[] = []
   let duplicates = 0, unknown = 0
   for (const id of values) {
-    if (!known.has(id)) unknown++
+    if (!known(id)) unknown++
     else if (seen.has(id)) duplicates++
     else { additions.push(id); seen.add(id) }
   }

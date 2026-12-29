@@ -1,7 +1,7 @@
 {
   "name": "World Scale",
   "short_name": "World Scale",
-  "description": "Explore Earth’s history from its origins to today and travel from the Sun to the edges of the Solar System.",
+  "description": "Explore Earth’s history from its origins to today and travel from the Sun to the observable horizon in 2D and 3D.",
   "lang": "en",
   "id": "/",
   "start_url": "/?launch=en",

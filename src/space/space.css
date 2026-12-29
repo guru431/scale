@@ -1,0 +1,147 @@
+.space-actions { display: flex; align-items: center; gap: 14px }
+.space-jump { display: none; color: var(--mint); font-size: 13px; gap: 0 }
+.space-jump svg.lucide { width: 15px }
+@media (max-width: 1030px), (max-height:730px) and (max-width:1200px) {
+  .space-jump { display: inline-flex }
+}
+.space-actions .explore, .return-line, .beyond-link, .scene-card {
+  color: #87f3de; background: linear-gradient(110deg,#124543bd,#102d39a1); border: 1px solid #6be6ce59;
+  min-height: 42px; padding: 0 17px; border-radius: 12px; font-size: 15px; font-weight: 610;
+}
+.space-actions .explore:hover, .return-line:hover, .scene-card:hover { background: #1d5453; color: white }
+.space .units { position: static }
+.beyond .units button:first-child { width: auto; min-width: 62px }
+.beyond { background: radial-gradient(ellipse at 42% 52%,#43408133,transparent 67%),linear-gradient(10deg,transparent 44%,#1a275431,transparent 80%) }
+.beyond .sky { opacity: .88 }
+.beyond .projection { height: 28%; opacity: .63 }
+.beyond .projection:after { width: 3px; height: 3px }
+.beyond .marker .body-title small { font-size: clamp(10px,.87vw,14px); white-space: normal; line-height: 1.16 }
+.beyond .marker .body-title { max-width: 124px }
+@media (max-width: 680px) { .beyond .marker .body-title { max-width: 96px } }
+.beyond .zone, .beyond .zone-name { opacity: .5 }
+.beyond .globe.sun { box-shadow: 0 0 18px 4px #ff8e5266 }
+.distance-nav nav .beyond-link { color: #77f0d8; background: #133534; border-color: #53e2cc50; gap: 3px }
+.distance-nav nav button svg { width: 14px; height: 14px }
+.globe.hubble { border-radius: 50%; object-fit: cover; box-shadow: 0 0 26px #7972ff40 }
+.globe.distant { background: radial-gradient(circle,#fff 3%,currentColor 21%,transparent 66%); filter: drop-shadow(0 0 8px currentColor) }
+.globe.distant.star { background: radial-gradient(circle,#fff 6%,currentColor 39%,transparent 65%); box-shadow: none }
+.globe.distant.galaxy, .globe.distant.group, .globe.distant.galaxy-cluster {
+  background: radial-gradient(ellipse at center,#fffbeb 2%,#ffe8b5 7%,#ffb77188 15%,transparent 33%),
+    repeating-conic-gradient(from 25deg,#f8fbff99 0deg,transparent 11deg 34deg,#897adc55 46deg,transparent 66deg 90deg),
+    radial-gradient(#abcbff 6%,#72a2ec7a 39%,transparent 69%);
+  border-radius: 50%; scale: 1 .63; mask-image: radial-gradient(black 15%,#0007 51%,transparent 70%)
+}
+.globe.distant.elliptical { background: radial-gradient(#fffeeb 4%,#feeac4ab 18%,#ba987f55 39%,transparent 70%) }
+.globe.distant.galaxy-cluster, .globe.distant.group { scale: .85; background: radial-gradient(circle at 30% 31%,#fff,transparent 14%),radial-gradient(circle at 60% 65%,#ffeec7,transparent 22%),radial-gradient(#93cdff88,#987bd556 38%, transparent 70%) }
+.globe.distant.void, .globe.distant.blackHole, .globe.distant.cosmos { border-radius: 50%; background: radial-gradient(#0b081b 27%,#301e4e 54%,currentColor 68%,transparent 71%); scale: .7 }
+.globe.distant.filament { background: repeating-radial-gradient(ellipse at 0% 50%,transparent 1%,currentColor 3%,transparent 7%); border-radius: 50%; mask-image: radial-gradient(black,transparent 71%) }
+.space-portrait { position: absolute; width: 100%; height: 100%; object-fit: contain }
+.cosmos-view {
+  display: grid; grid-template-columns: minmax(0,1fr); grid-template-rows: auto minmax(390px,1fr) auto auto;
+  height: calc(100dvh - var(--nav)); min-height: 600px; isolation: isolate;
+  background: radial-gradient(ellipse at 50% 45%,#102136 1%,#080e20 45%,#040914 77%); cursor: default;
+}
+.cosmos-view::before {
+  content: ''; position: absolute; inset: 0; z-index: -1;
+  background: url('/planets/stars.webp') center center / cover; opacity: .59; mix-blend-mode: screen;
+}
+.cosmos-view::after {
+  content: ''; position: absolute; inset: 0; z-index: -1;
+  background: linear-gradient(160deg,#050e1d7f,transparent 41%,#04061646 85%),
+    radial-gradient(ellipse at 5% 90%,#1156734a,transparent 50%),radial-gradient(ellipse at 86% 30%,#44318e2e,transparent 50%)
+}
+.level-oort, .level-stars { background: radial-gradient(ellipse at 52% 47%,#122d43 1%,#071523 48%,#050914 99%) }
+.level-web { background: radial-gradient(ellipse at 52% 42%,#170e2f,#060917 73%) }
+.scene-bar, .scene-footer, .scene-steps { display: flex; justify-content: space-between; align-items: center; padding-inline: var(--edge); gap: 12px }
+.scene-bar { padding-top: clamp(12px,2.4dvh,28px); z-index: 3 }
+.return-line { border-color: #88adc944; color: #eff8ff; background: #0c1928b8 }
+.scene-info { position: absolute; z-index: 2; top: clamp(78px,11dvh,124px); left: var(--edge); width: min(27%,420px); text-shadow: 0 2px 6px #000; pointer-events: none }
+.scene-info h1 { margin: 14px 0 12px; font-size: clamp(28px,3vw,54px); font-weight: 560; line-height: 1.07; letter-spacing: -.038em; text-wrap: balance }
+.scene-info p { color: #c5d5e8; font-size: clamp(13px,1.08vw,17px); line-height: 1.5; max-width: 305px }
+.scene-code { display: flex; align-items: center; gap: 9px; color: var(--mint); font-weight: 700; font-size: 15px }
+.scene-code span { margin-left: 6px; font-size: 12px; letter-spacing: .13em; color: #a4b7ca; font-variant-numeric: tabular-nums }
+.scene-tools, .scene-zoom { display: flex; align-items: center; padding: 2px; border: 1px solid #aebfe02e; background: #0d1828d1; border-radius: 14px }
+.scene-tools .icon, .scene-zoom .icon { border-radius: 11px }
+.scene-tools .icon.active { background: #72edcf19 }
+.scene-tools .icon + .icon { margin-left: 3px }
+.scene-stage { position: relative; margin-inline: max(1vw,8px); min-height: 0 }
+.scene-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: none }
+.scene-stage canvas:active { cursor: grabbing }
+.level-planets canvas, .level-galaxy canvas { mask-image: linear-gradient(transparent, black 5%,black 95%,transparent) }
+.level-web canvas, .level-cluster canvas { mask-image: linear-gradient(transparent,black 10%,black 90%,transparent), linear-gradient(90deg,transparent,black 9%,black 91%,transparent); mask-composite: intersect }
+.scene-zoom { position: absolute; right: calc(var(--edge) - max(1vw,8px)); top: 50%; transform: translateY(-50%); flex-direction: column }
+.scene-tag, .variants button {
+  position: absolute; left: 0; top: 0; border-radius: 16px; max-width: 180px; padding: 5px 10px;
+  font-size: 13px; font-weight: 470; color: #fafcff; border: 1px solid #a0c6eb44; background: #0a1626e6;
+  box-shadow: 0 2px 14px #0004; text-wrap: balance; visibility: hidden;
+}
+.scene-tag:hover, .variants button:hover, .variants [aria-pressed=true] { color: var(--mint); border-color: #73f9df99; background: #162f39 }
+.variants { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 12px; pointer-events: auto }
+.variants button { position: static; visibility: visible }
+.scene-footer { padding-block: 10px 20px; color: #acbed1; font-size: 13px; line-height: 1.5 }
+.scene-card { min-height: 36px; border-radius: 22px; white-space: nowrap; gap: 5px; font-size: 14px }
+.scene-card svg { width: 16px }
+.scene-steps { justify-content: center; padding-block: 14px max(14px,env(safe-area-inset-bottom)); border-top: 1px solid #abc8f02b; background: #080f1bee; gap: 8px }
+.scene-nav { display: flex; min-width: 0; gap: 8px; overflow-x: auto; scrollbar-width: none; position: relative; touch-action: pan-x }
+.scene-nav button { display: grid; text-align: left; justify-content: start; gap: 5px; min-width: max-content; padding: 10px clamp(11px,1.3vw,22px); border-radius: 12px; border: 1px solid #98b4d12a; background: #131d2b99 }
+.scene-nav [aria-pressed=true] { color: var(--mint); border-color: #65dec39c; background: #103237 }
+.scene-nav button:hover { border-color: #6affdef2 }
+.scene-nav small { color: #abbcd2; font-size: 12px }
+.scene-nav [aria-pressed=true] small { color: #ceedeb }
+
+@media (max-width: 1190px) {
+  .scene-info { position: relative; left: auto; top: auto; width: auto; padding: 12px var(--edge) 0 }
+  .scene-code { float: right; padding-top: 4px }
+  .scene-info h1 { font-size: 25px; padding-right: 112px; margin: 0 0 6px }
+  .scene-info p { max-width: 620px; font-size: 13px }
+  .cosmos-view { grid-template-rows: auto auto minmax(250px,1fr) auto auto }
+  .scene-steps { padding-inline: 8px; gap: 3px }
+}
+@media (max-width: 760px) {
+  .space-jump { margin-right: auto }
+  .space-actions:has(.explore) { left: var(--edge) }
+  .space-actions { position: absolute; top: 13px; right: var(--edge); gap: 6px }
+  .space-actions .explore { min-height: 33px; border-radius: 9px; padding-inline: 10px; font-size: 13px; gap: 5px }
+  .space-actions .explore svg { width: 16px }
+  .system-head:not(:has(.eyebrow)) h1 { margin-top: 36px }
+  .scene-footer { padding-bottom: 12px; gap: 8px; font-size: 11px }
+  .scene-footer span { max-width: 54% }
+  .scene-info h1 { font-size: 23px }
+  .scene-tag, .variants button { padding: 5px 7px; font-size: 11px; max-width: 124px }
+  .scene-zoom { top: auto; transform: none; bottom: 1px; right: 3px }
+  .scene-card { font-size: 12px; padding: 4px 8px; white-space: normal }
+  .scene-nav button { padding: 7px 10px; font-size: 13px }
+  .scene-nav small { font-size: 11px }
+  .scene-steps { padding-top: 10px }
+  .cosmos-view .icon { width: 34px; height: 34px }
+  .cosmos-view .return-line { min-height: 38px; font-size: 13px; padding-inline: 10px; gap: 5px }
+  .cosmos-view .icon svg { width: 17px }
+  .cosmos-view { height: auto; min-height: max(505px,calc(100dvh - var(--nav))); touch-action: pan-y }
+  .scene-steps .icon { flex: none }
+}
+@media (max-width: 760px) and (max-height: 700px) {
+  .scene-info { padding-top: 6px }
+  .scene-code { display: none }
+  .scene-info h1 { padding-right: 0; font-size: 19px }
+  .scene-info p { line-height: 1.32; font-size: 12px }
+  .scene-footer { padding-block: 4px }
+  .scene-footer span { font-size: 10px }
+  .scene-steps { padding-block: 7px }
+  .scene-nav button { gap: 2px }
+  .scene-bar { padding-top: 8px }
+  .variants { margin-top: 4px }
+  .variants button { font-size: 10px }
+}
+@media (max-height: 510px) and (orientation: landscape) {
+  .space-jump { display: none }
+  .space-actions { position: static }
+  .system-head:not(:has(.eyebrow)) h1 { margin-top: 0 }
+  .cosmos-view { height: auto; min-height: 480px; touch-action: pan-y }
+  .scene-info { position: absolute; top: 60px; width: 30%; padding-right: 0 }
+  .scene-info h1 { font-size: 20px; padding: 0 }
+  .scene-info p { font-size: 11px }
+  .scene-code, .scene-footer span { display: none }
+  .scene-footer { justify-content: end; padding-block: 3px }
+  .scene-footer .scene-card { min-height: 29px }
+  .cosmos-view { grid-template-rows: auto 1fr auto auto }
+}

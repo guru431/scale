@@ -11,10 +11,27 @@ export const DAY_MS = 86_400_000
 export const historyDomain: Domain = { min: -ORIGIN, max: 0, minSpan: 7 / YEAR }
 export const startHistory: View = { focus: -170 * MA, span: 144 * MA }
 export const AU_KM = 149_597_870.7
+export const LY = 299792.458 * 86400 * 365.25 / AU_KM
+export const PC = 648000 / Math.PI
+export const horizon = 46.5e9 * LY
+
+export function distanceUnit(f: View, km: boolean) {
+  if (km) return 1 / AU_KM
+  const edge = Math.max(f.focus + f.span / 2, f.span)
+  return edge > 300_000 ? LY * (edge >= LY * 1e9 ? 1e9 : edge >= LY * 1e6 ? 1e6 : 1) : 1
+}
+
+export function unitName(base: number, lang: Language) {
+  const t = words[lang]
+  return base === 1 ? t.au : base === LY ? t.ly : base === LY * 1e6 ? t.mly : base === LY * 1e9 ? t.gly : t.km
+}
 export const clamp = (x: number, min: number, max: number) => Math.min(max, Math.max(min, x))
 
 export function limit(view: View, bounds: Domain): View {
-  return { focus: clamp(view.focus, bounds.min, bounds.max), span: clamp(view.span, bounds.minSpan, bounds.max - bounds.min) }
+  const focus = clamp(view.focus, bounds.min, bounds.max)
+  // Keep the ruler resolvable at cosmological distances, even on a very wide screen.
+  const smallest = focus > 300_000 ? Math.max(bounds.minSpan, focus * 1e-10) : bounds.minSpan
+  return { focus, span: clamp(view.span, smallest, bounds.max - bounds.min) }
 }
 
 export function wholeSystem(domain: Domain) {
@@ -176,7 +193,7 @@ export function ruler(f: Frame, width: number, today: number, distanceUnit?: num
     return { ticks, step, unit: lang === 'en' ? 'year' : 'год' }
   }
   const [base, unit] = calendar ? [1 / YEAR, t.days] : time ? ageUnit(f.span, lang) :
-    [distanceUnit, distanceUnit === 1 ? t.au : t.km]
+    [distanceUnit, unitName(distanceUnit, lang)]
   // Keep the minor grid above the floating-point spacing even at the far end of the axis.
   const extent = Math.max(Math.abs(f.start), Math.abs(f.end))
   const target = Math.max(f.span / count, 20 * Number.EPSILON * extent) / base

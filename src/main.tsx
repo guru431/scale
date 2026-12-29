@@ -4,6 +4,7 @@ import './styles.css'
 import './panels.css'
 import './solar.css'
 import './responsive.css'
+import './space/space.css'
 import { App } from './App'
 
 createRoot(document.getElementById('root')!).render(<App />)

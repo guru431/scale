@@ -5,7 +5,7 @@ import { useLocale } from './locale'
 import { Globe } from './Solar'
 import { IconButton, colorVar } from './Controls'
 import { MA, ORIGIN, chart, periodFor, type Period } from './data/periods'
-import { AU_KM, DAY_MS, YEAR, eventTime, number, periodDates, years, absoluteTime, focusDate, frame, intersects, ruler, wholeSystem, type Domain, type Frame, type View } from './scale'
+import { DAY_MS, YEAR, eventTime, number, periodDates, years, absoluteTime, focusDate, frame, intersects, ruler, wholeSystem, type Domain, type Frame, type View } from './scale'
 import type { HistoryCategory, HistoryEvent } from './data/history'
 import { expandTopics, packTopics, parentOf, sections, type Topic } from './topics'
 import { search, type Hit, type Band } from './search'
@@ -13,6 +13,10 @@ import { Artwork, EventImage, ThumbnailLabel } from './Artwork'
 import { Reading } from './Reading'
 import { OfflinePanel, type useOffline } from './offline'
 import { photos } from './data/photos'
+import { spaceWiki } from './data/spaceWiki'
+import { hubble, hyg, openNGC } from './data/universe'
+import { SpaceFacts } from './SpaceFacts'
+import { distanceUnit, unitName } from './scale'
 
 export function Modal({ label, close, children, variant = '' }: { label: string; close: () => void; children: ReactNode; variant?: string }) {
   const { t } = useLocale()
@@ -277,6 +281,7 @@ export function Info({ item: it, connections, locate, bookmark, saved, system, b
   const theme = event ? categories[it.category] : kinds[it.kind]
   const parent = !event && it.parent ? byId.get(it.parent) : undefined
   const photo = event ? undefined : photos[it.id]
+  const wiki = event ? undefined : spaceWiki(it, lang)
   const boundary = event ? periods.find(p => p.end === it.age && p.end) : undefined
   const range = !event && orbitRange(it)
   return <>
@@ -304,14 +309,21 @@ export function Info({ item: it, connections, locate, bookmark, saved, system, b
       {event && it.location && <button className="place" onClick={place}><MapPin />{it.location} · {t.place}</button>}
       {first && keyFor(first) !== keyFor(it) && <Comparison a={first} b={it} />}
       {event ? <Reading key={lang + it.id} event={it} /> : <p>{it.description}</p>}
+      {!event && it.marker === 'comoving' && <p><small>{it.redshift && t.redshiftNote + ' '}{t.cosmologyNote}</small></p>}
+      {wiki && <div className="reading-links space-wiki">
+        <a href={wiki.href} target="_blank" rel="noreferrer">{t[wiki.label]} <ArrowUpRight /></a>
+        {wiki.search && <a href={wiki.search} target="_blank" rel="noreferrer">{t.wikiSearch} <Search /></a>}
+        {wiki.label === 'wikiStars' && <small>{t.wikiCaution}</small>}
+      </div>}
       {!event && <dl className="facts">
-        {it.au > 0 && <><dt>{parent ? t.center : t.fromSun}</dt>
+        {it.au > 0 && <><dt>{parent ? t.center : it.marker === 'comoving' ? t.comoving : t.fromSun}</dt>
           <dd>{parent ? parent.title : distance(it.au, true, lang) + (it.toAu ? ' – ' + distance(it.toAu, true, lang) : '')}</dd></>}
         {it.radiusKm !== undefined && <><dt>{t.radius}</dt><dd>{number(it.radiusKm, 4, lang)} {t.km}</dd></>}
         {it.periodDays !== undefined && <><dt>{t.orbitalPeriod}</dt><dd>{number(Math.abs(it.periodDays), 5, lang)} {t.days}
           {['io', 'europa', 'ganymede', 'callisto'].includes(it.id) && <><br/><a href="https://nssdc.gsfc.nasa.gov/planetary/factsheet/joviansatfact.html" target="_blank" rel="noreferrer">{t.periodSource} · NASA</a></>}</dd></>}
         {it.discoveryYear && <><dt>{t.discovered}</dt><dd><a href="https://ssd.jpl.nasa.gov/sats/discovery.html" target="_blank" rel="noreferrer">{it.discoveryYear} · JPL</a></dd></>}
-        {it.au > 0 && <><dt>{t.lightTravel}</dt><dd>{it.id === 'mk2' && '≥ '}{lightTime(it.au, lang)}{it.toAu ? ' – ' + lightTime(it.toAu, lang) : ''}</dd></>}
+        {it.au > 0 && it.marker !== 'comoving' && <><dt>{t.lightTravel}</dt><dd>{it.id === 'mk2' && '≥ '}{lightTime(it.au, lang)}{it.toAu ? ' – ' + lightTime(it.toAu, lang) : ''}</dd></>}
+        <SpaceFacts body={it} />
       </dl>}
       {!event && it.discoveryYear && <p><small>{t.observed}</small></p>}
       {!event && it.circular && <p>
@@ -336,7 +348,14 @@ export function Info({ item: it, connections, locate, bookmark, saved, system, b
         </div>}
       </>}
       <div className="source-row">
-        <a href={it.source} target="_blank" rel="noreferrer">{range ? t.orbitSource : t.source} <ArrowUpRight /></a>
+        {(event || !it.source.includes('wikipedia.org')) && <a href={it.source} target="_blank" rel="noreferrer">{range ? t.orbitSource : t.source} <ArrowUpRight /></a>}
+        {!event && it.deep?.[1] ? <>
+          <a href={openNGC} target="_blank" rel="noreferrer">OpenNGC <ArrowUpRight /></a>
+          <a className="credit" href={it.source} target="_blank" rel="noreferrer">{t.photo} · {hubble[it.deep[1]]} <ArrowUpRight /></a>
+        </> : null}
+        {!event && (it.deep || it.star) && <a href={'https://simbad.cds.unistra.fr/simbad/sim-id?Ident=' +
+          encodeURIComponent(it.deep?.[0] ?? (it.star![0] > 0 ? 'HIP ' + it.star![0] : it.title))} target="_blank" rel="noreferrer">SIMBAD <ArrowUpRight /></a>}
+        {!event && it.redshift && <a href="https://arxiv.org/abs/1807.06209" target="_blank" rel="noreferrer">ΛCDM · Planck <ArrowUpRight /></a>}
         {photo && <a className="credit" href={'https://images.nasa.gov/details/' + photo[0]} target="_blank" rel="noreferrer">{t.photo} · {photo[1]} <ArrowUpRight /></a>}
       </div>
       <div className="panel-actions">
@@ -384,13 +403,14 @@ export function Scales({ estimate, space, view, change, preset, today, parent, p
   const [size, setSize] = useState(span)
   const iso = (ms: number) => new Date(ms).toISOString().slice(0, 10)
   const [date, setDate] = useState(!space && absoluteTime(-view.focus, today) >= Date.parse('0001-01-01') ? iso(absoluteTime(-view.focus, today)) : '')
-  const factor = space && km ? AU_KM : 1
+  const base = space ? distanceUnit(view, km) : 1
+  const factor = 1 / base
   const max = space ? Number((domain.max * factor).toPrecision(15)) : ORIGIN
   const [offset, setOffset] = useState(String(Number((Math.abs(view.focus) * factor).toPrecision(15))))
   const [invalid, setInvalid] = useState(false)
-  const unit = space ? (km ? t.km : t.au) : t.yearsAgo
+  const unit = space ? unitName(base, lang) : t.yearsAgo
   const label = space ? t.distance + ' · ' + unit : unit
-  const fmt = (n: number) => space ? scaleDistance(n, step, km, lang) : focusDate(-n, view.span, today, lang)
+  const fmt = (n: number) => space ? scaleDistance(n, step, km, lang, base) : focusDate(-n, view.span, today, lang)
   const { step } = ruler(view, width, today, space ? 1 / factor : undefined, lang)
   return <div className="pad scales">
     <h2>{t.scale}</h2>
@@ -421,13 +441,13 @@ export function Scales({ estimate, space, view, change, preset, today, parent, p
       </form>
       <p id="range" role={invalid ? 'alert' : undefined}>{t.range} · 0 – {max.toLocaleString(lang, {maximumSignificantDigits: 15})} {unit}</p>
     </> : <>
-      <p>{fmt(view.start)} – {fmt(view.end)}<br/>{t.step} · {space ? scaleDistance(step, step, km, lang) : step < 1 ? number(step * YEAR, 2, lang) + ' ' + t.days : years(step, lang)}</p>
+      <p>{fmt(view.start)} – {fmt(view.end)}<br/>{t.step} · {space ? fmt(step) : step < 1 ? number(step * YEAR, 2, lang) + ' ' + t.days : years(step, lang)}</p>
       {space ? <>
         {parent && <button className="text-button" onClick={() => change(wholeSystem(domain))}>{t.wholeSystem} · {byId.get(parent)?.title}</button>}
         {solarViews.map(v => {
           const f = frame(v, solarDomain)
           return <button className="row" key={v.title} onClick={() => preset(v)}>
-            {v.title}<small>{t.window} · {number(f.start, 3, lang)}–{distance(f.end, false, lang)}</small><ChevronRight />
+            {v.title}<small>{t.window} · {f.start ? distance(f.start, false, lang) : '0'}–{distance(f.end, false, lang)}</small><ChevronRight />
           </button>
         })}
       </> : <>
@@ -451,8 +471,11 @@ export function Help({ offline, install }: { offline: ReturnType<typeof useOffli
     <p><Globe2 /> {t.mapHelp}</p>
     <h3>{t.distances}</h3>
     <p>{t.solarHelp}</p>
+    <p>{t.spaceHelp}</p>
     <p>1 {t.au} = {distance(1, true, lang)}. {t.accuracy}</p>
     <h3>{t.credits}</h3>
+    <p><a href={hyg} target="_blank" rel="noreferrer">HYG v4.1 · David Nash</a> · <a href={openNGC} target="_blank" rel="noreferrer">OpenNGC · Mattia Verga</a>.
+      {' '}{t.spaceData} {t.license} <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a>.</p>
     <p>{t.sources} <a href={chart} target="_blank" rel="noreferrer">{t.ics}</a>.
       {' '}{t.mapCredit} <a href="https://www.naturalearthdata.com/" target="_blank" rel="noreferrer">Natural Earth</a>.
       {' '}{t.textures} <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noreferrer">Solar System Scope</a> {t.license} <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>.</p>

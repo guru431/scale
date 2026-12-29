@@ -61,6 +61,12 @@ async function capture(browser, lang, phone) {
       await page.locator('.distance-nav').getByText(en ? 'Oort Cloud' : 'Облако Оорта', { exact: true }).click()
       await expect(page.locator('.zone-name')).toContainText(en ? 'Oort Cloud' : 'Облако Оорта')
       await shoot('oort')
+      await page.locator('.explore').click()
+      for (const [level, name] of [[3, 'galaxy'], [6, 'web']]) {
+        await page.locator('.scene-nav button').nth(level).click()
+        await expect(page.locator('.scene-tag').first()).toBeVisible()
+        await shoot(name)
+      }
       await button(en ? 'History' : 'История').click()
     }
 

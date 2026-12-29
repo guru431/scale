@@ -2,6 +2,7 @@ import { catalogs, keyFor, type Item } from './catalog'
 import { namedBands } from './bands'
 import type { Language } from './language'
 import { periodDates } from './scale'
+import { skyNames, wikiTitles } from './data/spaceWiki'
 
 export type Band = { title: string; short: string; start: number; end: number }
 export type Hit = { item?: Item; band?: Band; rank: number; extra?: string; title: string; key: string }
@@ -31,9 +32,18 @@ function index(item: Item, lang: Language) {
   const values = e ? [item.location !== item.title && item.location, item.date, item.endDate, item.year, item.endYear,
     item.month && item.year + '-' + String(item.month).padStart(2, '0'), categories[item.category].title,
     t[item.topic], item.action && t[item.action], ...(!item.action ? item.wiki : [])] : [kinds[item.kind].title]
+  if (!e) {
+    const { star, deep, minor } = item
+    const con = star?.[2] ?? deep?.[4]
+    if (con) values.push(...skyNames[con])
+    if (star) values.push(star[0] > 0 && 'HIP ' + star[0], star[12] && 'HD ' + star[12], star[13] && 'HR ' + star[13], star[8], star[14])
+    if (deep) values.push(deep[0], deep[0].replace(' ', ''), deep[1] && 'M' + deep[1], deep[1] && 'M ' + deep[1])
+    if (minor) values.push(minor[1], minor[2])
+    if (wikiTitles[item.id]) values.push(...wikiTitles[item.id])
+  }
   const fields = [...values, item.id].filter(Boolean).join('\n')
   const entry = { local: simplify(item.title), foreign: simplify(alias), alias, fields,
-    terms: simplify(fields), description: item.description ? simplify(item.description) : '' }
+    terms: simplify(fields), description: !e && (item.star || item.minor) ? '' : simplify(item.description ?? '') }
   cache[lang].set(item, entry)
   return entry
 }

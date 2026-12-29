@@ -4,11 +4,10 @@ import { historyDomain, frame, position, zoom, ruler, startHistory, DAY_MS, YEAR
 import { catalogs, links, solarDomain, artwork } from './catalog'
 import { photos } from './data/photos'
 import { ORIGIN, periods, periodFor, sceneFor } from './data/periods'
-import { bodies } from './data/solar'
 import { arrange } from './History'
 import { subdivisions } from './bands'
 
-const { chronology, satellites, byId, system, solarViews, related } = catalogs.ru
+const { chronology, satellites, byId, bodies, system, solarViews, related } = catalogs.ru
 const today = Date.UTC(2026, 11, 29)
 const records = chronology(today)
 
@@ -89,17 +88,13 @@ describe('Каталоги', () => {
     expect(bodies.filter(b => b.kind === 'planet')).toHaveLength(8)
     expect(satellites('earth').find(b => b.id === 'moon')!.au * AU_KM).toBeCloseTo(384400, -3)
     expect(system().objects.every(b => !b.parent)).toBe(true)
-    for (const b of bodies) {
+    const invalid = bodies.filter(b => {
       const picture = artwork(b)
-      if (picture) expect(existsSync('public' + picture)).toBe(true)
-      if (photos[b.id]) expect(existsSync('public/photos/' + b.id + '.webp')).toBe(true)
-      expect(b.source).toMatch(/^https:\/\//)
-      if (b.parent) expect(byId.has(b.parent)).toBe(true)
-      if (b.kind === 'moon') expect(b.parent).toBeTruthy()
-      expect(b.au).toBeGreaterThanOrEqual(0)
-      if (b.toAu !== undefined) expect(b.toAu).toBeGreaterThan(b.au)
-      expect(b.toAu ?? b.au).toBeLessThanOrEqual(system(b.parent).domain.max)
-    }
+      return (picture && !existsSync('public' + picture)) || (photos[b.id] && !existsSync('public/photos/' + b.id + '.webp'))
+        || !b.source.startsWith('https://') || b.parent && !byId.has(b.parent) || b.kind === 'moon' && !b.parent
+        || !(b.au >= 0 && (b.toAu ?? b.au) <= system(b.parent).domain.max) || b.toAu !== undefined && b.toAu <= b.au
+    })
+    expect(invalid.map(b => b.id)).toEqual([])
   })
   it('покрывает границы и отдалённые ориентиры', () => {
     for (const id of ['asteroid-belt', 'kuiper-belt', 'heliopause', 'oort-cloud', 'proxima']) {

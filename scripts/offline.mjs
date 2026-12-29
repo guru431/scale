@@ -3,6 +3,18 @@ import { createHash } from 'node:crypto'
 
 const notices = await Promise.all(['react', 'react-dom', 'scheduler', 'lucide-react', '@fontsource-variable/onest'].map(async name =>
   name + '\n\n' + await readFile('node_modules/' + name + '/LICENSE', 'utf8')))
+notices.push(`World Scale — astronomy data
+HYG v4.1 by David Nash / Astronexus · https://github.com/astronexus/HYG-Database
+OpenNGC by Mattia Verga · https://github.com/mattiaverga/OpenNGC
+Adapted catalogues (selected entries and columns, rounded and converted coordinates, matched names)
+CC BY-SA 4.0 · https://creativecommons.org/licenses/by-sa/4.0/
+Minor planet data · NASA/JPL Small-Body Database · https://ssd-api.jpl.nasa.gov/doc/sbdb_query.html
+Wikipedia article titles · Wikimedia contributors · https://dumps.wikimedia.org/
+Planet and sky textures · INOVE / Solar System Scope · https://www.solarsystemscope.com/textures/
+CC BY 4.0 · https://creativecommons.org/licenses/by/4.0/
+
+Hubble Messier images · https://science.nasa.gov/mission/hubble/science/explore-the-night-sky/hubble-messier-catalog/
+` + Object.entries(JSON.parse(await readFile('src/data/hubble.json','utf8'))).map(([m,credit]) => 'M' + m + ' · ' + credit).join('\n'))
 await writeFile('dist/licenses.txt', notices.join('\n\n'))
 
 const files = []

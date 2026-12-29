@@ -5,7 +5,7 @@
 <h1 align="center">World Scale</h1>
 
 <p align="center">
-  <strong>Explore 4.567 billion years of history and the distance from the Sun to Proxima Centauri.</strong><br>
+  <strong>Explore 4.567 billion years of history and distances from the Sun to the observable horizon.</strong><br>
   Follow Galileo’s observations to the orbits of Jupiter’s moons, then take the atlas offline.
 </p>
 
@@ -30,6 +30,7 @@
 - **Compare events in time.** Pick an era, drag the timeline and zoom in with the wheel or two fingers. New cards appear as the interval narrows. Select the central date to enter a calendar day or an age. **Show list** includes events that could not fit on the screen.
 - **Find events on a map.** Choose **Today → Worldwide → Europe → Apply**, then open the list. You can draw your own rectangle or use **Pan** to move the map. Only events with coordinates match a region. Zooming out past 10 million years clears the filter. The map uses modern boundaries and marks fossil discovery sites.
 - **Compare orbits.** In **Distances**, switch from **All planets** to **Heliopause** or **Oort Cloud**. Select Jupiter and choose **Open system** to see its rings and moons. Use **Inner orbits**, **Full system** or **List**. A numbered button reveals nearby objects.
+- **Explore deep space.** In **Distances**, choose **Universe** or use the scale menu at the bottom on mobile. Search for M31, Sirius, NGC 4486 or the Boötes Void. Select **3D** to explore seven scenes. Drag to rotate, scroll or pinch to zoom and select a label to open a card. Try the Oort Cloud cutaway and compare galaxy shapes in the Milky Way scene.
 - **Keep discoveries together.** Press `/`, `Ctrl+K` or `⌘K` to search both scales by name in either language. Bookmark a find and switch **RU / EN** without reloading. The selected date, filters and bookmarks stay in place.
 - **Narrow the timeline.** Under **Filters**, expand any category and select one or more subcategories. Try **Climate → Storms and cyclones** together with **Geology → Volcanoes**. Each event links to Wikipedia in the selected language.
 
@@ -64,6 +65,16 @@ Select any screenshot to open the full PNG. [How to reproduce these views](docs/
     <td align="center" valign="top">
       <a href="docs/screenshots/en/oort.png"><img src="docs/screenshots/en/oort.png" width="100%" alt="Oort Cloud with the scale centred on 55,000 astronomical units"></a><br>
       <strong>Oort Cloud</strong><br>Zoom out until the planetary orbits cluster near the Sun.
+    </td>
+  </tr>
+  <tr>
+    <td align="center" valign="top">
+      <a href="docs/screenshots/en/galaxy.png"><img src="docs/screenshots/en/galaxy.png" width="100%" alt="Three-dimensional Milky Way model with the Sun marked"></a><br>
+      <strong>Milky Way in 3D</strong><br>Rotate the stellar disk edge-on and find the Sun.
+    </td>
+    <td align="center" valign="top">
+      <a href="docs/screenshots/en/web.png"><img src="docs/screenshots/en/web.png" width="100%" alt="A spatial model of galactic filaments and voids"></a><br>
+      <strong>Cosmic web</strong><br>Switch on the cutaway to look inside the voids.
     </td>
   </tr>
   <tr>
@@ -141,7 +152,7 @@ npm exec -- playwright install chromium --only-shell
 ## Data and limits
 
 - **History** covers 23300 events in 49 subcategories from the protoplanetary disk to the device’s local date. Of these, 14625 have map coordinates, 11767 specify a day, 10370 specify a year only, 774 specify a month and 8 have approximate calendar dates. The catalogue includes 377 BCE entries and 218 fossil occurrences dated from individual deposits. [Period boundaries](src/data/periods.ts) follow the [ICS chart, December 2024](https://stratigraphy.org/ICSchart/ChronostratChart2024-12.pdf). Geological dates are approximate. The map uses local [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/) vectors.
-- **Distances** contains 600 entries as of 29 December 2026. These include the Sun, Proxima Centauri, 8 planets, 5 dwarf planets, 486 moons, 60 other minor planets, 9 comets, 5 spacecraft and 25 regions. Planetary and Plutonian moons come from the [JPL catalogue](https://ssd.jpl.nasa.gov/sats/discovery.html), with Earth’s Moon added separately. Small bodies and their moons are a selection.
+- **Distances** contains 60000 entries including 45432 stars, 8 planets, 5 dwarf planets, 486 moons, 10021 other minor planets, 9 comets, 5 spacecraft and 25 regions. It also covers 3943 galaxies, nebulae, clusters, groups, quasars, filaments, a void and the observable horizon. [Catalogue notes](docs/solar.md) cover sources, selection, precision and the limits of the 3D models. For objects without individual Wikipedia articles, cards link to a list or parent system in the selected language and offer a search by designation.
 
 Horizontal position represents an orbital semi-major axis or a characteristic distance. Spacecraft positions use a fixed date. Icon sizes and vertical offsets are illustrative. The display cannot predict where an object is in the sky. The heliosphere, Oort Cloud and Sun’s gravitational sphere of influence have different physical boundaries.
 
@@ -152,6 +163,8 @@ Horizontal position represents an orbital semi-major axis or a characteristic di
 - The [timeline index](src/data/timeline.json) uses [Wikidata](https://www.wikidata.org/) and [Paleobiology Database](https://paleobiodb.org/) occurrence data. Shortened [Russian](public/history/ru) and [English](public/history/en) readings by Wikipedia contributors are licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Each card links to the revision used. Check the original sources for dating and interpretation.
 - Wikimedia Commons images have individual licences. File links, authors and terms appear on the cards and in the [local](src/data/media.json) and [online](public/history/media) image records.
 - [23 NASA images and mosaics](docs/photos.md) are stored in [public/photos](public/photos). The cards link to image records and credit their creators.
+- [85 Hubble images](public/hubble) from [NASA’s Messier catalog](https://science.nasa.gov/mission/hubble/science/explore-the-night-sky/hubble-messier-catalog/) have individual [credits](src/data/hubble.json). Some images show a detail of the object. Model illustrations are labeled separately.
+- The [HYG v4.1](https://github.com/astronexus/HYG-Database) subset by David Nash and [OpenNGC](https://github.com/mattiaverga/OpenNGC) subset by Mattia Verga are adapted through field selection, rounding and coordinate conversion under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 - Planet and star field textures by INOVE come from [Solar System Scope](https://www.solarsystemscope.com/textures/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The renderer projects maps onto spheres and adds lighting, Saturn’s rings and Earth’s clouds. Some maps are schematic. Normal builds use [bundled renders](public/planets). Only run `npm run art:planets` to regenerate them. Missing textures are downloaded.
 - The Onest font, Lucide icons, React and supporting libraries ship locally with licence notices in `dist/licenses.txt`.
 

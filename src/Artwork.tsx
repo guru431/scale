@@ -4,6 +4,8 @@ import { Atom, Bird, BookOpen, CloudRain, Dna, Earth, Eclipse, Fish, Footprints,
 import type { HistoryEvent } from './data/history'
 import { artwork, type Item } from './catalog'
 import { photos } from './data/photos'
+import { hubble } from './data/universe'
+import { Portrait } from './space/Portrait'
 import files from './data/media.json?raw'
 import { useRecord } from './edition'
 import { eventTime } from './scale'
@@ -38,7 +40,7 @@ function Diagram({ event: e }: { event: HistoryEvent }) {
 export function ThumbnailLabel({ item }: {item: Item}) {
   const { t } = useLocale()
   if ('age' in item && !item.image) return null
-  const label = 'age' in item ? item.image ? t.reconstruction : t.diagram : photoGlobe(item) ? t.nasaPhoto : t.diagram
+  const label = 'age' in item ? item.image ? t.reconstruction : t.diagram : photoGlobe(item) || item.deep?.[1] ? t.nasaPhoto : t.diagram
   return <span className="thumb-type" aria-label={label} title={label}>{label === t.nasaPhoto ? 'NASA' : label === t.diagram ? '◇' : '✧'}</span>
 }
 
@@ -63,15 +65,17 @@ export function Artwork({ item, large, enlarge }: { item: Item; large?: boolean;
   const event = 'age' in item
   const photo = event ? undefined : photos[item.id]
   const scene = !event && !photo && artwork(item)
-  const reconstruction = event ? !!item.image : !!scene
+  const messier = !event && item.deep?.[1]
+  const reconstruction = event ? !!item.image : !!scene && !messier
   const path = image?.[0]
   const file = path && path.split('/')[path.startsWith('thumb/') ? 3 : 2]
-  const kind = image ? 'Wikimedia Commons' : photo ? t.nasaPhoto : reconstruction ? t.reconstruction : t.diagram
+  const kind = image ? 'Wikimedia Commons' : messier ? 'Hubble · M' + messier : photo ? t.nasaPhoto : reconstruction ? t.reconstruction : t.diagram
   return <>
     <button className={'detail-art ' + (event ? '' : 'cosmos ') + (large ? 'large' : '')}
       onClick={enlarge} aria-expanded={large} aria-label={kind}>
-      {event ? <EventImage event={item} onReady={setImage} /> : scene ? <img src={scene} alt="" /> :
-        photo ? <img className="nasa" alt={item.title} src={'/photos/' + item.id + '.webp'} /> : <Globe body={item} />}
+      {event ? <EventImage event={item} onReady={setImage} /> : scene ? <img className={messier ? 'nasa' : ''} src={scene} alt={item.title} /> :
+        photo ? <img className="nasa" alt={item.title} src={'/photos/' + item.id + '.webp'} /> :
+        item.kind === 'planet' || item.kind === 'dwarf' || ['sun','moon'].includes(item.id) ? <Globe body={item} /> : <Portrait body={item} />}
       <span className="image-type">{kind}</span>
     </button>
     {file && image && <div className="art-credit">
@@ -83,9 +87,10 @@ export function Artwork({ item, large, enlarge }: { item: Item; large?: boolean;
     </div>}
     {large && !file && <div className="art-credit">
       {photo ? <>{t.processing} {photo[0] === 'PIA19968' && t.enhanced + ' · '}<a href={'https://images.nasa.gov/details/' + photo[0]} target="_blank" rel="noreferrer">{photo[0]} · {photo[1]}</a></>
+        : messier ? <a href={item.source} target="_blank" rel="noreferrer">Hubble · {hubble[messier]}</a>
         : reconstruction ? <>{t.illustration} · ImageGen · {t.brand} · <a target="_blank" rel="noreferrer" href={event ? '/events/' + item.image + '.webp' : scene || undefined}>{t.artFile}</a></>
         : event ? <>{t.symbolic} · {item.lat !== undefined ? 'Natural Earth' : 'Lucide'} / {t.brand}</>
-        : <>{t.symbolic} · Lucide / {t.brand}. {t.textures} <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noreferrer">INOVE · Solar System Scope</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a></>}
+        : <>{t.modelCredit} · {t.brand}. {t.textures} <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noreferrer">INOVE · Solar System Scope</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a></>}
     </div>}
   </>
 }

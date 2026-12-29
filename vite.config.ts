@@ -6,7 +6,12 @@ export default defineConfig({
   build: {
     rolldownOptions: {
       output: {
-        codeSplitting: { groups: [{ name: 'catalog', test: /src[\\/]data[\\/]/ }] },
+        // Keep the large snapshots separately cacheable, also on simultaneous cold starts.
+        codeSplitting: { groups: [
+          { name: 'stars', test: /[\\/]stars\.json/, priority: 2 },
+          { name: 'space-data', test: /[\\/](asteroids|deep|space-wiki)\.json/, priority: 2 },
+          { name: 'catalog', test: /src[\\/]data[\\/]/ },
+        ] },
       },
     },
   },

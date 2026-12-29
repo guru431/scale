@@ -81,7 +81,10 @@ describe('release documentation', () => {
     expect(en).toContain(approximate + ' have approximate calendar dates')
     expect(ru).toContain(approximate + ' указана приблизительная')
     expect(solar).toContain('В каталоге ' + bodies.length)
-    const counts = ['star','planet','dwarf','asteroid','comet','moon','region','probe'].map(k => bodies.filter(b => b.kind === k).length)
+    const kinds = ['star','planet','dwarf','asteroid','comet','moon','region','probe','galaxy','nebula','starCluster',
+      'group','cluster','filament','void','cosmos','quasar','blackHole']
+    expect(new Set(kinds)).toEqual(new Set(Object.keys(catalogs.en.kinds)))
+    const counts = kinds.map(k => bodies.filter(b => b.kind === k).length)
     expect([...solar.matchAll(/^\| [^|]+ \| (\d+) \|/gm)].map(m => Number(m[1]))).toEqual(counts)
     const labels = ['planets', 'dwarf planets', 'other minor planets', 'comets', 'moons', 'regions', 'spacecraft']
     const translated = ['планет', 'карликовых планет', 'других малых планет', 'комет', 'спутников', 'областей', 'аппаратов']
