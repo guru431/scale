@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { createServer } from 'node:http'
-import { readFileSync } from 'node:fs'
+import { readFileSync, statSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import type { AddressInfo } from 'node:net'
 
@@ -54,6 +54,17 @@ test('failed installation, retry and A → B → A with existing clients', async
   const html = readFileSync('dist/index.html','utf8')
   const worker = readFileSync('dist/sw.js','utf8')
   const a = html.match(/scale-[0-9a-f]{16}/)![0], b = 'scale-bbbbbbbbbbbbbbbb'
+  // The other offline tests install the full build. This server repeats the
+  // install with deliberate faults, so keep the app shell and the fault targets.
+  const header = worker.match(/^const cacheName = "[^"]+", hashes = (\{[^\n]+\}), bytes = \d+/)
+  if (!header) throw new Error('Missing build manifest in dist/sw.js')
+  const hashes: Record<string, string> = JSON.parse(header[1])
+  const required = new Set(['/index.html', '/licenses.txt', '/scenes/triassic.webp'])
+  const files = Object.keys(hashes).filter(path => required.has(path) || path.startsWith('/assets/'))
+  const fixtureHashes = Object.fromEntries(files.map(path => [path, hashes[path]]))
+  const bytes = files.reduce((total, path) => total + statSync('dist' + path).size, 0)
+  const fixtureWorker = worker.replace(header[0],
+    `const cacheName = ${JSON.stringify(a)}, hashes = ${JSON.stringify(fixtureHashes)}, bytes = ${bytes}`)
   const hash = (s: string) => createHash('sha256').update(s).digest('hex')
   const types: Record<string,string> = { js: 'application/javascript', css: 'text/css', html: 'text/html', webp: 'image/webp',
     woff2: 'font/woff2', svg: 'image/svg+xml', webmanifest: 'application/manifest+json', png: 'image/png', jpg: 'image/jpeg', json: 'application/json' }
@@ -75,7 +86,7 @@ test('failed installation, retry and A → B → A with existing clients', async
     if (wrongType && name.includes('RegionMap-') && name.endsWith('.js')) res.setHeader('content-type','text/plain')
     res.setHeader('cache-control', 'no-store')
     try {
-      const code = worker.replace(a, version).replace(hash(html),hash(document))
+      const code = fixtureWorker.replace(a, version).replace(hash(html),hash(document))
       res.end(name === '/sw.js' ? broken ? code.replace(/("\/scenes\/triassic.webp":")[a-f0-9]+/, '$1bad') :
         stall ? code.replace('controller.abort(), 20000','controller.abort(), 800') : code :
         name === '/index.html' ? document : readFileSync('dist' + name))
