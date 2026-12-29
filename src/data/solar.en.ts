@@ -200,8 +200,8 @@ const moonFacts: Record<string, string> = {
 const km = new Intl.NumberFormat('en-US', { maximumSignificantDigits: 4 })
 for (const [parent, id, name, axis, , e, year] of moonOrbits) {
   // Named moons use lowercase JPL names as IDs. Provisional designations are language-independent.
-  const title = name.startsWith('S/') ? name : id[0].toUpperCase() + id.slice(1)
-  const planet = texts[parent][0]
+  const title = name.startsWith('S/') ? name : id.charAt(0).toUpperCase() + id.slice(1)
+  const planet = texts[parent]![0]
   const center = parent === 'pluto' ? 'Pluto–Charon barycenter' : 'center of ' + planet
   const orbit = e > 0
     ? `In the elliptical orbit model, its distance from the ${center} ranges from about ${km.format(axis * (1 - e))} to ${km.format(axis * (1 + e))} km.`
@@ -210,6 +210,6 @@ for (const [parent, id, name, axis, , e, year] of moonOrbits) {
 }
 
 export function translateBody(body: SolarObject): SolarObject {
-  const [title, description] = texts[body.id]
+  const [title, description] = texts[body.id]!
   return { ...body, title, description }
 }

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { ArrowRight, ChevronDown, Globe2, CalendarRange, ArrowUpRight, Bookmark, LocateFixed } from 'lucide-react'
 import type { HistoryEvent } from './data/history'
 import { sceneFor, type Period, MA } from './data/periods'
@@ -20,7 +20,7 @@ export function arrange(items: HistoryEvent[], f: Frame, width: number, target?:
   const rankLimit = f.span > 680 * MA ? 1 : f.span > 100 * MA ? 2 : f.span > 15 * MA ? 3 : 4
   const visible = rankLimit === 4 ? items : items.filter(e => e.rank <= rankLimit || -e.age === f.focus || e.endAge === -f.focus || target && keyFor(e) === target)
   const pool = visible.length < slots ? items : visible
-  const cells = new Array<{ e: HistoryEvent; center: number; score: number; x: number } | undefined>(slots)
+  const cells = Array.from({length:slots},():{ e:HistoryEvent; center:number; score:number; x:number } | undefined=>undefined)
   for (const e of pool) {
     const start = clamp(-e.age, f.start, f.end)
     const end = clamp(-(e.endAge ?? e.age), f.start, f.end)
@@ -61,13 +61,13 @@ export function History({ pair, width, view: f, today, change, activePeriod: per
   const nav = useNavigation(f, domain, change, blocked)
   const selected = periods.indexOf(period)
   const divisions = ruler(f, width, today, undefined, lang, period.humanity)
-  const { cards, gap } = arrange(current, f, width, target)
+  const { cards, gap } = useMemo(()=>arrange(current,f,width,target),[current,f.start,f.span,f.focus,width,target])
   const anchored = target ? current.find(e => keyFor(e) === target && intersects(e, f.focus - .5/YEAR, f.focus + .5/YEAR)) : undefined
   const focus = anchored && !anchored.date && (anchored.year || !anchored.endAge) ? eventTime(anchored, lang) :
     (now >= MA && f.span < 1 && !Number.isInteger(now) ? t.pointer + ' · ' : '') + focusDate(now, f.span, today, lang, period.humanity)
   divisions.unit = calendarMode(f, today, period.humanity) ? t.calendar : divisions.unit + ' ' + t.ago
   const scene = period.humanity ? period.image : sceneFor(now)
-  const goTo = (i: number) => periods[i] ? () => jump(periods[i]) : undefined
+  const goTo = (i: number) => periods[i] ? () => jump(periods[i]!) : undefined
   const days = divisions.step * YEAR
   const scaleLabel = divisions.step < 1
     ? number(days, 2, lang) + (lang === 'ru' ? ' дн.' : Math.abs(days - 1) < 1e-8 ? ' day' : ' days')
@@ -80,7 +80,7 @@ export function History({ pair, width, view: f, today, change, activePeriod: per
         <button className="eyebrow" onClick={() => open('periods')} title={t.choosePeriod}>
           <i />{period.era}<ChevronDown />
         </button>
-        <h1 className={period.title.length >= 20 ? 'long' : ''}>{period.title}</h1>
+        <h1 tabIndex={-1} className={period.title.length >= 20 ? 'long' : ''}>{period.title}</h1>
         <div className="dates"><CalendarRange />{periodDates(period, lang)}</div>
         {scene === 'triassic' && <small>{t.lateTriassic}</small>}
         <button className="about" onClick={() => open('period')}>{t.period} <ArrowRight /></button>
@@ -95,7 +95,7 @@ export function History({ pair, width, view: f, today, change, activePeriod: per
         conditions={conditions} go={() => open('go')} count={current.length}
         focus={focus} description={now >= MA && f.span < 1 ? t.datingLimit : undefined} scaleLabel={scaleLabel} showScale={() => open('scale')}>
         <div className="map-wrapper" title={mapTitle}>
-          <button className={'tool map ' + (region ? 'selected' : '')} aria-pressed={!!region}
+          <button className={'tool map ' + (region ? 'selected' : '')} aria-haspopup="dialog"
             aria-label={region ? t[region.label] : t.world} aria-description={mapTitle} onClick={() => open('map')}>
             <Globe2 /><span>{region ? t[region.label] : t.world}</span><ChevronDown />
           </button>
@@ -134,7 +134,7 @@ export function History({ pair, width, view: f, today, change, activePeriod: per
               </div>
               <div className="caption">
                 <div className="when">{eventTime(e, lang)}{e.year && !e.approximate && <small> · {t.dayUnknown}</small>}</div>
-                <h3>{e.action && e.action !== 'datedEvent' && <>{t[e.action]} · </>}{e.title}</h3>
+                <h2>{e.action && e.action !== 'datedEvent' && <>{t[e.action]} · </>}{e.title}</h2>
               </div>
             </button>
           </div>

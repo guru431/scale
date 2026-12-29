@@ -13,6 +13,7 @@ export function Portrait({body}: {body: SolarObject}) {
   const ref = useRef<HTMLCanvasElement>(null)
   useLayoutEffect(()=>{
     const canvas=ref.current!, c=canvas.getContext('2d')!
+    c.reset()
     const rnd=randomSeed(body.id)
     const level=shapes[body.kind]
     if (level) {
@@ -21,7 +22,7 @@ export function Portrait({body}: {body: SolarObject}) {
       const pitch=level==='galaxy' && morphology(body.deep?.[10] ?? '') !== 'elliptical' ? Math.asin(Math.min(1,ratio)) : .3+rnd()*.8
       c.save()
       c.translate(480,270)
-      c.rotate(body.deep?.[9] != null ? (body.deep[9]-90)*Math.PI/180 : (rnd()-.5)*.8)
+      c.rotate(body.deep?.[9] != null ? (90-body.deep[9])*Math.PI/180 : (rnd()-.5)*.8)
       c.translate(-480,-270)
       paint(c,960,540,model,{pitch,yaw:rnd()*tau,zoom:level==='galaxy' ? .92 : 1.15})
       c.restore()
@@ -108,9 +109,9 @@ export function Portrait({body}: {body: SolarObject}) {
     }
     c.closePath()
     c.clip()
-    c.fillStyle=star?color:['#a99580','#958d88','#b7a593','#b4bbcd'][Math.floor(rnd()*4)]
+    c.fillStyle=star?color:['#a99580','#958d88','#b7a593','#b4bbcd'][Math.floor(rnd()*4)]!
     c.fillRect(-200,-200,400,400)
-    for (let j=0;j<12000;j++) {
+    for (let j=0;j<2200;j++) {
       const x=rnd()*364-182,y=rnd()*364-182,r=rnd()**9*8+1
       c.fillStyle=rnd()>.5?'#fffbd834':'#29141324'
       c.beginPath()
@@ -134,6 +135,6 @@ export function Portrait({body}: {body: SolarObject}) {
     light.addColorStop(1,star?'#4b0d3530':'#020412fc')
     c.fillStyle=light
     c.fillRect(-210,-210,420,420)
-  },[body])
+  },[body.id])
   return <canvas ref={ref} className="space-portrait" width={960} height={540} aria-hidden="true" />
 }

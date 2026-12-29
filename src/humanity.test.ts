@@ -14,7 +14,7 @@ describe('Human history', () => {
   it('covers the entire timeline exactly once and preserves the Earth catalogue', () => {
     const view = frame(startHumanity, humanDomain)
     expect(humans).toHaveLength(50_010)
-    expect(humans[0].id).toBe('apes')
+    expect(humans[0]!.id).toBe('apes')
     expect(humans.at(-1)?.title).toBe('Человечество сегодня')
     expect(all.filter(e => !e.humanOnly)).toHaveLength(23_300)
     expect(new Set(all.map(keyFor)).size).toBe(all.length)
@@ -28,14 +28,14 @@ describe('Human history', () => {
   it('keeps calendar boundaries fixed, includes discoveries and searches eras in both languages', () => {
     for (const day of [today, Date.UTC(2031, 0, 1)]) {
       const eras = humanPeriods(day, 'en')
-      expect(eras[0].start).toBe(-humanDomain.min)
+      expect(eras[0]!.start).toBe(-humanDomain.min)
       expect(eras.at(-1)?.end).toBe(0)
       for (const [i, era] of eras.entries()) {
         expect(era.start).toBeGreaterThan(era.end)
         expect(era.end).toBe(eras[i + 1]?.start ?? 0)
         expect(humans.some(e => intersects(e, -era.start, -era.end, true))).toBe(true)
       }
-      const hit = search([], 'Средние века', 'en', false, day)[0]
+      const hit = search([], 'Средние века', 'en', false, day)[0]!
       expect(hit.band?.humanity).toBe(true)
       expect(hit.title).toBe('Middle Ages')
       expect(periodDates(hit.band!, 'en')).toBe('500 – 1500')
@@ -64,6 +64,6 @@ describe('Human history', () => {
     expect(catalogs.en.eventById.get('Q1541')).toMatchObject({era:'BCE', year:106})
     expect(catalogs.en.eventById.get('Q8963')).toMatchObject({year:1571})
     const einstein = humans.find(e => e.id === 'Q937')!
-    expect(search([einstein], 'Альберт Эйнштейн', 'ru')[0].key).toBe('history/Q937')
+    expect(search([einstein], 'Альберт Эйнштейн', 'ru')[0]?.key).toBe('history/Q937')
   })
 })

@@ -199,7 +199,7 @@ test('каталог спутников, полная система, фильт
 })
 
 test('все главные элементы доступны при разных размерах окна', async ({ page }) => {
-  for (const [width, height] of [[320, 640], [375, 667], [390, 844], [512, 820], [768, 1024], [1024, 720], [1366, 768], [1920, 1080]]) {
+  for (const [width, height] of [[320, 640], [375, 667], [390, 844], [512, 820], [768, 1024], [1024, 720], [1366, 768], [1920, 1080]] as const) {
     await page.setViewportSize({ width, height })
     await expect(page.locator('.overview')).toBeInViewport()
     const overlaps = await page.evaluate(() => {

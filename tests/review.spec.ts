@@ -46,7 +46,7 @@ test('startup provides a recovery path for failed entry scripts and index files'
 test('no crossed landscape pins, full selected cell, Back from table and search', async ({page}) => {
   await page.goto('/?lang=ru#micro')
   await expect(page.locator('.micro-pin')).toHaveCount(5)
-  for (const [width,height] of [[568,320],[667,375],[740,360],[320,568]]) {
+  for (const [width,height] of [[568,320],[667,375],[740,360],[320,568]] as const) {
     await page.setViewportSize({width,height})
     await expect.poll(() => page.locator('.micro-pin i,.micro-pin span').evaluateAll(all => all.filter(el => {
       const r = el.getBoundingClientRect()
@@ -116,7 +116,7 @@ test('scene camera, example, current search scope and return to the ruler', asyn
   await button(page,'Сохранить вид').click()
   await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('scale-views-v1')??'[]')[0]?.view.model))
     .toMatchObject({example:'m31',camera:{pitch:.31,zoom:1.35}})
-  await expect(page.locator('.library summary')).toBeVisible()
+  await expect(page.locator('.library > summary')).toBeVisible()
   await page.keyboard.press('Escape')
   await page.goBack()
   await expect(page.locator('.diagram')).toBeVisible()
@@ -185,7 +185,7 @@ test('local dates on another device retain the linked card and allow full backup
   }
   await other.keyboard.press('Escape')
   await button(other,'Закладки').click()
-  await other.locator('.library summary').click()
+  await other.locator('.library > summary').click()
   await other.locator('input[type=file]').setInputFiles({name:'copy.json',mimeType:'application/json',
     buffer:Buffer.from(JSON.stringify({version:2,collections:[],views:[{name:'День',view}]}))})
   await button(other,'Импортировать библиотеку').click()

@@ -55,7 +55,7 @@ export const startSolar = { focus: 1, span: 2.08 }
 
 const eventText = { ...earlyEN, ...lateEN }
 function translateEvent(event: HistoryEvent): HistoryEvent {
-  const [title, description, location] = eventText[event.id]
+  const [title, description, location] = eventText[event.id]!
   return { ...event, title, description, location }
 }
 
@@ -123,7 +123,7 @@ function createCatalog(lang: Language) {
   function system(parent?: string) {
     if (!parent) return { objects: main, domain: solarDomain, initial: startSolar }
     const center = byId.get(parent)!
-    const moons = satellites(parent)
+    const moons = satellites(parent).sort((a,b)=>a.au-b.au)
     const max = Math.max(...moons.map(b => orbitRange(b)?.[1] ?? b.toAu ?? b.au)) * 1.1
     const domain = { min: 0, max, minSpan: Math.min(solarDomain.minSpan, max / 20) }
     const major = moons.filter(b => b.kind === 'moon' && b.rank <= 2)
@@ -143,7 +143,20 @@ function createCatalog(lang: Language) {
   return { lang, t, categories, humanFilters, kinds, solarViews, periods: periodsFor(lang), chronology, eventById, bodies, byId, micro, microById, satellites, system, related }
 }
 
-export const catalogs = { ru: createCatalog('ru'), en: createCatalog('en') }
+function edition() {
+  let ru: ReturnType<typeof createCatalog>, en: ReturnType<typeof createCatalog>
+  return Object.freeze({
+    get ru() { return ru ??= createCatalog('ru') },
+    get en() { return en ??= createCatalog('en') },
+  })
+}
+export let catalogs = edition()
+const listeners = new Set<() => void>()
+export function subscribeCatalog(fn: () => void) {
+  listeners.add(fn)
+  return () => { listeners.delete(fn) }
+}
+export const getCatalogs = () => catalogs
 
 const published = new Set<Scope>(['micro'])
 export function catalogReady(scope: Scope) {
@@ -152,24 +165,22 @@ export function catalogReady(scope: Scope) {
 
 export async function loadCatalog(scope: Scope) {
   if (catalogReady(scope)) return
-  try {
-    await fetchIndexes(scope)
-  } finally {
-    // Publish complete sections even if a different section failed in a global search.
-    const next = (['history','humanity','distances','all'] as const).filter(key => ready(key) && !published.has(key))
-    if (next.length) {
-      try {
-        refreshNames()
-        const ru = createCatalog('ru'), en = createCatalog('en')
-        Object.assign(catalogs, {ru,en})
-        next.forEach(key => published.add(key))
-      } catch (error) {
-        discardUnpublished(published)
-        refreshNames()
-        throw error
-      }
+  const failure=await fetchIndexes(scope).then(()=>null,reason=>({reason}))
+  // Publish complete sections even if a different section failed in a global search.
+  const next = (['history','humanity','distances','all'] as const).filter(key => ready(key) && !published.has(key))
+  if (next.length) {
+    try {
+      refreshNames()
+      catalogs = edition()
+      next.forEach(key => published.add(key))
+      listeners.forEach(fn => fn())
+    } catch (error) {
+      discardUnpublished(published)
+      refreshNames()
+      throw error
     }
   }
+  if(failure) throw failure.reason
 }
 
 export function measure(b: SolarObject) {
@@ -184,7 +195,7 @@ export function measure(b: SolarObject) {
 
 export function orbitRange(b: SolarObject) {
   if (b.eccentricity == null || !['axis', 'barycenter', 'relative'].includes(measure(b))) return
-  return [b.au * (1 - b.eccentricity), b.au * (1 + b.eccentricity)]
+  return [b.au * (1 - b.eccentricity), b.au * (1 + b.eccentricity)] as const
 }
 
 export function compactDistance(au: number, km: boolean, lang: Language) {

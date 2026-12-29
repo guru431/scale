@@ -9,47 +9,25 @@
     <link rel="icon" href="/mark.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/icon-180.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/startup.css" />
     <title>Шкала мира</title>
   </head>
-  <body style="margin:0;background:#080f15">
+  <body>
     <div id="root">
-      <div id="startup" style="color:#e5f4fa;font:18px system-ui;max-width:30em;margin:15vh auto;padding:24px">
+      <div id="startup">
         <img src="/mark.svg" width="56" alt="">
         <p role="status">Шкала мира · World Scale</p>
-        <progress style="accent-color:#65e5cf"></progress>
+        <progress></progress>
         <div>
-          <button hidden style="min-height:44px" onclick="location.reload()">Повторить / Retry</button>
-          <p><a style="color:#65e5cf" href="/#history">Земля / Earth</a> ·
-            <a style="color:#65e5cf" href="/#humanity">Человек / Humanity</a> ·
-            <a style="color:#65e5cf" href="/#micro">Клетка / Cell</a> ·
-            <a style="color:#65e5cf" href="/#distances">Космос / Space</a></p>
+          <button hidden>Повторить / Retry</button>
+          <p><a href="/#history">Земля / Earth</a> ·
+            <a href="/#humanity">Человек / Humanity</a> ·
+            <a href="/#micro">Клетка / Cell</a> ·
+            <a href="/#distances">Космос / Space</a></p>
         </div>
       </div>
     </div>
-    <script>
-      const startup = document.getElementById('startup')
-      const params = new URLSearchParams(location.search)
-      let savedLanguage
-      try { savedLanguage = localStorage.getItem('world-scale-language') } catch {}
-      const language = [params.get('lang'), savedLanguage, ...[params.get('launch') || '', ...navigator.languages]
-        .map(tag => tag.split('-')[0].toLowerCase())].find(tag => tag === 'ru' || tag === 'en') || 'ru'
-      const english = language === 'en'
-      document.documentElement.lang = language
-      document.title = english ? 'World Scale' : 'Шкала мира'
-      for (const link of startup.querySelectorAll('a')) link.search = '?lang=' + language
-      startup.querySelector('p').textContent = english ? 'Loading World Scale…' : 'Загружаем «Шкалу мира»…'
-      function failed() {
-        if (!startup.isConnected) return
-        startup.querySelector('p').textContent = english ? 'Could not load the atlas. Retry or open another section.' : 'Не удалось загрузить атлас. Повторите попытку или откройте другой раздел.'
-        startup.querySelector('progress').hidden = true
-        startup.querySelector('button').hidden = false
-      }
-      window.addEventListener('error', event => {
-        if (event.target instanceof HTMLScriptElement || event.target instanceof HTMLLinkElement && event.target.rel === 'stylesheet' || event.error) failed()
-      }, true)
-      window.addEventListener('unhandledrejection', failed)
-      window.addEventListener('hashchange', () => { if (startup.isConnected) location.reload() })
-    </script>
+    <script src="/startup.js"></script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

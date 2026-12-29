@@ -17,10 +17,16 @@ const stages: [number, string, string][] = [
   [154.8, 'Кимериджский', 'Kimmeridgian'], [149.2, 'Титонский', 'Tithonian'],
 ]
 const tints = ['#7ddac8', '#95bddf', '#c4b1f1', '#b6d790']
-const centuries = 'I II III IV V VI VII VIII IX X XI XII XIII XIV XV XVI XVII XVIII XIX XX XXI'.split(' ')
+function roman(n:number) {
+  let result=''
+  for (const [value,digit] of [[1000,'M'],[900,'CM'],[500,'D'],[400,'CD'],[100,'C'],[90,'XC'],[50,'L'],[40,'XL'],[10,'X'],[9,'IX'],[5,'V'],[4,'IV'],[1,'I']] as const) {
+    while (n>=value) { n-=value; result+=digit }
+  }
+  return result
+}
 
 function centuryName(n: number, lang: Language) {
-  if (lang === 'ru') return (centuries[n - 1] ?? n) + ' век'
+  if (lang === 'ru') return roman(n) + ' век'
   const ending = n >= 11 && n <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'
   return n + ending + ' century'
 }
@@ -40,13 +46,13 @@ function calendarBands(view: Frame, today: number, lang: Language) {
       : year < 1 ? cursor.toLocaleDateString(lang, { timeZone: 'UTC', era: 'short', year: 'numeric', ...(step ? {} : { month: 'long' }) })
       : step === 1 ? year + (lang === 'ru' ? ' год' : '')
       : cursor.toLocaleDateString(lang, { month: 'long', year: 'numeric', timeZone: 'UTC' }).replace(/ г\.$/, '')
-    const title = name[0].toUpperCase() + name.slice(1)
+    const title = name.charAt(0).toUpperCase() + name.slice(1).replace(/ BC$/, ' BCE')
     const index = step ? Math.floor((year - 1) / step) : cursor.getUTCMonth()
     const age = toAge(cursor)
     if (step) cursor.setUTCFullYear(year + step)
     else cursor.setUTCMonth(cursor.getUTCMonth() + 1)
     const end = Math.max(0, toAge(cursor))
-    bands.push({ start: age, end, currentDay: toAge(cursor) < 0, title, short: step === 1 && year > 0 ? String(year) : title, color: tints[(index % 4 + 4) % 4] })
+    bands.push({ start: age, end, currentDay: toAge(cursor) < 0, title, short: step === 1 && year > 0 ? String(year) : title, color: tints[(index % 4 + 4) % 4]! })
   }
   return bands
 }
@@ -62,7 +68,7 @@ export function subdivisions(view: Frame, today: number, lang: Language = 'ru', 
     const start = age * MA
     const { color } = periodFor(start)
     const title = view.span <= 23 * MA && age <= 201.4 && age > 143.1 ? name + (lang === 'ru' ? ' век' : ' Age') : name
-    return { start, end: (rows[i + 1]?.[0] ?? 0) * MA, color: i % 2 ? color : tints[i % 4], title, short: name }
+    return { start, end: (rows[i + 1]?.[0] ?? 0) * MA, color: i % 2 ? color : tints[i % 4]!, title, short: name }
   })
   return [...periods.filter(p => p.end >= 251.902 * MA), ...bands]
 }

@@ -63,7 +63,7 @@ test('cache loss and recovery after reconnecting', async ({ context, page }) => 
   await page.goto('/?lang=ru#humanity')
   await install(page)
   await page.evaluate(async () => {
-    const cache = await caches.open((await caches.keys())[0])
+    const cache = await caches.open(document.querySelector<HTMLMetaElement>('meta[name=build]')!.content)
     await cache.delete('/licenses.txt')
   })
   await context.setOffline(true)
@@ -102,7 +102,7 @@ for (const faults of [true,false]) test(faults ? 'resumes incomplete installatio
   // install with deliberate faults, so keep the app shell and the fault targets.
   const header = worker.match(/^const cacheName = "[^"]+", hashes = (\{[^\n]+\}), bytes = \d+/)
   if (!header) throw new Error('Missing build manifest in dist/sw.js')
-  const hashes: Record<string, string> = JSON.parse(header[1])
+  const hashes: Record<string, string> = JSON.parse(header[1]!)
   const required = new Set(['/index.html', '/licenses.txt', '/scenes/triassic.webp'])
   const files = Object.keys(hashes).filter(path => required.has(path) || path.startsWith('/assets/') &&
     (!path.endsWith('.json') || path.includes('/timeline-')))
@@ -149,7 +149,7 @@ for (const faults of [true,false]) test(faults ? 'resumes incomplete installatio
     if (faults) {
     await expect(page.locator('.offline')).toContainText('Offline mode unavailable')
     await expect(page.locator('.offline')).toContainText('/licenses.txt')
-    await expect.poll(() => page.evaluate(() => caches.keys())).toEqual([a])
+    await expect.poll(() => page.evaluate(() => caches.keys())).toEqual([a,'scale-objects'])
     const staged = await page.evaluate(async a => {
       const cache = await caches.open(a)
       const files = (await cache.keys()).map(req => new URL(req.url).pathname)
@@ -178,7 +178,7 @@ for (const faults of [true,false]) test(faults ? 'resumes incomplete installatio
       await page.evaluate(async () => { await (await navigator.serviceWorker.ready).update() })
       await expect(page.locator('.offline')).toContainText('/scenes/triassic.webp')
       await expect(page.locator('.offline')).toContainText(id)
-      expect(await page.evaluate(async () => (await caches.keys()).sort())).toEqual([a,id,'scale-other-app'].sort())
+      expect(await page.evaluate(async () => (await caches.keys()).sort())).toEqual([a,id,'scale-other-app','scale-objects'].sort())
     }
     return
     }
@@ -202,7 +202,7 @@ for (const faults of [true,false]) test(faults ? 'resumes incomplete installatio
       await expect.poll(async () => {
         for (const sw of context.serviceWorkers()) {
           const names: string[] = await sw.evaluate(() => caches.keys()).catch(() => [])
-          if (names.length === 2 && names.includes('scale-other-app') && names.includes(target)) return true
+          if (names.length === 3 && names.includes('scale-objects') && names.includes('scale-other-app') && names.includes(target)) return true
         }
         return false
       }).toBe(true)

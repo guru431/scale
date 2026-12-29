@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type MouseEvent } from 'react'
-import { clamp, limit, zoom, type Domain, type Frame, type View } from './scale'
+import { useLayoutEffect, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type MouseEvent } from 'react'
+import { frame, clamp, limit, zoom, type Domain, type Frame, type View } from './scale'
 
 export function useWidth() {
   const [width, setWidth] = useState(window.innerWidth)
@@ -21,17 +21,23 @@ export function useNavigation(view: Frame, domain: Domain, change: (v: View) => 
   const points = useRef(new Map<number, Point>())
   const dragged = useRef(false)
   const origin = useRef(0)
+  const vertical=useRef(false)
   const latest = useRef({ view, domain, change })
-  latest.current = { view, domain, change }
+  const pending = useRef(0)
+  latest.current = { view: pending.current ? latest.current.view : view, domain, change }
   const dragFocus = useRef(0)
 
   function go(next: View) {
     const value = limit(next, domain)
-    latest.current.view = { ...latest.current.view, ...value }
-    latest.current.change(value)
+    latest.current.view = frame(value,domain)
+    if (!pending.current) pending.current=requestAnimationFrame(()=>{
+      pending.current=0
+      const {focus,span}=latest.current.view
+      latest.current.change({focus,span})
+    })
   }
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const node = element.current
     if (!node || blocked) return
     let scroll: { time: number; focus: number; span: number } | undefined
@@ -53,7 +59,7 @@ export function useNavigation(view: Frame, domain: Domain, change: (v: View) => 
       }
     }
     const key = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.isComposing) return
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.isComposing) return
       const { view: f, domain: d } = latest.current
       scroll = undefined
       const inc = f.span * (e.shiftKey ? 0.5 : 0.1)
@@ -73,6 +79,8 @@ export function useNavigation(view: Frame, domain: Domain, change: (v: View) => 
     return () => {
       node.removeEventListener('wheel', wheel)
       window.removeEventListener('keydown', key)
+      cancelAnimationFrame(pending.current)
+      pending.current=0
       points.current.clear()
     }
   }, [blocked, domain.min, domain.max, domain.minSpan])
@@ -82,6 +90,7 @@ export function useNavigation(view: Frame, domain: Domain, change: (v: View) => 
     const active = points.current
     if (!active.size) {
       dragged.current = false
+      vertical.current=false
       origin.current = e.clientX
       dragFocus.current = latest.current.view.focus
     }
@@ -97,6 +106,13 @@ export function useNavigation(view: Frame, domain: Domain, change: (v: View) => 
     if (!prev) return
     const f = latest.current.view
     const other = [...active.entries()].find(([id]) => id !== e.pointerId)?.[1]
+    if(!other && e.pointerType==='touch' && document.documentElement.scrollHeight>innerHeight &&
+      (vertical.current || !dragged.current && Math.abs(e.clientY-prev.y)>Math.max(3,Math.abs(e.clientX-prev.x)))) {
+      vertical.current=dragged.current=true
+      window.scrollBy(0,prev.y-e.clientY)
+      active.set(e.pointerId,{x:e.clientX,y:e.clientY})
+      return
+    }
     if (!dragged.current && !other && Math.abs(e.clientX - origin.current) < 4) return
     if (!dragged.current) e.currentTarget.setPointerCapture(e.pointerId)
     dragged.current = true

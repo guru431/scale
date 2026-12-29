@@ -1,6 +1,6 @@
-import { useMemo, useRef, useState, type CSSProperties, type ReactNode, type PointerEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type PointerEvent } from 'react'
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, List, Minus, Plus, RotateCcw, SlidersHorizontal } from 'lucide-react'
-import { number, years, periodDates, clamp, intersects, position, zoom, type Domain, type Frame, type Ticks, type View } from './scale'
+import { lowerBound,logAxis,number, years, periodDates, clamp, intersects, position, zoom, type Domain, type Frame, type Ticks, type View } from './scale'
 import type { HistoryEvent } from './data/history'
 import type { Period } from './data/periods'
 import { keyFor } from './catalog'
@@ -45,7 +45,7 @@ export function Toolbar({ view, domain, change, reset, showFilters, showList, sh
   const { t } = useLocale()
   return <div className="tools" data-controls>
     <div className="left-tools">
-      <button className={'tool filter ' + (filtered ? 'selected' : '')} aria-label={t.filters} aria-pressed={filtered} aria-description={conditions} onClick={showFilters}>
+      <button className={'tool filter ' + (filtered ? 'selected' : '')} aria-label={t.filters} aria-haspopup="dialog" aria-description={conditions} onClick={showFilters}>
         <SlidersHorizontal /><span>{t.filters}</span>{filtered && <i className="lit" />}
       </button>
       {children}
@@ -80,7 +80,7 @@ export function Ruler({ view, divisions, change, pair }: { pair?:PairMarks; view
     }
   }
   if (pair?.length === 2 && pair.every(point => point.at >= view.start && point.at <= view.end)) {
-    const [left,right] = pair.map(p => position(p.at,view)*100)
+    const [left,right] = pair.map(p => position(p.at,view)*100) as [number,number]
     return <div className="ruler paired">
       <i style={{left:left+'%',width:(right-left)+'%'}} />
       {pair.map(({title,label},i) => <span key={i} style={{left:(i ? right : left)+'%'}}>
@@ -118,72 +118,94 @@ export function Overview({ period, periods, view, domain: full, change, onStart,
   const domain = mode === 'period' ? { ...full, min: -period.start, max: -period.end } :
     mode === 'recent' ? { ...full, min: -500 } : full
   const range = domain.max - domain.min
-  const p = clamp((view.start - domain.min) / range * 100, 0, 100)
-  const w = clamp((view.end - domain.min) / range * 100, 0, 100) - p
+  const log=mode==='log'
+  const axis=logAxis(range,1)
+  const fraction=(v:number)=>log ? 1-axis.at(-v) : (v-domain.min)/range
+  const toAge=(x:number)=>log ? -axis.value(1-x) : domain.min+x*range
+  const p=clamp(fraction(view.start)*100,0,100)
+  const w=clamp(fraction(view.end)*100,0,100)-p
+  const [loupe,lift]=useState(false)
+  useEffect(()=>{
+    if(!bar) return
+    const key=(e:KeyboardEvent)=>{if(e.key==='Escape') selectBar(undefined)}
+    window.addEventListener('keydown',key)
+    return ()=>window.removeEventListener('keydown',key)
+  },[bar])
+  useEffect(()=>{
+    if(bar && Math.abs(bar.start-view.start)>Math.max(.00001,bar.width*1e-8)) selectBar(undefined)
+  },[view.start,view.end])
   const drag = useRef({ mode: 'seek', x: 0, initial: view, moved: false })
-  const bins = window.innerWidth <= 700 ? 8 : 20
-  const bin = range / bins
+  const bins = clamp(Math.floor((window.innerWidth*.72-126)/26),4,window.innerWidth<=700?8:20)
+  const edge=(i:number)=>toAge(i/bins)
   const counts = useMemo(() => Array.from({ length: bins }, (_, i) => {
-    const start = domain.min + i * bin
+    const start = edge(i), end=edge(i+1)
     let count = 0
-    for (const e of items) if (intersects(e, start, start + bin)) count++
+    for (const e of items) if (intersects(e,start,end)) count++
     return count
-  }), [items, bins, bin, domain.min])
+  }), [items,bins,range,domain.min,log])
   const max = Math.max(1, ...counts)
   const points = useMemo(() => items.filter(e => intersects(e, domain.min, domain.max, mode === 'period')).map(item => ({
     item, at: clamp(item.year ? -(item.age + item.endAge!) / 2 : -item.age, domain.min, domain.max),
   })).sort((a,b) => a.at - b.at), [items, mode, domain.min, domain.max])
-  const index = target ? points.findIndex(p => keyFor(p.item) === target) : -1
-  let before = index - 1
-  if (index < 0) {
-    before = points.length - 1
-    while (before >= 0 && points[before].at >= view.focus) before--
-  }
+  const indices=useMemo(()=>new Map(points.map((p,i)=>[keyFor(p.item),i])),[points])
+  const index=target ? indices.get(target)??-1 : -1
+  const before=index>=0 ? index-1 : lowerBound(points.length,i=>points[i]!.at<view.focus)-1
   const prev = points[before]
-  const next = index >= 0 ? points[index + 1] : points.find(p => p.at > view.focus)
+  const next = index >= 0 ? points[index + 1] : points[lowerBound(points.length,i=>points[i]!.at<=view.focus)]
   const visit = (point: typeof prev | undefined) => {
     if (!point) return
     moveTo({ focus: point.at, span: Math.min(view.span, range) }, point.item)
     select(point.item)
   }
-  const visibleWidth = (p: Period) => Math.max(0, Math.min(domain.max, -p.end) - Math.max(domain.min, -p.start)) / range * 100
+  const visibleWidth = (p: Period) => Math.max(0, fraction(Math.min(domain.max,-p.end))-fraction(Math.max(domain.min,-p.start))) * 100
   const seek = (e: PointerEvent<HTMLDivElement>) => {
     const { left, width } = e.currentTarget.getBoundingClientRect()
     const { initial, mode, x } = drag.current
     if (mode === 'move' && !drag.current.moved && Math.abs(e.clientX - x) < 4) return
     drag.current.moved = true
-    const delta = (e.clientX - x) / width * range
+    const delta=(v:number)=>toAge(clamp(fraction(v)+(e.clientX-x)/width,0,1))-v
     if (mode === 'left' || mode === 'right') {
-      const start = mode === 'left' ? clamp(initial.start + delta, domain.min, initial.end - domain.minSpan) : initial.start
-      const end = mode === 'right' ? clamp(initial.end + delta, initial.start + domain.minSpan, domain.max) : initial.end
+      const start = mode === 'left' ? clamp(initial.start + delta(initial.start), domain.min, initial.end - domain.minSpan) : initial.start
+      const end = mode === 'right' ? clamp(initial.end + delta(initial.end), initial.start + domain.minSpan, domain.max) : initial.end
       change({ focus: (start + end) / 2, span: end - start })
     } else {
-      const focus = mode === 'move' ? initial.focus + delta : domain.min + (e.clientX - left) / width * range
-      change({ focus: clamp(focus, domain.min, domain.max), span: view.span })
+      const focus = mode === 'move' ? initial.focus+delta(initial.focus) : toAge(clamp((e.clientX-left)/width,0,1))
+      change({ focus: clamp(focus, domain.min, domain.max), span: log && mode==='seek'?Math.max(1,-focus*.8):view.span })
     }
   }
   return <footer className="overview" data-controls>
     <div className="overview-actions">
       <select aria-label={t.density} value={mode} onChange={e => { selectBar(undefined); setMode(e.target.value) }}>
-        <option value="full">{bins === 8 ? t.full : period.humanity ? t.allHumanity : t.fullHistory}</option>
-        <option value="period">{bins === 8 ? period.short : t.currentPeriod}</option>
-        <option value="recent">{bins === 8 ? t.recent : t.centuries}</option>
+        <option value="full">{bins <= 8 ? t.full : period.humanity ? t.allHumanity : t.fullHistory}</option>
+        <option value="log">{t.logMode}</option>
+        <option value="period">{bins <= 8 ? period.short : t.currentPeriod}</option>
+        <option value="recent">{bins <= 8 ? t.recent : t.centuries}</option>
       </select>
       <IconButton label={t.previousEvent} disabled={!prev} action={() => visit(prev)}><ChevronLeft /></IconButton>
       <div className="density">{counts.map((n, i) =>
         <button key={i} style={{'--share': (100 * n / max) + '%'} as CSSProperties}
-          title={Math.abs(domain.min + i * bin).toLocaleString(lang) + ' – ' + Math.abs(domain.min + (i + 1) * bin).toLocaleString(lang) + ' · ' + t.yearsAgo + ' · ' + n}
+          aria-label={Math.abs(edge(i)).toLocaleString(lang)+' – '+Math.abs(edge(i+1)).toLocaleString(lang)+' · '+t.yearsAgo+' · '+n}
           onClick={() => {
-            selectBar({start:domain.min+i*bin,width:bin,split:false})
-            windowChange({focus:domain.min+(i+.5)*bin,span:bin})
+            selectBar({start:edge(i),width:edge(i+1)-edge(i),split:false})
+            windowChange({focus:(edge(i)+edge(i+1))/2,span:edge(i+1)-edge(i)})
           }}>
-          {n && n >= 1000 && window.innerWidth < 960 ? Math.round(n / 1000) + 'k' : n || '·'}
+          {n && n >= 1000 && window.innerWidth < 960 ? Math.round(n / 1000) + (lang==='ru'?'т':'k') : n || '·'}
         </button>)}</div>
       <IconButton label={t.nextEvent} disabled={!next} action={() => visit(next)}><ChevronRight /></IconButton>
     </div>
     {bar && <BarDetails bar={bar} selectBar={selectBar} items={items} change={windowChange} />}
     <button onClick={onStart} title={t.firstTitle}><ChevronsLeft />{t.first}</button>
-    <div className="scrubber" onPointerDown={e => {
+    {loupe && <output className="loupe">{focus} · {counts[clamp(Math.floor(fraction(view.focus)*bins),0,bins-1)]}</output>}
+    <div className="scrubber" onKeyDown={e=>{
+      const at=clamp(fraction(view.focus),0,1)
+      const delta=e.shiftKey ? .1 : .01
+      const x=({ArrowLeft:at-delta, ArrowDown:at-delta,ArrowUp:at+delta, ArrowRight:at+delta,Home:0,End:1,PageUp:at+.1,PageDown:at-.1} as Record<string,number>)[e.key]
+      if(x===undefined) return
+      e.preventDefault()
+      e.stopPropagation()
+      change({focus:toAge(clamp(x,0,1)),span:view.span})
+    }} onLostPointerCapture={()=>lift(false)} onPointerDown={e => {
+      lift(e.pointerType==='touch')
       const mode = (e.target as HTMLElement).dataset.drag ?? 'seek'
       drag.current = { mode, x: e.clientX, initial: view, moved: false }
       e.currentTarget.setPointerCapture(e.pointerId)
@@ -195,8 +217,8 @@ export function Overview({ period, periods, view, domain: full, change, onStart,
           seek(e)
         }
       }}
-      role="slider" aria-label={t.fullTimeline} aria-valuetext={focus} aria-valuemin={full.min} aria-valuemax={full.max}
-      aria-valuenow={view.focus} tabIndex={0}>
+      role="slider" aria-label={t.fullTimeline} aria-valuetext={focus} aria-valuemin={domain.min} aria-valuemax={domain.max}
+      aria-valuenow={clamp(view.focus,domain.min,domain.max)} tabIndex={0}>
       <div className="ages">{periods.map((period, i) => <span key={period.title}
         style={{ ...colorVar(period.color), width: visibleWidth(period) + '%' }}>
         {i < 3 && period.short}</span>)}</div>

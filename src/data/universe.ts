@@ -87,8 +87,8 @@ const structures: Record<string, string[]> = {
 }
 
 export function morphology(code: string) {
-  return /^E/.test(code) ? 'elliptical' : /^S(A|B|AB)?0/.test(code) ? 'lens' : /^SB/.test(code) ? 'barred' :
-    /^S/.test(code) ? 'spiral' : 'G'
+  return code.startsWith('E') ? 'elliptical' : /^S(A|B|AB)?0/.test(code) ? 'lens' : code.startsWith('SB') ? 'barred' :
+    code.startsWith('S') ? 'spiral' : 'G'
 }
 
 function deepBody(row: Deep, i: number): SolarObject {
@@ -98,14 +98,14 @@ function deepBody(row: Deep, i: number): SolarObject {
   const kind: SolarKind = type === 'G' ? 'galaxy' : ['GCl','OCl','*Ass'].includes(type) ? 'starCluster' : 'nebula'
   const title = messierNames[m]?.[i] ?? (m ? 'M' + m : cat)
   const profile = observations[m] ?? structures[type === 'G' ? morphology(code) : type] ?? structures.Neb
-  const sky = skyNames[con][i]
-  const size = major && figures[i].format(major / 60 * Math.PI / 180 * au / LY / (ly ? 1 : 1 + z!))
+  const sky = skyNames[con]?.[i]??con
+  const size = major && figures[i]!.format(major / 60 * Math.PI / 180 * au / LY / (ly ? 1 : 1 + z!))
   const span = !size ? '' : i ? ' Its long axis spans roughly ' + size + ' light-years at this distance.'
     : ' При таком расстоянии видимая длинная ось соответствует примерно ' + size + ' св. лет.'
   return {
     id, title, kind, au, deep: row, marker: ly ? undefined : 'comoving', redshift: ly ? undefined : z!,
     rank: [1,13,31,33,42,45,51,81,87,104].includes(m) ? 1 : m ? 2 : 4,
-    description: profile[i] + ' ' + (i ? 'Look toward ' + sky + ' for ' : 'В направлении созвездия ' + sky + ' объект обозначен как ') +
+    description: (profile?.[i]??'') + ' ' + (i ? 'Look toward ' + sky + ' for ' : 'В направлении созвездия ' + sky + ' объект обозначен как ') +
       (m ? 'M' + m + ' (' + cat + ')' : cat) + '.' + span,
     source: m ? 'https://science.nasa.gov/mission/hubble/science/explore-the-night-sky/hubble-messier-catalog/messier-' + m + '/' : openNGC,
   }
@@ -128,14 +128,14 @@ class CatalogStar implements SolarObject {
     const [hip, name, , , , pc, mag] = row
     this.id = hip < 0 ? 'hyg-' + -hip : 'hip-' + hip
     const local = name && !i && wikiTitles[this.id]?.[0].replace(/ \(.*\)$/, '')
-    this.title = local || name || 'HIP ' + hip
+    this.title = local || name || (hip>0?'HIP '+hip:'HYG '+-hip)
     this.au = pc * PC
     this.rank = name && (mag < 1.5 || pc < 2.5) ? 1 : name ? 2 : mag < 4 ? 3 : 4
   }
 
   get description() {
     const [, , con, , , pc, , absolute, spectral] = this.star
-    const i = this.#i, n = figures[i], sky = skyNames[con][i]
+    const i = this.#i, n = figures[i]!, sky = skyNames[con]?.[i]??con
     const ratio = n.format(10 ** ((4.83 - absolute) * .4))
     const type = spectral.replace(/\.{2,}$/, '')
     const intro = starNotes[this.star[0]]?.[i]
@@ -174,10 +174,10 @@ class CatalogMinor implements SolarObject {
 
   get description() {
     const [, , family, au, e] = this.minor
-    const i = this.#i, fmt = figures[i]
+    const i = this.#i, fmt = figures[i]!
     const min = fmt.format(au * (1 - e)), max = fmt.format(au * (1 + e))
     const ratio = fmt.format(((1 + e) / (1 - e)) ** 2)
-    return populations[family][i] + ' (' + family + '). ' + (i
+    return (populations[family]?.[i]??family) + ' (' + family + '). ' + (i
       ? 'Over one revolution its distance from the Sun ranges from ' + min + ' to ' + max + ' AU. At perihelion it receives about ' + ratio + ' times as much sunlight per unit area as at aphelion.'
       : 'За оборот расстояние от Солнца меняется от ' + min + ' до ' + max + ' а.е. Отношение потоков солнечного света в перигелии и афелии составляет примерно ' + ratio + '.')
   }

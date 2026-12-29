@@ -31,10 +31,14 @@ export async function publishArt(render) {
     }
   } catch (error) {
     safeToClean = false
+    const failures = [error]
     for (const { dest, saved } of replaced.reverse()) {
-      if (saved) await copyFile(saved, dest)
-      else await unlink(dest)
+      try {
+        if (saved) await copyFile(saved, dest)
+        else await unlink(dest)
+      } catch (rollback) { failures.push(rollback) }
     }
+    if (failures.length > 1) throw new AggregateError(failures, 'Recovery files kept in ' + originals)
     safeToClean = true
     throw error
   } finally {

@@ -48,7 +48,7 @@
 .cluster:hover { background: #1c514f }
 .space-empty { position: absolute; top: 50%; left: 50%; width: 320px; transform: translate(-50%, -50%); height: auto; background: #08111ce3; border-radius: 10px }
 .space-empty button { color: var(--mint) }
-.distance-nav { display: flex; align-items: center; justify-content: center; padding: clamp(16px, 3dvh, 32px) var(--edge); border-top: 1px solid var(--line); gap: 15px; background: #0a121b; cursor: default }
+.distance-nav { display: flex; align-items: center; justify-content: center; padding:clamp(16px,3dvh,32px) var(--edge) max(clamp(16px,3dvh,32px),env(safe-area-inset-bottom)); border-top: 1px solid var(--line); gap: 15px; background: #0a121b; cursor: default }
 .distance-nav nav { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center }
 .distance-nav nav button { color: #b7c6d3; font-weight: 460; line-height: 1.2; min-height: 39px; padding-inline: clamp(13px, 1.25vw, 22px); border-radius: 20px; background: #ffffff05; border: 1px solid var(--line) }
 .distance-nav nav button:hover { background: #ffffff12 }

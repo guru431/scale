@@ -130,7 +130,7 @@ export const elements = rows.map(([symbol, ru, en, shells], index) => {
   const period = ends.findIndex(end => z <= end) + 1
   const position = z - (ends[period - 2] ?? 0)
   const series = period >= 6 && position >= 3 && position <= 17
-  const column = series || position === 1 || (position === 2 && period > 1) ? position : 18 - (ends[period - 1] - z)
+  const column = series || position === 1 || (position === 2 && period > 1) ? position : 18 - (ends[period - 1]! - z)
   const row = series ? period + 2 : period
   const block = series ? 'f' : column < 3 || z === 2 ? 's' : column < 13 ? 'd' : 'p'
   const ruWiki = ['B', 'Ti', 'Ta', 'U'].includes(symbol) ? ru + ' (элемент)' : ru

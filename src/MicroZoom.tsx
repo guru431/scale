@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { ViewActions, type Library, type StudyState } from './library'
+import { memo, useEffect, useRef, useState } from 'react'
 import { Minus, Plus } from 'lucide-react'
 import { clamp } from './scale'
 import { useLocale } from './locale'
@@ -28,9 +29,26 @@ export function physicalLength(nm:number,lang:Language) {
 
 function seq(count:number) { return Array.from({length:count},(_,i)=>i) }
 
+export function OpticalGradients(){
+  return <defs>
+    {optics.slice(0,2).map(s=><radialGradient id={'shell-'+s.id} key={s.id}>
+      <stop stopColor={s.color} stopOpacity=".06"/><stop offset=".94" stopColor={s.color} stopOpacity=".34"/>
+      <stop offset="1" stopColor={s.color} stopOpacity=".9"/>
+    </radialGradient>)}
+    {Object.entries({peach:'#ffbd6d',blue:'#73b9ff',coral:'#ff7258',lavender:'#b298ff',mint:'#56deaa'}).map(([key,color])=>
+      <radialGradient key={key} id={key} cx=".35" cy=".29" r=".74">
+        <stop stopColor="#fff"/><stop offset=".45" stopColor={color}/><stop offset="1" stopColor="#19253b"/>
+      </radialGradient>)}
+    {['electron','charge'].map((key,i)=><radialGradient key={key} id={key+'-cloud'}>
+      <stop stopColor="white" stopOpacity=".9"/><stop offset=".25" stopColor={i?'#ff697d':'#659aff'} stopOpacity=".7"/>
+      <stop offset="1" stopColor={i?'#ff7450':'#347cef'} stopOpacity=".02"/>
+    </radialGradient>)}
+  </defs>
+}
+
 // Each glyph is drawn around the optical axis. 100 units equals the indicated
 // diameter (chromatid width or O–H bond length for those two examples).
-function Structure({id}:{id:string}) {
+export const Structure=memo(function Structure({id}:{id:string}) {
   if (id==='cell' || id==='nucleus') return <>
     <circle r="50" fill={'url(#shell-'+id+')'} stroke="currentColor" strokeWidth="1.2"/>
     <circle r="47" fill="none" stroke="currentColor" strokeWidth=".25" strokeDasharray=".5 .7"/>
@@ -84,23 +102,27 @@ function Structure({id}:{id:string}) {
       r="14" fill={i%2?'url(#coral)':'url(#blue)'}/>)}
   </>
   return <circle r="50" fill="url(#charge-cloud)" stroke="currentColor" strokeWidth=".7" strokeDasharray="2 2"/>
+})
+
+export function scaleBar(field:number) {
+  const power=10**Math.floor(Math.log10(field/4))
+  return ([5,2,1].find(n=>n*power<=field/4*(1+1e-12))??.5)*power
 }
 
-export function MicroZoom({id,visit}:{id:string; visit:(id:string)=>void}) {
+export function MicroZoom({id,visit,library,state}:{id:string; library:Library; state?:StudyState; visit:(id:string)=>void}) {
   const {t,lang,microById}=useLocale()
-  const [zoom,set]=useState(steps[Math.max(0,optics.findIndex(s=>s.id===id))])
-  const [symbolic,showSymbolic]=useState(id==='quarks')
+  const [zoom,set]=useState(state?.key==='microZoom'?state.zoom:steps[Math.max(0,optics.findIndex(s=>s.id===id))]!)
+  const [symbolic,showSymbolic]=useState(state?.key==='microZoom'?state.symbolic:id==='quarks')
   const surface=useRef<SVGSVGElement>(null)
   const pointers=useRef(new Map<number,{x:number;y:number}>())
   const field=fieldAt(zoom)
-  const index=steps.reduce((best,n,i)=>Math.abs(n-zoom)<Math.abs(steps[best]-zoom)?i:best,0)
-  const current=optics[index]
+  const index=steps.reduce((best,n,i)=>Math.abs(n-zoom)<Math.abs(steps[best]!-zoom)?i:best,0)
+  const current=optics[index]!
   const previous=optics[index-1]
   const topic=microById.get(symbolic?'quarks':current.id)!
   const gap=field<.055 && field>.00012
   const side=previous ? 96*field/previous.field : 0
-  const power=10**Math.floor(Math.log10(field/4))
-  const bar=[5,2,1].find(n=>n*power<=field/4)!*power
+  const bar=scaleBar(field)
   function move(delta:number) {
     showSymbolic(false)
     set(z=>clamp(z+delta,0,end))
@@ -126,20 +148,7 @@ export function MicroZoom({id,visit}:{id:string; visit:(id:string)=>void}) {
           move(other ? Math.log10(distance(next)/distance(before)) : (before.y-next.y)/115)
           pointers.current.set(e.pointerId,next)
         }}>
-        <defs>
-          {optics.slice(0,2).map(s=><radialGradient id={'shell-'+s.id} key={s.id}>
-            <stop stopColor={s.color} stopOpacity=".06"/><stop offset=".94" stopColor={s.color} stopOpacity=".34"/>
-            <stop offset="1" stopColor={s.color} stopOpacity=".9"/>
-          </radialGradient>)}
-          {Object.entries({peach:'#ffbd6d',blue:'#73b9ff',coral:'#ff7258',lavender:'#b298ff',mint:'#56deaa'}).map(([key,color])=>
-            <radialGradient key={key} id={key} cx=".35" cy=".29" r=".74">
-              <stop stopColor="#fff"/><stop offset=".45" stopColor={color}/><stop offset="1" stopColor="#19253b"/>
-            </radialGradient>)}
-          {['electron','charge'].map((key,i)=><radialGradient key={key} id={key+'-cloud'}>
-            <stop stopColor="white" stopOpacity=".9"/><stop offset=".25" stopColor={i?'#ff697d':'#659aff'} stopOpacity=".7"/>
-            <stop offset="1" stopColor={i?'#ff7450':'#347cef'} stopOpacity=".02"/>
-          </radialGradient>)}
-        </defs>
+        <OpticalGradients/>
         {symbolic ? <g>
           <path d="M0 -87 L-85 58 H85 Z" fill="none" stroke="#65e5c2" strokeWidth="7" strokeDasharray="1 6"/>
           {['u','d','u'].map((letter,i)=><g key={i} transform={'translate('+[0,-85,85][i]+' '+(i?58:-87)+')'}>
@@ -150,9 +159,9 @@ export function MicroZoom({id,visit}:{id:string; visit:(id:string)=>void}) {
           {optics.map((o,i)=>{
             const size=o.size/field*640
             if (size<.22 || size>2600) return null
-            const progress=zoom<steps[i] ? (steps[i]-zoom)/(steps[i]-steps[i-1]) :
-              i===steps.length-1 ? 0 : (zoom-steps[i])/(steps[i+1]-steps[i])
-            const base=o.id==='nucleus' && zoom<steps[i] || o.id==='proton' && index===i-1 ? .85 : 0
+            const progress=zoom<steps[i]! ? (steps[i]!-zoom)/(steps[i]!-steps[i-1]!) :
+              i===steps.length-1 ? 0 : (zoom-steps[i]!)/(steps[i+1]!-steps[i]!)
+            const base=o.id==='nucleus' && zoom<steps[i]! || o.id==='proton' && index===i-1 ? .85 : 0
             const opacity=Math.max(base,clamp((1-progress)*1.45,0,1))
             if (!opacity) return null
             return <g key={o.id} transform={'scale('+size/100+')'} color={o.color}
@@ -170,7 +179,7 @@ export function MicroZoom({id,visit}:{id:string; visit:(id:string)=>void}) {
         <strong className="optic-power">×{(10**zoom).toLocaleString(lang,{maximumSignificantDigits:3})}</strong>
         <span className="optic-ruler" aria-label={t.referenceScale} style={{width:100*bar/field+'%'}}>{physicalLength(bar,lang)}</span>
         {previous && <button className="optic-overview" aria-label={t.microPrevious+' · '+microById.get(previous.id)!.title}
-          onClick={()=>set(steps[index-1])}>
+          onClick={()=>set(steps[index-1]!)}>
           <img alt="" src={microById.get(previous.id)!.image}/>
           <i style={{width:Math.max(2,side)+'%'}}/>
         </button>}
@@ -184,7 +193,7 @@ export function MicroZoom({id,visit}:{id:string; visit:(id:string)=>void}) {
       <strong>{t.microWidth} · {physicalLength(field,lang)}</strong>
     </div>}
     <div className="quick">
-      {optics.map((s,i)=><button key={s.id} aria-pressed={!symbolic && i===index} onClick={()=>{set(steps[i]);showSymbolic(false)}}>
+      {optics.map((s,i)=><button key={s.id} aria-pressed={!symbolic && i===index} onClick={()=>{set(steps[i]!);showSymbolic(false)}}>
         {microById.get(s.id)!.title}</button>)}
       <button aria-pressed={symbolic} onClick={()=>{set(end);showSymbolic(!symbolic)}}>{symbolic?t.microBackScale:t.microQuarks}</button>
     </div>
@@ -195,6 +204,11 @@ export function MicroZoom({id,visit}:{id:string; visit:(id:string)=>void}) {
       <button onClick={()=>visit(topic.id)}>{t.goTopic} ↗</button>
       <a target="_blank" rel="noreferrer" href={!symbolic && 'source' in current?current.source:topic.source}>{t.source} ↗</a>
     </div>
+    {!symbolic && <p>{lang==='ru'?'Если протон имеет диаметр 1 см, ширина поля':'With a 1 cm proton, field width'} ≈ {(field/.00000168*.01).toLocaleString(lang,{maximumSignificantDigits:3})} {t.metresUnit}</p>}
+    <ViewActions library={library} view={{section:'micro',target:'micro/'+topic.id,study:{key:'microZoom',zoom,symbolic}}}/>
+    <details><summary>{t.dataTable}</summary><table><caption>{t.microWidth}</caption><tbody>
+      {optics.map(o=><tr key={o.id}><th>{microById.get(o.id)?.title}</th><td>{physicalLength(o.field,lang)}</td></tr>)}
+    </tbody></table></details>
     <small>{t.microZoomHint}</small>
   </div>
 }

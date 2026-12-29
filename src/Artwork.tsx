@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import { Atom, Bird, BookOpen, CloudRain, Dna, Earth, Eclipse, Fish, Footprints, Landmark, Leaf, Mountain, Newspaper, Orbit, Palette, PawPrint, UserRound,
   Plane, Rocket, Satellite, Shell, Snowflake, Telescope, TreePine, Waves, Wind } from 'lucide-react'
 import type { HistoryEvent } from './data/history'
@@ -48,7 +48,19 @@ export function ThumbnailLabel({ item }: {item: Item}) {
 
 export function EventImage({ event, onReady }: { event: HistoryEvent; onReady?: (photo: Picture) => void }) {
   const [loaded, setLoaded] = useState(false)
-  const { record } = useRecord<Picture>('media', event.action && !event.humanOnly && !media[event.id] ? event : undefined)
+  const marker = useRef<HTMLSpanElement>(null)
+  const [visible, setVisible] = useState(false)
+  const remote = event.action && !event.humanOnly && !event.image && !media[event.id] && !onReady
+  useEffect(() => {
+    if (!remote || visible || !marker.current) return
+    const observer = new IntersectionObserver(rows => {
+      if (rows.some(row => row.isIntersecting)) setVisible(true)
+    })
+    observer.observe(marker.current)
+    return () => observer.disconnect()
+  },[visible,remote])
+  const { record } = useRecord<Picture>('media', (!remote || visible) && event.action && !event.humanOnly && !media[event.id] ? event : undefined)
+  if (remote && !visible) return <span ref={marker}><Diagram event={event}/></span>
   if (event.image) return <img src={'/events/' + event.image + '.webp'} loading="lazy" alt="" draggable={false} />
   const photo = media[event.id] ?? record
   if (!photo || (!photo[4] && !navigator.onLine)) return <Diagram event={event} />
@@ -62,7 +74,7 @@ export function EventImage({ event, onReady }: { event: HistoryEvent; onReady?: 
 }
 
 export function Artwork({ item, large, enlarge }: { item: Item; large?: boolean; enlarge: () => void }) {
-  const { t } = useLocale()
+  const { t, lang } = useLocale()
   const [image, setImage] = useState<Picture>()
   if ('chapter' in item) return <>
     <button className={'detail-art micro-art' + (large ? ' large' : '')} onClick={enlarge} aria-expanded={large} aria-label={t.illustration}>
@@ -78,7 +90,8 @@ export function Artwork({ item, large, enlarge }: { item: Item; large?: boolean;
   const reconstruction = event ? !!item.image : !!scene && !messier
   const path = image?.[0]
   const file = path && path.split('/')[path.startsWith('thumb/') ? 3 : 2]
-  const kind = image ? 'Wikimedia Commons' : messier ? 'Hubble · M' + messier : photo ? t.nasaPhoto : reconstruction ? t.reconstruction : t.diagram
+  const telescope = lang==='ru' ? 'Хаббл' : 'Hubble'
+  const kind = image ? (lang==='ru' ? 'Викисклад' : 'Wikimedia Commons') : messier ? telescope+' · M' + messier : photo ? t.nasaPhoto : reconstruction ? t.reconstruction : t.diagram
   return <>
     <button className={'detail-art ' + (event ? '' : 'cosmos ') + (large ? 'large' : '')}
       onClick={enlarge} aria-expanded={large} aria-label={kind}>
@@ -96,7 +109,7 @@ export function Artwork({ item, large, enlarge }: { item: Item; large?: boolean;
     </div>}
     {large && !file && <div className="art-credit">
       {photo ? <>{t.processing} {photo[0] === 'PIA19968' && t.enhanced + ' · '}<a href={'https://images.nasa.gov/details/' + photo[0]} target="_blank" rel="noreferrer">{photo[0]} · {photo[1]}</a></>
-        : messier ? <a href={item.source} target="_blank" rel="noreferrer">Hubble · {hubble[messier]}</a>
+        : messier ? <a href={item.source} target="_blank" rel="noreferrer">{telescope} · {hubble[messier]}</a>
         : reconstruction ? <>{t.illustration} · ImageGen · {t.brand} · <a target="_blank" rel="noreferrer" href={event ? '/events/' + item.image + '.webp' : scene || undefined}>{t.artFile}</a></>
         : event ? <>{t.symbolic} · {item.lat !== undefined ? 'Natural Earth' : 'Lucide'} / {t.brand}</>
         : <>{t.modelCredit} · {t.brand}. {t.textures} <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noreferrer">INOVE · Solar System Scope</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a></>}

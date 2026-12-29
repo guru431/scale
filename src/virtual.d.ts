@@ -1,4 +1,4 @@
 declare module 'virtual:gallery' {
-  const flags:Record<string,number>
+  const flags:string
   export default flags
 }

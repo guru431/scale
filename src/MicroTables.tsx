@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { ViewActions } from './library'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { elements } from './data/elements'
 import { families } from './data/particles'
 import { useLocale } from './locale'
@@ -12,10 +13,18 @@ type Actions = { library: Library; visit: (id:string) => void }
 function CellActions({ id, topic, library, visit }: Actions & { id:string; topic:string }) {
   const { t, microById } = useLocale()
   const saved = library.saved.includes(id)
-  return <div className="quick">
+  const actions=useRef<HTMLDivElement>(null)
+  useEffect(()=>{
+    // A lazily loaded table can arrive after the parent dialog has opened.
+    const selected=actions.current?.closest('dialog[open]')?.querySelector<HTMLElement>('[data-cell-focus] [aria-pressed=true]')
+    selected?.focus({preventScroll:true})
+    selected?.scrollIntoView({block:'nearest',inline:'nearest'})
+  },[])
+  return <div className="quick" ref={actions}>
     <button onClick={() => visit(topic)}>{t.goTopic} · {microById.get(topic)?.title}</button>
     <button disabled={!library.readable} aria-pressed={saved} onClick={() => library.merge([id],saved)}>
       {saved ? t.removeBookmark : t.addBookmark}</button>
+    <ViewActions library={library} view={{section:'micro',target:'micro/'+topic,table:id}}/>
     {library.error && <small role="alert">{t[library.error]}</small>}
   </div>
 }
@@ -69,7 +78,7 @@ export function PeriodicTable({ symbol, ...actions }: Actions & { symbol?: strin
         <div className="table-selection">
           <strong>{selected.symbol} · {selected[lang]}</strong>
           <span>{t.elementPeriod} {selected.period} · {selected.row === 8 ? t.lanthanoids : selected.row === 9 ? t.actinoids : t.elementGroup + ' ' + selected.column}</span>
-          <span>{t.neutralAtom} · {t.protons} {selected.z} · {t.electrons} {selected.z}</span>
+          <span>{t.neutralAtom} · {selected.block} · {t.protons} {selected.z} · {t.electrons} {selected.z}</span>
           <span className="shell-counts">{t.shells}{selected.z >= 103 && ' (' + t.predicted + ')'}
             <span>{selected.shells.map((n, i) => <b style={{color:shellColors[i]}} key={i}>{n}</b>)}</span>
           </span>
@@ -98,14 +107,14 @@ export function PeriodicTable({ symbol, ...actions }: Actions & { symbol?: strin
 
 export function ParticleTable({ initial, ...actions }: Actions & { initial?: string }) {
   const { t, lang } = useLocale()
-  const [particle, pick] = useState(families.flatMap(f => f.particles).find(p => p[0] === initial) ?? families[0].particles[0])
+  const [particle, pick] = useState(families.flatMap(f => f.particles).find(p => p[0] === initial) ?? families[0]!.particles[0]!)
   const name = lang === 'ru' ? 2 : 3
-  const spin = particle[0] === 'H' ? '0' : families[2].particles.includes(particle) ? '1' : '½'
+  const spin = particle[0] === 'H' ? '0' : families[2]!.particles.includes(particle) ? '1' : '½'
   const [symbol, , ru, en] = particle
   const topics: Record<string,string> = {e:'electron',γ:'photon',g:'gluons',H:'higgs',W:'weak',Z:'weak'}
-  const topic = topics[symbol] ?? (symbol.startsWith('ν') ? 'neutrino' : families[0].particles.includes(particle) ? 'quarks' : 'fermions')
+  const topic = topics[symbol] ?? (symbol.startsWith('ν') ? 'neutrino' : families[0]!.particles.includes(particle) ? 'quarks' : 'fermions')
   const wiki: [string, string] = symbol === 'W' || symbol === 'Z' ? ['W- и Z-бозоны', 'W and Z bosons'] :
-    [families[0].particles.includes(particle) ? symbol.toUpperCase() + '-кварк' : ru, symbol === 'τ' ? 'Tau (particle)' : en]
+    [families[0]!.particles.includes(particle) ? symbol.toUpperCase() + '-кварк' : ru, symbol === 'τ' ? 'Tau (particle)' : en]
   return <div className="pad">
     <h2>{t.particleTable}</h2>
     <p>{t.modelHint}</p>

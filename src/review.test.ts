@@ -40,17 +40,17 @@ it('normalizes dates, catalogue numbers, punctuation, and bilingual personal nam
   for (const q of ['12.04.1961','12 апреля 1961','12 Apr 1961','April 12, 1961','1961-04-12']) expect(queryDate(q)).toBe('1961-04-12')
   expect(queryDate('31.02.1961')).toBeUndefined()
   const subset = events.filter(e => ['Q7327','Q58720','Q196161','Q319618','Q8479','Q160227','Q174044','Q118976','Q7200','Q656'].includes(e.id))
-  for (const [q,id] of [['Юрий Гагарин','Q7327'],['Александр Пушкин','Q7200'],['Михаил Ломоносов','Q58720'],['Пётр I','Q8479'],['Александр Невский','Q174044'],['Q196161','Q196161']])
+  for (const [q,id] of [['Юрий Гагарин','Q7327'],['Александр Пушкин','Q7200'],['Михаил Ломоносов','Q58720'],['Пётр I','Q8479'],['Александр Невский','Q174044'],['Q196161','Q196161']] as const)
     expect(search(subset,q,'en')[0]?.key,q).toBe('history/'+id)
   expect(search(subset,'Пётр I','ru').some(x => x.key==='history/Q160227')).toBe(false)
   expect(search(subset,'1961','ru').some(x => ['history/Q196161','history/Q319618'].includes(x.key))).toBe(false)
-  expect(search(c.micro,'H2O','ru')[0].key).toBe('micro/water')
+  expect(search(c.micro,'H2O','ru')[0]!.key).toBe('micro/water')
   const objects = [c.byId.get('m31')!,c.byId.get('jupiter')!,c.bodies.find(b=>b.star?.[2]==='UMa')!]
-  for (const q of ['М31','M 31','Андромеда']) expect(search(objects,q,'ru')[0].key).toBe('solar/m31')
+  for (const q of ['М31','M 31','Андромеда']) expect(search(objects,q,'ru')[0]!.key).toBe('solar/m31')
   expect(search(objects,'Большая Медведица','ru').length).toBeGreaterThan(0)
-  expect(search(objects,'Спутники Юпитера','en')[0].system).toBe('jupiter')
+  expect(search(objects,'Спутники Юпитера','en')[0]!.system).toBe('jupiter')
   for (const q of ['Калий','K','19','Potassium']) expect(tableHits(q,'en').some(hit=>hit.table?.symbol==='K')).toBe(true)
-  expect(tableHits('Мюон','ru')[0].table).toEqual({type:'particleTable',symbol:'μ'})
+  expect(tableHits('Мюон','ru')[0]!.table).toEqual({type:'particleTable',symbol:'μ'})
 })
 
 it('respects the zoom floor and rejects invalid scene cameras', () => {
@@ -67,7 +67,7 @@ it('includes both ends of a leap year without admitting either adjacent day', ()
   const view = frame(yearView(2000,false,today),humanDomain)
   for (const [month,day,expected] of [[0,0,false],[0,1,true],[11,31,true],[11,32,false]] as const) {
     const age = (today - Date.UTC(2000,month,day))/DAY_MS/YEAR
-    expect(intersects({...events[0],age,endAge:undefined},view.start,view.end)).toBe(expected)
+    expect(intersects({...events[0]!,age,endAge:undefined},view.start,view.end)).toBe(expected)
   }
   const bce = frame(yearView(3000,true,today),humanDomain)
   expect(subdivisions(bce,today,'en',humanPeriods(today,'en')).some(p => p.title.includes('May'))).toBe(true)
@@ -81,18 +81,18 @@ it('searches today and the interior of uncertain ranges without upgrading precis
 })
 
 it('distinguishes case-sensitive symbols and recognizes the complete stellar number', () => {
-  expect(tableHits('u','ru')[0].key).toBe('particle/u')
-  expect(tableHits('U','en')[0].key).toBe('element/U')
+  expect(tableHits('u','ru')[0]!.key).toBe('particle/u')
+  expect(tableHits('U','en')[0]!.key).toBe('element/U')
   const stars = c.bodies.filter(b=>b.star && [32349,71683].includes(b.star[0]))
   for (const q of ['HIP 71683','HD 48915','HR 2491']) {
     const a = search(stars,q,'ru')
-    expect(a[0].rank).toBe(0)
+    expect(a[0]!.rank).toBe(0)
     expect(search(stars,q.replace(' ',''),'ru')).toEqual(a)
   }
   expect(hasSatellites.size).toBe(28)
   for (const id of hasSatellites) {
     const b = c.byId.get(id!)!
-    const name = search([b],'Moons of '+catalogs.en.byId.get(id!)!.title,'ru')[0].title
+    const name = search([b],'Moons of '+catalogs.en.byId.get(id!)!.title,'ru')[0]!.title
     expect(search([b],name.replace('Спутники','Луны'),'en')[0]?.system).toBe(id)
     if (!['haumea','makemake','chariklo'].includes(id!)) expect(name).not.toBe('Спутники '+b.title)
   }

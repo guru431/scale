@@ -1,3 +1,4 @@
+import { sprites as drawSprites } from './sprites'
 import { project, type Camera, type Scene } from './scene'
 import { clamp } from '../scale'
 
@@ -17,7 +18,7 @@ function halo(color: string) {
 }
 
 export function paint(ctx: CanvasRenderingContext2D, width: number, height: number, scene: Scene, camera: Camera,
-  labels: (HTMLButtonElement | null)[] = [], images: Record<string,HTMLImageElement> = {}) {
+  labels: (HTMLButtonElement | null)[] = [], images: Record<string,HTMLImageElement> = {}, cut=false) {
   const view = project(camera,width,height)
   ctx.clearRect(0,0,width,height)
   ctx.save()
@@ -33,7 +34,8 @@ export function paint(ctx: CanvasRenderingContext2D, width: number, height: numb
     ctx.stroke()
   }
   const scale = clamp(Math.min(width,height)/590,.51,1.35) * Math.sqrt(camera.zoom)
-  for (const star of scene.dots) {
+  if (!drawSprites(ctx,scene.dots,camera,width,height,cut)) for (const star of scene.dots) {
+    if (cut && star.p[2]>.2) continue
     const [x,y,k] = view(star.p)
     const s = star.size * scale * k
     if (x < -s || x > width+s || y < -s || y > height+s) continue
@@ -63,15 +65,16 @@ export function paint(ctx: CanvasRenderingContext2D, width: number, height: numb
   }
   ctx.restore()
   if (!labels.length) return
-  const placed: number[][] = []
+  const placed: [number,number,number,number][] = []
   ctx.lineWidth = 1
+  const sizes=labels.map(button=>button && [button.offsetWidth,button.offsetHeight] as const)
   for (const {x,y,i,size} of hits) {
     const button = labels[i]
     if (!button) continue
-    const w = button.offsetWidth, h = button.offsetHeight
+    const [w,h]=sizes[i]!
     const offset = size/2 + (size ? 12 : 22)
     const centered = clamp(x-w/2,6,width-w-6)
-    const candidates = [
+    const candidates:[number,number][] = [
       [centered,y+offset],[centered,y-offset-h],
       [x+offset,y-h/2],[x-offset-w,y-h/2],
       [centered,y+offset+34],[centered,y-offset-h-34],

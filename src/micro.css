@@ -125,7 +125,7 @@ main.micro {
 .element-grid button[data-block=d] { --tone: #ffb677 }
 .element-grid button[data-block=f] { --tone: #ff9fca }
 .element-grid button small { font-size: 10px; font-weight: 400 }
-.element-grid .dim { opacity: .4 }
+.element-grid .dim { color:#c6d4de; border-style:dashed; background:#121d29 }
 .element-grid button:hover, .particle-grid button:hover { outline: 2px solid var(--tone); outline-offset: -2px }
 .element-grid button[aria-pressed=true], .particle-grid button[aria-pressed=true] {
   background: var(--tone); color: #07111c; opacity: 1;

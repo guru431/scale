@@ -52,6 +52,7 @@ await publishArt(async output => {
     const markSize = size * (label === 'mask' ? 0.62 : 0.76)
     const margin = (size - markSize) / 2
     const svg = logo.replace('width="40" height="40"', 'width="' + markSize + '" height="' + markSize + '" x="' + margin + '" y="' + margin + '"')
+    if (svg === logo) throw Error('Unexpected mark.svg dimensions')
     const icon = '<svg width="' + size + '" height="' + size + '" xmlns="http://www.w3.org/2000/svg"><rect width="100%" height="100%" fill="#080f15"/>' + svg + '</svg>'
     await sharp(Buffer.from(icon)).png().toFile(output + '/icon-' + label + '.png')
   }

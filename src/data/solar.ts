@@ -267,33 +267,35 @@ const probes: SolarObject[] = [
 ]
 
 const sbdb = 'https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html#/?sstr='
+// Rounded JPL SBDB eccentricities for Ceres, Pluto, Haumea, Makemake and Eris
+// https://ssd-api.jpl.nasa.gov/doc/sbdb.html (1, 134340, 136108, 136472, 136199)
 const minorBodies: SolarObject[] = [
   {
-    id: 'ceres', title: 'Церера', kind: 'dwarf', rank: 2,
+    id: 'ceres', eccentricity: 0.0797, title: 'Церера', kind: 'dwarf', rank: 2,
     au: 2.76555, radiusKm: 469.7, periodDays: 1679.85,
     description: 'Церера — крупнейшее тело в главном поясе астероидов и единственная карликовая планета внутри орбиты Нептуна. Белые пятна в кратере Оккатор оказались отложениями солей.',
     source: nasa + 'dwarf-planets/ceres/',
   },
   {
-    id: 'pluto', title: 'Плутон', kind: 'dwarf', rank: 1,
+    id: 'pluto', eccentricity: 0.252, title: 'Плутон', kind: 'dwarf', rank: 1,
     au: 39.5886, radiusKm: 1188.3, periodDays: 90981.7,
     description: 'В центре светлого «сердца» Плутона медленно течёт ледник из азота. За три оборота Нептуна Плутон обходит Солнце дважды. Этот ритм помогает двум мирам избегать тесных сближений.',
     source: nasa + 'dwarf-planets/pluto/facts/',
   },
   {
-    id: 'haumea', title: 'Хаумеа', kind: 'dwarf', rank: 2,
+    id: 'haumea', eccentricity: 0.194, title: 'Хаумеа', kind: 'dwarf', rank: 2,
     au: 43.0603, radiusKm: 798, periodDays: 103208,
     description: 'Из-за быстрого вращения Хаумеа напоминает вытянутый мяч. Сутки длятся чуть меньше четырёх часов. Вокруг неё движутся две луны и узкое кольцо.',
     source: nasa + 'dwarf-planets/haumea/',
   },
   {
-    id: 'makemake', title: 'Макемаке', kind: 'dwarf', rank: 2,
+    id: 'makemake', eccentricity: 0.159, title: 'Макемаке', kind: 'dwarf', rank: 2,
     au: 45.5709, radiusKm: 714, periodDays: 112365,
     description: 'На холодной поверхности этой яркой карликовой планеты есть замёрзший метан. В блеске Макемаке долго скрывался крошечный тёмный спутник MK 2.',
     source: nasa + 'dwarf-planets/makemake/',
   },
   {
-    id: 'eris', title: 'Эрида', kind: 'dwarf', rank: 2,
+    id: 'eris', eccentricity: 0.438, title: 'Эрида', kind: 'dwarf', rank: 2,
     au: 67.9339, radiusKm: 1163, periodDays: 204517,
     description: 'Эрида немного меньше Плутона, хотя превосходит его по массе. Открытие столь крупного мира помогло начать дискуссию, после которой в 2006 году появилась категория карликовых планет.',
     source: nasa + 'dwarf-planets/eris/',
@@ -637,7 +639,7 @@ const minorBodies: SolarObject[] = [
     source: sbdb + '2012%20VP113',
   },
   {
-    id: 'sedna', title: 'Седна', kind: 'asteroid', rank: 2,
+    id: 'sedna', eccentricity: 0.86, title: 'Седна', kind: 'asteroid', rank: 2,
     au: 543.72, radiusKm: 498, periodDays: 4630850,
     description: 'Даже в ближайшей к Солнцу точке Седна остаётся дальше 76 а.е. В противоположном конце вытянутой орбиты она уходит примерно на тысячу а.е. Параметры столь протяжённой орбиты ещё уточняются.',
     source: sbdb + '90377',
@@ -654,54 +656,54 @@ const minorBodies: SolarObject[] = [
     source: sbdb + '541132',
   },
   {
-    id: 'hale-bopp', title: 'Комета Хейла — Боппа', kind: 'comet', rank: 2, au: 177.433, periodDays: 863280,
+    id: 'hale-bopp', eccentricity: 0.995, title: 'Комета Хейла — Боппа', kind: 'comet', rank: 2, au: 177.433, periodDays: 863280,
     description: 'В 1997 году эту комету можно было увидеть без телескопа. У Солнца она проходит внутри земной орбиты, а вдали от него уходит за 350 а.е. Притяжение планет меняет продолжительность её многовекового пути.',
     source: sbdb + 'C%2F1995%20O1',
   },
   {
-    id: 'encke', title: 'Комета Энке', kind: 'comet', rank: 3,
+    id: 'encke', eccentricity: 0.847, title: 'Комета Энке', kind: 'comet', rank: 3,
     au: 2.21821, radiusKm: 2.4, periodDays: 1206.71,
     description: 'У этой кометы очень короткий период. Пока Юпитер завершит один оборот вокруг Солнца, комета успеет вернуться к Солнцу по меньшей мере трижды.',
     source: sbdb + '2P',
   },
   {
-    id: 'tempel-1', title: 'Темпеля 1', kind: 'comet', rank: 4,
+    id: 'tempel-1', eccentricity: 0.51, title: 'Темпеля 1', kind: 'comet', rank: 4,
     au: 3.14605, radiusKm: 3, periodDays: 2038.2,
     description: 'В 2005 году ударный модуль миссии Deep Impact врезался в ядро кометы. По выброшенному веществу астрономы изучили состав его приповерхностных слоёв.',
     source: sbdb + '9P',
   },
   {
-    id: 'wild-2', title: 'Вильда 2', kind: 'comet', rank: 4,
+    id: 'wild-2', eccentricity: 0.537, title: 'Вильда 2', kind: 'comet', rank: 4,
     au: 3.44975, radiusKm: 2, periodDays: 2340.34,
     description: 'В 2004 году станция Stardust пролетела сквозь пылевое облако этой кометы. Вернувшуюся капсулу с частицами кометного вещества нашли в пустыне в штате Юта.',
     source: sbdb + '81P',
   },
   {
-    id: '67p', title: 'Чурюмова — Герасименко', kind: 'comet', rank: 2,
+    id: '67p', eccentricity: 0.641, title: 'Чурюмова — Герасименко', kind: 'comet', rank: 2,
     au: 3.46225, radiusKm: 1.7, periodDays: 2353.08,
     description: 'Зонд «Розетта» изучал это двулопастное ядро больше двух лет. В 2014 году на его поверхность опустился посадочный аппарат «Филы».',
     source: sbdb + '67P',
   },
   {
-    id: 'borrelly', title: 'Боррелли', kind: 'comet', rank: 4,
+    id: 'borrelly', eccentricity: 0.638, title: 'Боррелли', kind: 'comet', rank: 4,
     au: 3.60696, radiusKm: 2.4, periodDays: 2502.13,
     description: 'В сентябре 2001 года аппарат Deep Space 1 пролетел мимо кометы и снял вытянутое тёмное ядро с яркими струями газа и пыли.',
     source: sbdb + '19P',
   },
   {
-    id: 'tempel-tuttle', title: 'Темпеля — Туттля', kind: 'comet', rank: 3,
+    id: 'tempel-tuttle', eccentricity: 0.906, title: 'Темпеля — Туттля', kind: 'comet', rank: 3,
     au: 10.3383, radiusKm: 1.8, periodDays: 12141.6,
     description: 'Земля ежегодно проходит через след этой кометы. В ноябре частицы из её пылевого потока вспыхивают метеорами Леонид.',
     source: sbdb + '55P',
   },
   {
-    id: 'halley', title: 'Комета Галлея', kind: 'comet', rank: 2,
+    id: 'halley', eccentricity: 0.968, title: 'Комета Галлея', kind: 'comet', rank: 2,
     au: 17.9286, radiusKm: 5.5, periodDays: 27728,
     description: 'Комета движется навстречу планетам. На каждом витке она ныряет внутрь орбиты Венеры и снова уходит за Нептун. Её последний перигелий пришёлся на 1986 год.',
     source: sbdb + '1P',
   },
   {
-    id: 'swift-tuttle', title: 'Свифта — Туттля', kind: 'comet', rank: 3,
+    id: 'swift-tuttle', eccentricity: 0.963, title: 'Свифта — Туттля', kind: 'comet', rank: 3,
     au: 26.0921, radiusKm: 13, periodDays: 48681.2,
     description: 'Источник августовского метеорного потока Персеид. Пыль, которую оставляет комета, каждый год попадает в земную атмосферу, хотя само ядро возвращается лишь раз в столетие с лишним.',
     source: sbdb + '109P',
@@ -947,7 +949,7 @@ const additionalMoons: SolarObject[] = [
 ]
 
 export const bodies: SolarObject[] = [
-  ...majorBodies.map(b => b.kind === 'planet' ? { ...b, eccentricity: elements[b.id][0] } : b),
+  ...majorBodies.map(b => b.kind === 'planet' ? { ...b, eccentricity: elements[b.id]![0] } : b),
   ...regions, ...minorBodies, ...probes,
   ...planetaryMoons, ...additionalMoons, ...planetaryRings,
 ]

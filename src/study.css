@@ -30,13 +30,13 @@
 .reign-caption { color:var(--tone); display:flex; flex-wrap:wrap; align-items:baseline; gap:3px 14px; margin-bottom:5px; font-size:13px; background:var(--panel); position:relative; z-index:2 }
 .reign-caption a { color:#d5e0eb; font-size:12px }
 .reign-track { position:relative; background:#080f1566 }
-.reign-track button { position:absolute; height:23px; display:block; font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+.reign-track button { position:absolute; height:24px; display:block; font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
   border-radius:5px; background:color-mix(in srgb,var(--tone) 19%,#08141e); color:var(--tone); border:1px solid #0e171c }
 .reign-track button[data-current=true] { color:#101a21; background:var(--tone); font-weight:650 }
 .reign-track button:hover, .reign-track button[aria-pressed=true] { border-color:white; box-shadow:inset 0 0 0 1px white }
 .event-bars { display:flex; align-items:end; height:39px; gap:1px }
-.event-bars button { flex:1; background:#449890 }
-.event-bars button[data-current=true], .event-bars button:hover { background:#ffdf89 }
+.event-bars i { flex:1; background:#449890 }
+.event-bars i[data-current=true], .event-bars i:hover { background:#ffdf89 }
 .parallel-entry { display:grid; grid-template-columns: minmax(85px,23%) 1fr; gap:8px; border-bottom:1px solid var(--line) }
 .parallel-entry button { overflow-wrap:anywhere; min-width:0; text-align:left; justify-content:start; padding:9px 2px; min-height:40px }
 .parallel-entry button:first-child { color:#ffd189; font-size:13px }
@@ -106,6 +106,26 @@
   .study-tools { gap:4px }
 }
 @media (forced-colors:active) {
-  .reign-cursor,.event-bars button { background:Highlight }
+  .reign-cursor,.event-bars i { background:Highlight }
   .reign-track button[data-current=true] { border:2px solid Highlight }
 }
+
+.hub-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr)); gap:12px }
+.hub-grid button, .lesson-bar { padding:15px; border-radius:15px; border:1px solid var(--line); background:linear-gradient(130deg,#142c40,#0e1e2d); color:#c6dce9 }
+.hub-grid button { display:flex; flex-direction:column; align-items:start; gap:6px; text-align:left }
+.hub-grid b { font-size:17px; color:white }
+.hub-grid span { margin-top:auto; color:var(--mint); font-size:13px }
+.hub-grid button:hover { border-color:var(--mint) }
+.lesson-bar { margin:8px; z-index:6; position:relative; font-size:14px }
+#root > .lesson-bar { position:fixed; bottom:0; right:0; width:min(400px,95vw); max-height:40dvh; overflow:auto }
+.lesson-editor, .view-actions { margin:12px 0; overflow-wrap:anywhere }
+.lesson-editor textarea,.lesson-editor input,.lesson-editor select { width:100%; max-width:100%; margin:5px 0; color:inherit; border:1px solid var(--line); background:var(--panel); border-radius:8px; padding:8px }
+.lesson-editor img,.offline select { max-width:100% }
+.bridge { width:100%; max-height:36vh; background:radial-gradient(#194563,#07121e); border-radius:18px }
+.sync-lane { display:block; width:100%; padding:8px 0; text-align:left }
+.sync-lane span { display:flex; align-items:end; height:36px; background:#152431 }
+.sync-lane i { flex:1; background:var(--mint) }
+.sync-lane[aria-pressed=true] { color:#ffd380 }
+.parallel .loupe { position:sticky; top:10px; display:block; width:max-content }
+.parallel .event-bars { gap:0 }
+.parallel .event-bars { cursor:crosshair }

@@ -1,11 +1,13 @@
 import { useState, useMemo, useEffect, useRef } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useLocale } from './locale'
-import { artwork, keyFor, type Item } from './catalog'
+import galleryURL from 'virtual:gallery'
+import { humanTopic } from './topics'
+import { catalogReady, artwork, keyFor, type Item } from './catalog'
 import { media, EventImage } from './Artwork'
 import { photos } from './data/photos'
 import { modelFor } from './space/scene'
-import { spaceWiki } from './data/spaceWiki'
+import { hasDirectArticle } from './data/spaceWiki'
 import { Globe } from './Solar'
 import { useConnection } from './offline'
 
@@ -31,14 +33,14 @@ function Tile({item}:{item:Item}) {
 }
 
 const pageSize = 24
-export function Gallery({items, windowItems, select, returning}:{
-  items: Item[]; windowItems?:Item[]; select:(item:Item,keys:string[])=>void; returning?:string
+export function Gallery({items, windowItems, select, returning, humanity, example}:{
+  items: Item[]; humanity?: boolean; example?:boolean; windowItems?:Item[]; select:(item:Item,keys:string[])=>void; returning?:string
 }) {
   const {t,lang,kinds} = useLocale()
   const online = useConnection()
   const [whole, setWhole] = useState(true)
-  const [mediaType, setMedia] = useState('')
-  const [theme, setTheme] = useState('')
+  const [mediaType, setMedia] = useState(example?'galleryHubble':'')
+  const [theme, setTheme] = useState(example?'galaxy':'')
   const [active, setActive] = useState<Filter[]>([])
   const [page, setPage] = useState(0)
   const [index, setIndex] = useState<Record<string,number>|null>()
@@ -46,45 +48,44 @@ export function Gallery({items, windowItems, select, returning}:{
   const grid = useRef<HTMLDivElement>(null)
   const last = useRef<string>(undefined)
   const source = whole ? items : windowItems!
-  const needsIndex = source.some(i=>'age' in i)
+  const needsIndex = useMemo(()=>source.some(i=>'age' in i),[source])
   useEffect(()=>{
     if (!needsIndex) return
     let alive = true
-    import('virtual:gallery').then(data=>{ if (alive) setIndex(data.default) },()=>{ if (alive) setIndex(null) })
+    fetch(galleryURL, {signal:AbortSignal.timeout(20000)}).then(r=>{
+      if (!r.ok) throw Error()
+      return r.json()
+    }).then(data=>{ if (alive) setIndex(data) },()=>{ if (alive) setIndex(null) })
     return ()=>{alive=false}
   },[needsIndex,attempt])
-  const topics = useMemo(()=>{
+  const {topics,counts,rows} = useMemo(()=>{
     const map = new Map<string,string>()
-    for (const i of source) {
-      if ('kind' in i) map.set(i.kind,kinds[i.kind].title)
-      else if ('age' in i) map.set(i.topic,t[i.topic])
-      else map.set(i.chapter,t[i.chapter])
-    }
-    return [...map].sort((a,b)=>a[1].localeCompare(b[1],lang))
-  },[source,t,kinds,lang])
-  const matches = useMemo(()=>{
-    if (needsIndex && !index) return []
-    return source.filter(i=>{
-      if (theme && theme!==('kind' in i ? i.kind : 'age' in i ? i.topic : i.chapter)) return false
+    const counts:Record<string,number> = {}
+    const rows = source.map(i=>{
+      const topic = 'kind' in i ? i.kind : 'age' in i ? humanity ? humanTopic(i) : i.topic : i.chapter
+      map.set(topic,'kind' in i ? kinds[i.kind].title : t[topic as keyof typeof t])
       const flags = index?.[i.id] ?? 0
-      if (mediaType) {
-        const image = kind(i,flags)
-        if (image!==mediaType && !(mediaType==='galleryPhoto' && image==='galleryHubble')) return false
+      const image = kind(i,flags)
+      const space = 'kind' in i
+      const article = !space || catalogReady('distances') && hasDirectArticle(i,lang)
+      const attributes = {
+        gallery3d: space && !!modelFor(i),
+        galleryArticle: article,
+        galleryBoth: article && (!space || hasDirectArticle(i,lang==='ru'?'en':'ru')),
+        galleryLocal: image!=='galleryDiagram' && !('age' in i && (flags&4)),
+        galleryReading: 'age' in i ? !!(flags & (lang==='ru'?1:2)) :
+          ('chapter' in i ? i.lead.length+i.detail.length : i.description?.length??0) >= 300,
       }
-      if (active.includes('galleryLocal') && 'age' in i && (flags&4)) return false
-      if (active.includes('gallery3d') && (!('kind' in i) || !modelFor(i))) return false
-      if (active.includes('galleryReading')) {
-        const long = 'age' in i ? flags & (lang==='ru'?1:2) :
-          ('chapter' in i ? i.lead+i.detail : i.description??'').length >= 300
-        if (!long) return false
-      }
-      if ('kind' in i) {
-        if (active.includes('galleryBoth')) return spaceWiki(i,'ru').label==='wikiLink' && spaceWiki(i,'en').label==='wikiLink'
-        if (active.includes('galleryArticle')) return spaceWiki(i,lang).label==='wikiLink'
-      }
-      return true
+      for(const key of filters) if(attributes[key]) counts[key]=(counts[key]??0)+1
+      counts[image]=(counts[image]??0)+1
+      return {i,topic,image,attributes}
     })
-  },[source,needsIndex,index,theme,mediaType,active,lang])
+    counts.galleryPhoto=(counts.galleryPhoto??0)+(counts.galleryHubble??0)
+    return {topics:[...map].sort((a,b)=>a[1].localeCompare(b[1],lang)),counts,rows}
+  },[source,index,kinds,t,lang,humanity])
+  const matches = useMemo(()=> needsIndex && !index ? [] : rows.filter(({topic,image,attributes})=>
+    (!theme || theme===topic) && (!mediaType || mediaType===image || mediaType==='galleryPhoto' && image==='galleryHubble')
+    && active.every(key=>attributes[key])).map(row=>row.i),[needsIndex,index,rows,theme,mediaType,active])
   const pages = Math.ceil(matches.length/pageSize)
   const current = Math.max(0,Math.min(page,pages-1))
   useEffect(()=>{
@@ -110,13 +111,13 @@ export function Gallery({items, windowItems, select, returning}:{
       </select>
       <select aria-label={t.galleryMedia} value={mediaType} onChange={e=>{setMedia(e.target.value); setPage(0)}}>
         <option value="">{t.allImages}</option>
-        {mediaTypes.map(key=><option key={key} value={key}>{t[key]}</option>)}
+        {mediaTypes.map(key=><option key={key} disabled={!counts[key]} value={key}>{t[key]} · {counts[key]??0}</option>)}
       </select>
     </div>
-    <div className="quick">{filters.map(f=><button key={f} aria-pressed={active.includes(f)} onClick={()=>{
+    <div className="quick">{filters.filter(f=>active.includes(f) || !!counts[f] && counts[f]<source.length).map(f=><button key={f} aria-pressed={active.includes(f)} onClick={()=>{
       setActive(active.includes(f)?active.filter(k=>k!==f):[...active,f])
       setPage(0)
-    }}>{t[f]}{f==='galleryArticle' && ' · '+lang.toUpperCase()}</button>)}
+    }}><span>{t[f]}</span>{f==='galleryArticle' && ' · '+lang.toUpperCase()} · {counts[f]??0}</button>)}
       <button onClick={reset}>{t.reset}</button>
     </div>
     <small>{t.galleryGuide}</small>

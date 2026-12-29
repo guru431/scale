@@ -1,11 +1,13 @@
-import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { reducedMotion } from '../motion'
+import { planetPosition } from '../orbits'
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { ArrowLeft, ChevronLeft, ChevronRight, CircleDashed, Cuboid, Eye, EyeOff, Minus, Plus, RotateCcw, Rotate3D } from 'lucide-react'
 import { useLocale } from '../locale'
-import { clamp, LY, type Frame } from '../scale'
+import { clamp } from '../scale'
 import type { Language } from '../language'
 import type { SolarObject } from '../data/solar'
 import { IconButton } from '../Controls'
-import { examples, levels, type Scene, type Level, type Camera, type Model } from './scene'
+import { initialCamera, examples, levels, type Scene, type Level, type Camera, type Model } from './scene'
 import { paint } from './draw'
 
 const notes: Record<Level,string[]> = {
@@ -17,26 +19,22 @@ const notes: Record<Level,string[]> = {
   cluster: ['Модель скопления Девы · расположение галактик условно', 'Virgo Cluster model · galaxy positions are illustrative'],
   web: ['Модель нитей и войдов · подписи ведут к реальным примерам, положения условны', 'Filaments and voids · labels link to real examples, positions are illustrative'],
 }
-const angles: Record<Level,number[]> = {
-  planets: [.07,.78,1.02], oort: [.33,.36,.86], stars: [.42,.42,.98], galaxy: [-.7,.58,1.08],
-  group: [.03,.34,.96], cluster: [-.4,.57,1.12], web: [.08,.17,1.03],
-}
 const badge = ['J2000', '100 000 AU', '25 ly', '100 kly', '3 Mly', '54 Mly', '1 Gly']
-export function initialScene(view: Frame): Level {
-  const d = view.end
-  return d < 5000 ? 'planets' : d <= 300000 && view.focus < 4*LY ? 'oort' : d <= 100*LY ? 'stars' : d <= 1e5*LY ? 'galaxy' :
-    d <= 1e7*LY ? 'group' : d <= 4e8*LY ? 'cluster' : 'web'
-}
-export function initialCamera({level, example}: Model): Camera {
-  const [yaw,pitch,zoom] = angles[level]
-  return {yaw,pitch: example === 'm104' ? .17 : example === 'm31' ? .31 : pitch,zoom}
-}
-
 type Props = { model: Model; scene: Scene; camera: RefObject<Camera>; change: (m: Model) => void; blocked: boolean; back: () => void; detail: (b: SolarObject) => void; measure:()=>void }
 export function Cosmos({ model, scene, camera, change, blocked, back, detail, measure }: Props) {
   const { t, lang, byId } = useLocale()
   const { level, cut = false, labels = true, example: selected = 'milky-way' } = model
   const [spin, setSpin] = useState(false)
+  const [day,setDay]=useState(model.date??'2000-01-01')
+  const [animate,play]=useState(false)
+  const flags=useRef({spin,blocked,labels,cut,day})
+  flags.current={spin,blocked,labels,cut,day}
+  useEffect(()=>{
+    if(!animate || blocked) return
+    const id=setInterval(()=>setDay(d=>d>='3000-12-30'?'0001-01-01':new Date(Date.parse(d)+2*86400000).toISOString().slice(0,10)),reducedMotion()?400:80)
+    return ()=>clearInterval(id)
+  },[animate,blocked])
+  useLayoutEffect(()=>{redraw.current()},[labels,spin,blocked,cut,day])
   const labels3D = [t.planet,t.oort,t.nearbyStars,t.milkyWay,t.localGroup,t.clusters,t.web]
   const index = levels.indexOf(level)
   const focus = level === 'galaxy' && selected !== 'milky-way' ? byId.get(selected) : undefined
@@ -72,12 +70,14 @@ export function Cosmos({ model, scene, camera, change, blocked, back, detail, me
     }
     function draw(time: number) {
       frame = 0
+      const {spin,blocked,labels,cut,day}=flags.current
       if (spin && !blocked && !document.hidden) {
-        if (last && !points.current.size) camera.current.yaw += Math.min(64,time-last)*.00014
+        if (last && !points.current.size) camera.current.yaw += Math.min(64,time-last)*(reducedMotion() ? .00004:.00014)
         last = time
         request()
       }
-      paint(ctx,canvas.clientWidth,canvas.clientHeight,scene,camera.current,labels ? tags.current : [],images)
+      if (level==='planets') for(const label of scene.labels) if(label.id!=='sun') label.p=planetPosition(label.id,day)
+      paint(ctx,canvas.clientWidth,canvas.clientHeight,scene,camera.current,labels ? tags.current : [],images,level==='web' && cut)
     }
     function resize() {
       const dpr = Math.min(2,window.devicePixelRatio || 1)
@@ -91,7 +91,8 @@ export function Cosmos({ model, scene, camera, change, blocked, back, detail, me
       zoom(Math.exp(clamp(-e.deltaY*.0016,-.5,.5)))
     }
     function key(e: KeyboardEvent) {
-      if (blocked || e.metaKey || e.ctrlKey || e.altKey) return
+      if (flags.current.blocked || e.target instanceof HTMLInputElement || e.metaKey || e.ctrlKey || e.altKey) return
+      if (['ArrowUp','ArrowDown'].includes(e.key) && document.documentElement.scrollHeight>innerHeight && e.target!==canvas) return
       switch (e.key) {
         case 'Escape': back(); break
         case 'ArrowLeft': rotate(-.14,0); break
@@ -127,7 +128,7 @@ export function Cosmos({ model, scene, camera, change, blocked, back, detail, me
       window.removeEventListener('keydown',key)
       document.removeEventListener('visibilitychange',request)
     }
-  },[scene,labels,level,spin,blocked])
+  },[scene,level])
 
   useLayoutEffect(()=>{
     const nav = document.querySelector<HTMLElement>('.scene-nav')
@@ -135,7 +136,7 @@ export function Cosmos({ model, scene, camera, change, blocked, back, detail, me
     if (nav && tab) nav.scrollLeft = tab.offsetLeft - (nav.clientWidth - tab.offsetWidth)/2
   },[level,lang])
 
-  const ref = ['earth','oort-cloud','proxima',selected,'local-group','virgo-cluster','sloan-wall'][index]
+  const ref = ['earth','oort-cloud','proxima',selected,'local-group','virgo-cluster','sloan-wall'][index]!
   return <main className={'cosmos-view level-' + level}>
     <div className="scene-bar">
       <button className="return-line" onClick={back}><ArrowLeft />{t.toLine}</button>
@@ -147,8 +148,17 @@ export function Cosmos({ model, scene, camera, change, blocked, back, detail, me
       </div>
     </div>
     <div className="scene-info">
+      <details className="scene-table"><summary>{t.dataTable}</summary><table>
+        <caption>{t.view3d}</caption><tbody>{scene.labels.map(({id})=><tr key={id}><th>{byId.get(id)?.title??id}</th><td>{byId.get(id)?.au.toLocaleString(lang)} {t.au}</td></tr>)}</tbody>
+      </table></details>
       <div className="scene-code"><Cuboid />3D <span>{String(index+1).padStart(2,'0')} / 07</span></div>
-      <h1>{focus?.title ?? labels3D[index]}</h1>
+      <h1 tabIndex={-1}>{focus?.title ?? labels3D[index]}</h1>
+      {level==='planets' && <div className="variants orbit-date" title={t.approxJpl}>
+        <input type="date" aria-label={t.orbitDate} value={day} min="0001-01-01" max="3000-12-31" onChange={e=>{
+          if (e.target.value && e.target.validity.valid) { play(false); setDay(e.target.value); change({...model,date:e.target.value,camera:{...camera.current}}) }
+        }}/>
+        <button aria-pressed={animate} onClick={()=>play(!animate)}>{animate?t.pauseEvents:t.playOrbits}</button>
+      </div>}
       {level==='stars' && <div className="variants"><button onClick={measure}>{t.starRuler}</button></div>}
       <p>{focus ? (lang === 'ru' ? 'Модель формы по типу галактики' : 'Shape modeled from galaxy type') + ' · OpenNGC ' + focus.deep?.[10] : notes[level][lang === 'ru' ? 0 : 1]}</p>
       {level==='galaxy' && <div className="variants">
@@ -156,7 +166,7 @@ export function Cosmos({ model, scene, camera, change, blocked, back, detail, me
       </div>}
     </div>
     <div className="scene-stage" ref={area}>
-      <canvas ref={stage} role="img" aria-label={t.view3d + ' · ' + (focus?.title ?? labels3D[index])} aria-description={hint}
+      <canvas tabIndex={0} ref={stage} role="img" aria-label={t.view3d + ' · ' + (focus?.title ?? labels3D[index])} aria-description={hint}
         onPointerDown={e=>{
           if (e.button!==0) return
           e.currentTarget.setPointerCapture(e.pointerId)
@@ -185,13 +195,13 @@ export function Cosmos({ model, scene, camera, change, blocked, back, detail, me
       <button className="scene-card" onClick={()=>detail(byId.get(ref)!)}>{byId.get(ref)!.title}<ChevronRight /></button>
     </div>
     <div className="scene-steps">
-      <IconButton label={t.previousResult} action={()=>switchTo(levels[index-1])} disabled={!index}><ChevronLeft /></IconButton>
+      <IconButton label={t.previousResult} action={()=>switchTo(levels[index-1]!)} disabled={!index}><ChevronLeft /></IconButton>
       <nav className="scene-nav" aria-label={t.view3d}>
         {levels.map((s,i)=><button key={s} onClick={()=>switchTo(s)} aria-pressed={level===s}>
           <span>{labels3D[i]}</span><small>{sceneScale(i,lang)}</small>
         </button>)}
       </nav>
-      <IconButton label={t.nextResult} action={()=>switchTo(levels[index+1])} disabled={index===levels.length-1}><ChevronRight /></IconButton>
+      <IconButton label={t.nextResult} action={()=>switchTo(levels[index+1]!)} disabled={index===levels.length-1}><ChevronRight /></IconButton>
     </div>
   </main>
 }

@@ -72,7 +72,7 @@ export async function fetchIndexes(scope: Scope) {
   const results = await Promise.allSettled(groups[scope].map(id => {
     if (loaded.has(id)) return
     if (!pending.has(id)) pending.set(id,fetch(urls[id], {
-      signal: AbortSignal.timeout(20000), cache: 'no-cache',
+      signal: AbortSignal.timeout(20000),
     }).then(async response => {
       if (!response.ok) throw Error(id)
       loaded.set(id, validated(id, await response.json()))

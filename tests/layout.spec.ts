@@ -1,6 +1,6 @@
 import {test, expect, type Page} from '@playwright/test'
 
-const sizes = [[320,640],[390,844],[701,686],[720,690],[768,720],[844,390],[1024,720],[1440,900]]
+const sizes:[number,number][] = [[320,640],[390,844],[701,686],[720,690],[768,720],[844,390],[1024,720],[1440,900]]
 test.use({deviceScaleFactor:1, serviceWorkers:'block'})
 async function resize(page: Page, width: number, height: number) {
   await page.setViewportSize({width,height})
@@ -52,6 +52,7 @@ for (const lang of ['ru','en']) test('timeline buttons and labels · ' + lang, a
     await expect(page.locator('.focus-value')).toHaveText(lang === 'ru' ? 'Сегодня':'Today')
   }
   await page.locator('.sections').getByRole('button', { name: lang === 'ru' ? 'Человек' : 'Humanity' }).click()
+  await expect(page.locator('.human-era')).toBeVisible()
   for (const [w,h] of sizes) {
     await resize(page,w,h)
     await audit(page)

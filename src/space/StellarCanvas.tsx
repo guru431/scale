@@ -1,13 +1,14 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useMemo } from 'react'
 import { Minus, Plus, RotateCcw } from 'lucide-react'
 import type { Point } from '../orbits'
 import type { SolarObject } from '../data/solar'
 import { useLocale } from '../locale'
 import { clamp } from '../scale'
 import { tint, type Camera } from './scene'
+import { sprites } from './sprites'
 import { offset, positionOf } from './stellar'
 
-export type StarPoint = { body:SolarObject; p:Point; distance:number }
+export type StarPoint = { body:SolarObject; p:Point; distance:number; mag:number }
 type Target = { x:number; y:number; body:SolarObject }
 
 export function StellarCanvas({ stars, a, b, observer, radius, extent, pick }: {
@@ -17,14 +18,26 @@ export function StellarCanvas({ stars, a, b, observer, radius, extent, pick }: {
   const {t,byId} = useLocale()
   const ref = useRef<HTMLCanvasElement>(null)
   const targets = useRef<Target[]>([])
+  const projected=useRef<(p:Point)=>{x:number;y:number}|undefined>(undefined)
   const tags = useRef<(Target & {width:number})[]>([])
   const drag = useRef<{x:number;y:number;start:Camera}>(undefined)
-  const [camera,set] = useState<Camera>({yaw:.25,pitch:.42,zoom:1})
+  const state=useRef<Camera>({yaw:.25,pitch:.42,zoom:1})
+  const touches=useRef(new Map<number,[number,number]>())
+  const redraw=useRef(()=>{})
+  function set(update:Camera|((c:Camera)=>Camera)) {
+    const next=typeof update==='function'?update(state.current):update
+    state.current={...next,pitch:clamp(next.pitch,-1.55,1.55)}
+    redraw.current()
+  }
+  const cloud=useMemo(()=>{
+    const origin=observer ? positionOf(observer) : [0,0,0] as Point
+    return stars.map(s=>({p:offset(s.p,origin),size:2*clamp(2.4-s.mag*.2,.6,3.4),color:tint(s.body),alpha:.86}))
+  },[stars,observer])
   const zoom = (factor:number)=>set(c=>({...c,zoom:clamp(c.zoom*factor,.48,18)}))
   function reset() {
     if (!observer) return set({yaw:.25,pitch:.42,zoom:1})
     const [x,y,z] = offset(positionOf(observer===a?b:a),positionOf(observer))
-    set({yaw:Math.atan2(-x,z),pitch:Math.atan2(y,Math.hypot(x,z)),zoom:1})
+    set({yaw:Math.atan2(x,z),pitch:Math.atan2(y,Math.hypot(x,z)),zoom:1})
   }
   useLayoutEffect(reset,[observer])
   useLayoutEffect(()=>{
@@ -41,12 +54,12 @@ export function StellarCanvas({ stars, a, b, observer, radius, extent, pick }: {
       ctx.setTransform(dpr,0,0,dpr,0,0)
       ctx.clearRect(0,0,w,h)
       const O:Point = observer ? positionOf(observer) : [0,0,0]
-      const {yaw,pitch,zoom}=camera
+      const {yaw,pitch,zoom}=state.current
       const c=Math.cos(yaw),s=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch)
       const scale=Math.min(w,h)*.42*zoom
       // Orthographic world view or perspective from the selected star.
       function project([x,y,z]:Point) {
-        const u=x*c+z*s, d=z*c-x*s, v=y*cp-d*sp, depth=d*cp+y*sp
+        const u=x*c-z*s, d=z*c+x*s, v=y*cp-d*sp, depth=d*cp+y*sp
         if (observer && depth<=0) return
         const k=scale/(observer ? depth : extent)
         return {x:w/2+u*k,y:h/2-v*k}
@@ -91,13 +104,13 @@ export function StellarCanvas({ stars, a, b, observer, radius, extent, pick }: {
       targets.current=[]
       tags.current=[]
       const marked=Array.from(new Set([sun,a,b]))
-      function point(body:SolarObject,p:Point,distance:number,focus=false) {
+      function point(body:SolarObject,p:Point,distance:number,focus=false,mag=1) {
         if (body===observer || !focus && marked.includes(body)) return
         const pt=project(offset(p,O))
         if (!pt || pt.x<0 || pt.x>w || pt.y<0 || pt.y>h) return
         const {x,y}=pt
         targets.current.push({x,y,body})
-        const r=focus?4:clamp(2.2-(body.star?.[6]??1)*.18,.7,2.4)
+        const r=focus?4:clamp(2.2-mag*.18,.7,2.4)
         const color=body===sun?'#ffcd76':body===a?'#75f5de':body===b?'#ffaf89':tint(body)
         ctx.globalAlpha=focus ? 1 : radius!==undefined && distance>radius ? .34 : .86
         ctx.fillStyle=color
@@ -112,7 +125,10 @@ export function StellarCanvas({ stars, a, b, observer, radius, extent, pick }: {
           ctx.stroke()
         }
       }
-      for (const star of stars) point(star.body,star.p,star.distance)
+      const gpu=radius===undefined && sprites(ctx,cloud,state.current,w,h,false,observer?-1:extent)
+      // Hit-test GPU sprites only on a click, not on every camera frame.
+      projected.current=gpu?project:undefined
+      if(!gpu) for (const star of stars) point(star.body,star.p,star.distance,false,star.mag)
       ctx.font='600 13px "Onest Variable", sans-serif'
       for (const body of marked) {
         if (body===observer) continue
@@ -135,33 +151,44 @@ export function StellarCanvas({ stars, a, b, observer, radius, extent, pick }: {
       ctx.globalAlpha=1
     }
     function wheel(e:WheelEvent) { e.preventDefault();zoom(Math.exp(-clamp(e.deltaY,-150,150)/400)) }
-    const resize=new ResizeObserver(draw)
+    let frame=0
+    const request=()=>{ if(!frame) frame=requestAnimationFrame(()=>{frame=0;draw()}) }
+    redraw.current=request
+    const resize=new ResizeObserver(request)
     resize.observe(canvas)
     canvas.addEventListener('wheel',wheel,{passive:false})
-    draw()
-    return ()=>{ resize.disconnect();canvas.removeEventListener('wheel',wheel) }
-  },[stars,a,b,observer,radius,extent,camera,byId])
+    request()
+    return ()=>{ cancelAnimationFrame(frame);resize.disconnect();canvas.removeEventListener('wheel',wheel) }
+  },[stars,a,b,observer,radius,extent,cloud,byId])
   return <div className="stellar-canvas">
-    <canvas tabIndex={0} ref={ref} aria-label={radius===undefined?t.starRuler:t.lightSphere}
+    <canvas role="img" tabIndex={0} ref={ref} aria-label={radius===undefined?t.starRuler:t.lightSphere}
       onKeyDown={e=>{
-        if (!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','+','-'].includes(e.key)) return
+        if (!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','+','=','-'].includes(e.key)) return
         e.preventDefault()
         if (e.key==='Home') reset()
-        else if (['+','-'].includes(e.key)) zoom(e.key==='+'?1.3:1/1.3)
-        else set({...camera,yaw:camera.yaw+(e.key==='ArrowRight' ? .14 : e.key==='ArrowLeft' ? -.14 : 0),
-          pitch:camera.pitch+(e.key==='ArrowUp' ? .14 : e.key==='ArrowDown' ? -.14 : 0)})
+        else if (['+','=','-'].includes(e.key)) zoom(e.key!=='-'?1.3:1/1.3)
+        else set(c=>({...c,yaw:c.yaw+(e.key==='ArrowRight' ? .14 : e.key==='ArrowLeft' ? -.14 : 0),
+          pitch:c.pitch+(e.key==='ArrowUp' ? .14 : e.key==='ArrowDown' ? -.14 : 0)}))
       }}
       onPointerDown={e=>{
-        if (!e.isPrimary || e.button!==0) return
+        if (e.button!==0) return
+        touches.current.set(e.pointerId,[e.clientX,e.clientY])
         e.currentTarget.setPointerCapture(e.pointerId)
-        drag.current={x:e.clientX,y:e.clientY,start:camera}
+        drag.current={x:e.clientX,y:e.clientY,start:state.current}
+        if(touches.current.size>1) drag.current=undefined
       }}
       onPointerMove={e=>{
         const d=drag.current
-        if (d && e.isPrimary) set({...camera,yaw:d.start.yaw+(e.clientX-d.x)/125,pitch:d.start.pitch+(e.clientY-d.y)/125})
+        const points=touches.current, prev=points.get(e.pointerId)
+        if(!prev) return
+        const other=[...points.entries()].find(([id])=>id!==e.pointerId)?.[1]
+        points.set(e.pointerId,[e.clientX,e.clientY])
+        if(other) zoom(Math.max(1,Math.hypot(e.clientX-other[0],e.clientY-other[1]))/Math.max(1,Math.hypot(prev[0]-other[0],prev[1]-other[1])))
+        else if (d && e.isPrimary) set({...state.current,yaw:d.start.yaw+(e.clientX-d.x)/125,pitch:d.start.pitch+(e.clientY-d.y)/125})
       }}
-      onPointerCancel={()=>{drag.current=undefined}}
+      onPointerCancel={e=>{touches.current.delete(e.pointerId);drag.current=undefined}}
       onPointerUp={e=>{
+        touches.current.delete(e.pointerId)
         const d=drag.current
         if (!d || !e.isPrimary) return
         drag.current=undefined
@@ -175,6 +202,13 @@ export function StellarCanvas({ stars, a, b, observer, radius, extent, pick }: {
           const distance=Math.hypot(target.x-x,target.y-y)
           if (distance<=nearest) {nearest=distance;found=target.body}
         }
+        const project=projected.current
+        if(project) cloud.forEach((star,i)=>{
+          const p=project(star.p)
+          if(!p) return
+          const d=Math.hypot(p.x-x,p.y-y)
+          if(d<nearest) {nearest=d;found=stars[i]!.body}
+        })
         if (found) pick(found)
       }}/>
     <div className="stellar-tools">

@@ -4,7 +4,7 @@ import { elements } from './data/elements'
 import { namedBands } from './bands'
 import { humanPeriods } from './data/humanity'
 import type { Language } from './language'
-import { periodDates } from './scale'
+import { isPresent, periodDates } from './scale'
 import { skyNames, wikiTitles } from './data/spaceWiki'
 
 export type Band = { title: string; short: string; start: number; end: number; humanity?: boolean; image?: string; dates?: string }
@@ -53,7 +53,7 @@ const cellsByKey = {ru:new Map<string,Hit>(), en:new Map<string,Hit>()}
 export function cellByKey(key: string, lang: Language) {
   if (!/^(element|particle)\//.test(key)) return
   if (!cellsByKey[lang].has(key)) {
-    const cell = tableHits(key.split('/')[1],lang).find(hit => hit.key === key)
+    const cell = tableHits(key.slice(key.indexOf('/')+1),lang).find(hit => hit.key === key)
     if (cell) cellsByKey[lang].set(key,cell)
   }
   return cellsByKey[lang].get(key)
@@ -61,7 +61,7 @@ export function cellByKey(key: string, lang: Language) {
 
 const months = ['января january jan','февраля february feb','марта march mar','апреля april apr','мая may',
   'июня june jun','июля july jul','августа august aug','сентября september sep sept','октября october oct',
-  'ноября november nov','декабря december dec'].map(x => x.split(' '))
+  'ноября november nov','декабря december dec'].map((x,i) => [...x.split(' '), 'янв февр мар апр май июн июл авг сент окт нояб дек'.split(' ')[i], x.slice(0,3)])
 
 export function queryDate(value: string) {
   const raw = value.trim().toLowerCase().replace(/,| г\.?$/g,'').replace(/\s+/g,' ')
@@ -73,14 +73,14 @@ export function queryDate(value: string) {
   const d = iso?.[3] ?? day?.[1] ?? month![2]
   const y = iso?.[1] ?? day?.[3] ?? month![3]
   const num = Number(m) || months.findIndex(row => row.includes(m)) + 1
-  const date = y + '-' + String(num).padStart(2,'0') + '-' + d.padStart(2,'0')
+  const date = y + '-' + String(num).padStart(2,'0') + '-' + d!.padStart(2,'0')
   if (Number(y) && Number.isFinite(Date.parse(date)) && new Date(date).toISOString().startsWith(date)) return date
 }
 
 export const simplify = (s: string) => s.toLowerCase().replaceAll('ё', 'е')
   .normalize('NFD').replace(/([a-z])\p{M}+/gu, '$1').normalize('NFC').replace(/[ʻ‘’']/g, '').trim()
+  .replace(/[\p{Pd} \t]+/gu,' ').trim()
   .replace(/[₀-₉]/g, c => String(c.charCodeAt(0) - 8320)).replace(/(^|[^\p{L}])[мm]\s*(?=\d)/gu, '$1m')
-  .replace(/[\p{Pd} \t]+/gu,' ')
   .replace(/\b(hip|hd|hr)\s*(?=\d)/g, '$1 ')
   .replace(/s\s*\/\s*(\d{4})\s*([a-z])\s*(\d+)/g, 's/$1 $2 $3')
 
@@ -93,10 +93,10 @@ function score(text: string, query: string) {
 }
 
 type SearchEntry = { local: string; foreign: string; alias: string; fields: string; terms: string; description: string }
-const cache = { ru: new WeakMap<Item, SearchEntry>(), en: new WeakMap<Item, SearchEntry>() }
+const cache = { ru: new Map<string, SearchEntry>(), en: new Map<string, SearchEntry>() }
 
 function index(item: Item, lang: Language) {
-  const cached = cache[lang].get(item)
+  const cached = cache[lang].get(keyFor(item))
   if (cached) return cached
   const { t, categories, kinds } = catalogs[lang]
   const other = catalogs[lang === 'ru' ? 'en' : 'ru']
@@ -111,11 +111,11 @@ function index(item: Item, lang: Language) {
   if ('kind' in item) {
     const { star, deep, minor } = item
     const con = star?.[2] ?? deep?.[4]
-    if (con) values.push(...skyNames[con], constellation[con])
+    if (con) values.push(...(skyNames[con]??[]), constellation[con])
     if (star) values.push(star[0] > 0 && 'HIP ' + star[0], star[12] && 'HD ' + star[12], star[13] && 'HR ' + star[13], star[8], star[14])
     if (deep) values.push(deep[0], deep[0].replace(' ', ''), deep[1] && 'M' + deep[1], deep[1] && 'M ' + deep[1])
     if (minor) values.push(minor[1], minor[2])
-    if (wikiTitles[item.id]) values.push(...wikiTitles[item.id])
+    if (wikiTitles[item.id]) values.push(...wikiTitles[item.id]!)
   }
   if (e && item.action === 'birth') {
     const [surname, given] = item.wiki[0].split(', ')
@@ -126,33 +126,23 @@ function index(item: Item, lang: Language) {
   const fields = [...values, !/^Q\d+$/.test(item.id) && item.id].filter(Boolean).join('\n')
   const entry = { local: simplify(item.title), foreign: simplify(alias), alias, fields,
     terms: simplify(fields), description: 'kind' in item && (item.star || item.minor) ? '' : simplify(item.description ?? '') }
-  cache[lang].set(item, entry)
+  cache[lang].set(keyFor(item), entry)
   return entry
 }
 
-// Queries can use the partially prepared cache. Yield between slices for gestures and rendering.
-export function warmSearch(items: Item[], lang: Language) {
-  let position = 0
-  let cancel: () => void
-  function run() {
-    const start = performance.now()
-    while (position < items.length) {
-      index(items[position++], lang)
-      if (position % 64 === 0 && performance.now() - start >= 4) break
-    }
-    if (position < items.length) schedule()
-  }
-  function schedule() {
-    if (window.requestIdleCallback) {
-      const id = window.requestIdleCallback(run)
-      cancel = () => window.cancelIdleCallback(id)
-    } else {
-      const id = window.setTimeout(run, 32)
-      cancel = () => window.clearTimeout(id)
-    }
-  }
-  schedule()
-  return () => cancel()
+function matchesToken(entry:SearchEntry,token:string) {
+  return entry.local.includes(token) || entry.foreign.includes(token) || entry.terms.includes(token) || entry.description.includes(token)
+}
+
+export function yearRange(input:string) {
+  const match=/(?:^|\s)(-?)(\d{1,4})(?:\s*[-–—]\s*(\d{1,4}))?\s*(bce?|до\s*н\.?\s*э\.?|ce|г\.?)?$/i.exec(input.trim())
+  if (!match || !Number(match[2]) || match[3]==='0') return
+  const text=simplify(input.trim().slice(0,match.index))
+  if (text && (!match[3] && !match[4] && match[2]!.length<4 || /^(m|м|ngc|hip|hd|hr|q|s\/.*)$/.test(text))) return
+  const bce=!!match[1] || /^(b|д)/i.test(match[4]??'')
+  const a=bce ? 1-Number(match[2]) : Number(match[2])
+  const b=match[3] ? bce ? 1-Number(match[3]) : Number(match[3]) : a
+  return {from:Math.min(a,b),to:Math.max(a,b),text,single:!text && !match[3] && !match[4] && !bce ? a : undefined}
 }
 
 export function search(items: Item[], value: string, lang: Language, includeBands = false, humanToday?: number, today = humanToday) {
@@ -161,11 +151,15 @@ export function search(items: Item[], value: string, lang: Language, includeBand
   const other = catalogs[lang === 'ru' ? 'en' : 'ru']
   const rows: Hit[] = []
   const date = queryDate(value)
-  const year = /^\d{4}$/.test(query) ? Number(query) : undefined
+  const range = date ? undefined : yearRange(value)
+  const year = range?.single
+  const tokens = (range?.text ?? query).split(' ').filter(Boolean)
+  const combined = range && !year
+  if (value && !query) return []
   const catalogNumber = /^(hip|hd|hr) (\d+)$/.exec(query)
   const dayYear = date ? Number(date.slice(0,4)) : 0
   const qid = /^q\d+$/.test(query)
-  const numeral = / [ivxlcdm]+$/.test(query)
+  const numeral = / (?=[IVXLCDM]+$)M{0,3}(CM|CD|D?C{0,3})(XC|XL|L?X{0,3})(IX|IV|V?I{0,3})$/.test(value.trim())
   const moons = /^(спутники |луны |moons of |satellites of )| moons$/.test(query)
   if ((includeBands || humanToday !== undefined) && query) {
     const bands = (code: Language) => [
@@ -176,10 +170,10 @@ export function search(items: Item[], value: string, lang: Language, includeBand
     bands(lang).forEach((band, i) => {
       const match = (b: Band) => Math.min(rank(b.title, query), rank(b.short, query),
         'era' in b ? rank(String(b.era), query) : 5)
-      const local = match(band), foreign = match(alternate[i])
+      const local = match(band), foreign = match(alternate[i]!)
       const n = Math.min(local, foreign)
       if (n < 5) rows.push({ band, rank: n, title: band.title, key: 'band/' + i,
-        extra: (foreign < local ? alternate[i].title + ' · ' : '') + periodDates(band, lang) })
+        extra: (foreign < local ? alternate[i]!.title + ' · ' : '') + periodDates(band, lang) })
     })
   }
   for (const item of items) {
@@ -190,24 +184,34 @@ export function search(items: Item[], value: string, lang: Language, includeBand
     }
     if (catalogNumber) {
       if ('star' in item && item.star) {
-        const col = catalogNumber[1] === 'hip' ? 0 : catalogNumber[1] === 'hd' ? 12 : 13
+        const col = catalogNumber[1]! === 'hip' ? 0 : catalogNumber[1]! === 'hd' ? 12 : 13
         const n = item.star[col]
-        if (n && String(n).startsWith(catalogNumber[2])) rows.push({title:item.title, key:keyFor(item), item,
-          rank:String(n) === catalogNumber[2] ? 0 : 3, extra:catalogNumber[1].toUpperCase()+' '+n})
+        if (n && String(n).startsWith(catalogNumber[2]!)) rows.push({title:item.title, key:keyFor(item), item,
+          rank:String(n) === catalogNumber[2]! ? 0 : 3, extra:catalogNumber[1]!.toUpperCase()+' '+n})
       }
       continue
     }
     if (date) {
       if (!('age' in item)) continue
-      const present = item.id === 'today' && Date.parse(date) === today
+      const present = isPresent(item) && Date.parse(date) === today
       const exact = present || item.date && item.date <= date && (item.endDate ?? item.date) >= date
       const coarse = !item.era && item.year && item.year <= dayYear && (item.endYear ?? item.year) >= dayYear && (!item.month || item.month === Number(date.slice(5,7)))
       if (exact || coarse) rows.push({ title:item.title, key:keyFor(item), item, rank:coarse ? 3 : present || item.date === date ? 0 : 1,
         extra:coarse ? t.possibleDates : !present && item.date !== date ? t.ongoing : t.exactDays })
       continue
     }
+    if (combined && range) {
+      if (!('age' in item)) continue
+      const start = item.date ? Number(item.date.slice(0,4)) : item.year ?? (isPresent(item) && today ? new Date(today).getUTCFullYear() : 0)
+      const end = item.endDate ? Number(item.endDate.slice(0,4)) : item.endYear ?? start
+      if (!start || (item.era ? 1-start : start)>range.to || (item.era ? 1-end : end)<range.from) continue
+      const entry = tokens.length ? index(item,lang) : undefined
+      if (entry && !tokens.every(token=>matchesToken(entry,token))) continue
+      rows.push({title:item.title,key:keyFor(item),item,rank:0,group:'asDate'})
+      continue
+    }
     if (year && 'age' in item) {
-      const start = item.date ? Number(item.date.slice(0,4)) : item.year
+      const start = item.date ? Number(item.date.slice(0,4)) : item.year ?? (isPresent(item) && today ? new Date(today).getUTCFullYear() : undefined)
       const end = item.endDate ? Number(item.endDate.slice(0,4)) : item.endYear ?? start
       if (item.wiki.some(title => title === query || title.startsWith(query + ' ('))) {
         rows.push({title:item.title,key:keyFor(item),item,rank:-1,group:'asTitle'})
@@ -235,7 +239,8 @@ export function search(items: Item[], value: string, lang: Language, includeBand
     }
     if (numeral && ![entry.local,entry.foreign].some(s => s === query || s.startsWith(query+' '))) continue
     if (numeral && ![entry.local,entry.foreign].includes(query)) {
-      rows.push({title:item.title,key:keyFor(item),item,rank:2,extra:t.similarName})
+      const qualified = [entry.local,entry.foreign].some(s=>s.startsWith(query+' of '))
+      rows.push({title:item.title,key:keyFor(item),item,rank:qualified?1:2,extra:qualified?undefined:t.similarName})
       continue
     }
     if ((item.id === 'm31' && ['андромеда','андромеды','andromeda','м31','m31'].includes(query) ||
@@ -247,9 +252,15 @@ export function search(items: Item[], value: string, lang: Language, includeBand
     let order = Math.min(local, foreign)
     let extra = foreign < local ? entry.alias : undefined
     if (order === 5) {
-      const field = entry.terms.includes(query) && entry.fields.split('\n').find(s => simplify(s).includes(query))
+      const offset = entry.terms.indexOf(query)
+      const field = offset>=0 && entry.fields.split('\n')[entry.terms.slice(0,offset).split('\n').length-1]
       const pos = entry.description.indexOf(query)
-      if (!field && pos < 0) continue
+      if (!field && pos < 0) {
+        if (tokens.length>1 && tokens.every(token=>matchesToken(entry,token))) {
+          rows.push({title:item.title,key:keyFor(item),item,rank:4,extra:t.mention+' · '+tokens.join(' + ')})
+        }
+        continue
+      }
       order = field ? 3 : 4
       extra = t.mention + ' · ' + (field || ((pos > 32 ? '…' : '') + item.description!.slice(Math.max(0, pos - 32), pos + query.length + 36) + '…'))
     } else if (order === 0) extra = [t.match, extra].filter(Boolean).join(' · ')

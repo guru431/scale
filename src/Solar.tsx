@@ -1,3 +1,4 @@
+import { preloadStudy } from './lazy'
 import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { ArrowLeft, Box, ChevronDown, ChevronRight, CircleDashed, Info, Orbit, Satellite, Sparkles } from 'lucide-react'
 import type { SolarObject } from './data/solar'
@@ -6,7 +7,7 @@ import { catalogs, compactDistance, scaleDistance, keyFor, orbitRange } from './
 import { useLocale } from './locale'
 import { colorVar, Ruler, Toolbar, type PairMarks } from './Controls'
 import { useNavigation } from './navigation'
-import { AU_KM, LY, clamp, stellar, distanceUnit, position, ruler, unitName, wholeSystem, type Domain, type Frame, type View } from './scale'
+import { logAxis, lowerBound, AU_KM, LY, clamp, stellar, distanceUnit, position, ruler, unitName, wholeSystem, type Domain, type Frame, type View } from './scale'
 import { tint } from './space/scene'
 import { morphology } from './data/universe'
 
@@ -69,7 +70,7 @@ function layout(items: SolarObject[], f: Frame, width: number, height: number, p
   function group(body: SolarObject, x: number) {
     let nearest: Group | undefined
     for (const g of groups) if (!g.compact && (!nearest || Math.abs(g.x - x) < Math.abs(nearest.x - x))) nearest = g
-    const destination = nearest ?? groups[0]
+    const destination = nearest ?? groups[0]!
     destination.members.push(body)
   }
   for (const body of candidates) {
@@ -77,7 +78,7 @@ function layout(items: SolarObject[], f: Frame, width: number, height: number, p
     const base = (far && body.id === 'sun' ? 34 : diameters[body.id] || (body.deep?.[1] ? 116 : body.au > 240000 && body.kind !== 'star' ? 87 : photos[body.id] ? 82 : body.kind === 'moon' ? 50 : 39)) * size
     const slot = inner.indexOf(body.id)
     if (compact && slot >= 0) {
-      groups.push({ members: [body], x, d: 24, y: height * [0.11, 0.23, 0.76, 0.88][slot], compact: true })
+      groups.push({ members: [body], x, d: 24, y: height * [0.11, 0.23, 0.76, 0.88][slot]!, compact: true })
       continue
     }
     const scaled = !parent && f.span > 3 && f.span <= 65 ? base * .8 : base
@@ -97,7 +98,14 @@ function layout(items: SolarObject[], f: Frame, width: number, height: number, p
     if (found || !groups.length) groups.push({ members: [body], x, d: found?.diameter ?? d, y: found?.y ?? primary })
     else group(body, x)
   }
-  for (const body of extra) group(body, position(body.au, f) * width)
+  const sorted = groups.filter(g=>!g.compact).sort((a,b)=>a.x-b.x)
+  for (const body of extra) {
+    const x=position(body.au,f)*width
+    const i=lowerBound(sorted.length,i=>sorted[i]!.x<x)
+    const left=sorted[i-1], right=sorted[i]
+    const group=left && (!right || x-left.x<=right.x-x) ? left : right ?? groups[0]!
+    group.members.push(body)
+  }
   return groups
 }
 
@@ -128,17 +136,16 @@ const dust = Array.from({ length: 240 }, (_, n) => ({
 type SolarProps = {
   pair?: PairMarks
   width: number; view: Frame; domain: Domain; parent?: string; filtered: boolean; blocked: boolean
-  objects: SolarObject[]; change: (v: View) => void; preset: (v: View) => void; reset: () => void
+  visible: SolarObject[]; change: (v: View) => void; preset: (v: View) => void; reset: () => void
   conditions: string; km: boolean; setKm: (km: boolean) => void; target?: string; spread?: string
   open: (id: 'filters' | 'scale' | 'system' | 'help' | 'go' | 'list') => void; detail: (b: SolarObject) => void
   list: (members: SolarObject[], title: string) => void; clear: () => void; exit: () => void; explore: () => void
 }
 
-export function Solar({ pair, width, view: f, domain, change, preset, reset, parent, filtered, blocked, open, objects, detail, list, clear, exit, target, spread, km, setKm, conditions, explore }: SolarProps) {
+export function Solar({ pair, width, view: f, domain, change, preset, reset, parent, filtered, blocked, open, visible, detail, list, clear, exit, target, spread, km, setKm, conditions, explore }: SolarProps) {
   const { t, lang, byId, kinds, solarViews } = useLocale()
   const nav = useNavigation(f, domain, change, blocked)
   const center = byId.get(parent ?? 'sun')!
-  const visible = useMemo(() => visibleBodies(objects, f), [objects, f.start, f.end])
   const diagram = useRef<HTMLDivElement>(null)
   const [height, setHeight] = useState(340)
   const [available, setAvailable] = useState(340)
@@ -179,7 +186,7 @@ export function Solar({ pair, width, view: f, domain, change, preset, reset, par
     }
     return [...bins.values()]
   }, [visible, f.span, width])
-  const rangeBody = objects.find(b => b.id === spread)
+  const rangeBody = spread ? byId.get(spread) : undefined
   const range = rangeBody && orbitRange(rangeBody)
   const regions = visible.filter(b => b.kind === 'region')
   const labels = zoneLabels(regions, f, width, target)
@@ -190,6 +197,9 @@ export function Solar({ pair, width, view: f, domain, change, preset, reset, par
   const selected = parent ? t.moon : present?.title ?? t.customScale
   const backdrop = parent || far ? undefined : f.focus >= 1e3 ? 'oort' : f.focus >= 2.1 && f.focus <= 3.3 && f.span <= 3 ? 'asteroids' : undefined
   const focusLabel = scaleDistance(f.focus, divisions.step, km, lang, base)
+  const [log,toggleLog]=useState(false)
+  const axis=logAxis(domain.max,1)
+  const analogy=f.focus*AU_KM*.1/1391400
   return <main className="solar" {...nav}>
     <section className={'space' + (far ? ' beyond' : '')}>
       <div className="sky" />
@@ -198,15 +208,15 @@ export function Solar({ pair, width, view: f, domain, change, preset, reset, par
         <div>
           {parent ? <button className="eyebrow" onClick={exit}><ArrowLeft /> {t.toSun}</button>
             : null}
-          <h1>{parent ? (lang === 'en' ? center.title + ' system' : 'Система · ' + center.title) : far ? t.universe : t.solarSystem}</h1>
+          <h1 tabIndex={-1}>{parent ? (lang === 'en' ? center.title + ' system' : 'Система · ' + center.title) : far ? t.universe : t.solarSystem}</h1>
           <button className="note" onClick={() => open('help')}><Info /> {t.solarNote}</button>
         </div>
         <div className="space-actions">
         {!parent && <>
-          <button className="space-jump" onClick={() => far ? reset() : preset(solarViews[7])}>
+          <button className="space-jump" onClick={() => far ? reset() : preset(solarViews[7]!)}>
             {far ? t.toSun : t.universe}<ChevronRight />
           </button>
-          <button className="explore" onClick={explore} aria-label={t.mode3d}><Box />3D</button>
+          <button className="explore" onPointerEnter={preloadStudy.cosmos} onClick={explore} aria-label={t.mode3d}><Box />3D</button>
         </>}
         <div className="units">
           <button className={!km ? 'on' : ''} aria-pressed={!km} onClick={() => setKm(false)}>{far ? unitName(LY, lang) : t.au}</button>
@@ -247,7 +257,7 @@ export function Solar({ pair, width, view: f, domain, change, preset, reset, par
         {projections.map(b => <i className={'projection' + (active === b ? ' linked' : '')} key={b.id} title={b.title}
           style={{ ...colorVar(kinds[b.kind].color), left: position(b.au, f) * width }} />)}
         {groups.map(({ members, x, d, y, compact }) => {
-          const b = members[0]
+          const b = members[0]!
           const inset = width < 680 ? 50 : 64
           const offset = clamp(x, inset, width - inset) - x
           const exact = b.id === parent ? byId.get(parent)! : b
@@ -278,6 +288,17 @@ export function Solar({ pair, width, view: f, domain, change, preset, reset, par
       <Ruler pair={pair} view={f} change={change} divisions={divisions} />
     </section>
     <div className="distance-nav" data-controls>
+      {!parent && <button className="log-toggle" aria-label={t.logMode} title={t.logMode} aria-pressed={log} onClick={()=>toggleLog(!log)}>log</button>}
+      {log && !parent && <div className="log-panel">
+        <small>{t.analogySun} ≈ {analogy.toLocaleString(lang,{maximumSignificantDigits:3})} {t.metresUnit}</small>
+        <input type="range" min="0" max="1" step="any" value={axis.at(f.focus)} aria-label={t.logMode}
+          aria-valuetext={compactDistance(f.focus,km,lang)} onChange={e=>{
+            const focus=axis.value(+e.target.value)
+            change({focus,span:Math.max(.1,focus*.8)})
+          }}/>
+        <i style={{left:axis.at(f.start)*100+'%',width:(axis.at(f.end)-axis.at(f.start))*100+'%'}}/>
+        <small>0 · 1 {t.au} · 10³ {t.au} · 1 {t.ly} · 10³ {t.ly} · 10⁶ {t.ly} · 10⁹ {t.ly}</small>
+      </div>}
       <button className="tool distance-menu" onClick={() => open('scale')}>{selected}<ChevronDown /></button>
       {parent && <nav className="local-nav" aria-label={t.systemScales}>
         {catalogs[lang].system(parent).initial.span < domain.max && <button onClick={reset}>{t.innerOrbits}</button>}
@@ -288,7 +309,7 @@ export function Solar({ pair, width, view: f, domain, change, preset, reset, par
         {solarViews.filter(v => stellar(v) === far).map(v => <button key={v.title} onClick={() => preset(v)} className={v === present ? 'active' : ''}>
           {v === solarViews[0] ? t.innerPlanets : v.title}
         </button>)}
-        {!far && <button className="beyond-link" title={t.beyond} onClick={() => preset(solarViews[7])}>{t.universe}<ChevronRight /></button>}
+        {!far && <button className="beyond-link" title={t.beyond} onClick={() => preset(solarViews[7]!)}>{t.universe}<ChevronRight /></button>}
       </nav>}
     </div>
   </main>

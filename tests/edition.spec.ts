@@ -49,7 +49,7 @@ test('article links and extended readings are localized after an offline restart
     ['ru','Eiffel Tower','Эйфелева башня','Эйфелева_башня'],
     ['en','Эйфелева башня','Eiffel Tower','Eiffel_Tower'],
     ['en','Спутники Юпитера','Jupiter’s moons','Galilean_moons'],
-  ]) {
+  ] as const) {
     if (lang === 'en') await button(page,'English').click()
     await button(page, lang === 'ru' ? 'Поиск' : 'Search').click()
     await page.getByRole('searchbox').fill(query)

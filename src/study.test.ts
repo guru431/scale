@@ -4,7 +4,7 @@ import { conflicts, countries, within } from './data/reigns'
 import { LY, absoluteTime } from './scale'
 import { lightAge, measurable, radiusOn, separation } from './space/stellar'
 import { fieldAt, optics, physicalLength } from './MicroZoom'
-import flags from 'virtual:gallery'
+import packed from 'virtual:gallery'
 import { readFileSync } from 'node:fs'
 
 it('includes co-rulers, conflicts and sovereign changes at the selected year',()=>{
@@ -43,11 +43,12 @@ it('orders physical zoom by field width and changes ruler units without rounding
   expect(physicalLength(.000003,'en')).toBe('3 fm')
   for (const [i,s] of optics.entries()) {
     expect(catalogs.en.microById.has(s.id)).toBe(true)
-    if(i) expect(s.field).toBeLessThan(optics[i-1].field)
+    if(i) expect(s.field).toBeLessThan(optics[i-1]!.field)
   }
 })
 
 it('classifies readings by language and distinguishes online images from local files',()=>{
+  const flags=JSON.parse(packed)
   const read=(file:string)=>JSON.parse(readFileSync(file,'utf8'))
   for (const lang of ['ru','en']) {
     const rows=read('public/history/'+lang+'/original.json')

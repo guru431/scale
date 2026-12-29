@@ -27,7 +27,7 @@ dialog .icon.save:hover, dialog .icon.close:hover { background: #384752 }
 .map-dialog { width: min(94vw, 900px, max(700px, 185dvh - 610px)); max-height: 96dvh }
 .help-dialog, .period-dialog { width: min(94vw, 640px) }
 .filters-dialog { width: min(94vw, 454px) }
-.check-list button, .row { display: flex; justify-content: start; width: 100%; height: 49px; padding: 0 10px; text-align: left; font-size: 15px; border-radius: 9px; gap: 14px }
+.check-list button, .row { display: flex; justify-content: start; width: 100%; min-height:44px; height:auto; padding:6px 10px; text-align: left; font-size: 15px; border-radius: 9px; gap: 14px }
 .check-list .all { margin-bottom: 6px; border-bottom: 1px solid var(--line); border-radius: 0; height: 43px }
 .check-list i { width: 9px; height: 9px; border-radius: 50%; background: var(--tone) }
 .check { margin-left: auto; width: 21px; height: 21px; border: 1px solid #ffffff52; border-radius: 6px; display: grid; place-items: center }

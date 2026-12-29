@@ -12,11 +12,13 @@ function load(url: string) {
       if (!response.ok) throw Error(url)
       return response.json() as Promise<Record<string, unknown>>
     }).catch(error => {
-      requests.delete(url)
+      if (requests.get(url) === request) requests.delete(url)
       throw error
     })
-    requests.set(url, request)
   }
+  requests.delete(url)
+  requests.set(url, request)
+  if (requests.size > 12) requests.delete(requests.keys().next().value!)
   return request
 }
 
@@ -27,6 +29,7 @@ export function useRecord<T>(resource: Resource, event?: HistoryEvent) {
   const id = event?.id
   const folder = event?.humanOnly ? 'humanity' : 'history'
   useEffect(() => {
+    setRecord(undefined)
     if (!id) return
     let current = true
     const block = id.startsWith('Q') ? Number(id.slice(1)) % 64 : 'original'

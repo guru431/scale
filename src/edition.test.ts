@@ -43,7 +43,7 @@ it('checks single-year election, uprising and diplomacy titles and reviewed date
     const year = e.date?.slice(0,4) ?? String(e.year)
     if (e.topic === 'politics' && /выбор/i.test(e.wiki[0]) || e.action === 'startEvent' && ['uprisings','diplomacy'].includes(e.topic)) {
       const years = new Set(e.wiki.join(' ').match(/\b[12]\d{3}\b/g))
-      if (years.size === 1 && !e.endDate && !e.endYear) expect(years.has(year) || !!(e.datingSource && e.description?.includes([...years][0])), e.id).toBe(true)
+      if (years.size === 1 && !e.endDate && !e.endYear) expect(years.has(year) || !!(e.datingSource && e.description?.includes([...years][0]!)), e.id).toBe(true)
     }
     if (e.id === 'Q233943') {
       expect(e.date).toBe('1898-08-24')
@@ -70,8 +70,8 @@ it('assigns each photo to just one event and keeps original images offline', () 
   }
   const names = new Set<string>(), files: string[] = []
   for (const [id, data] of photos) {
-    const [path, author, license, url, extension] = data as string[]
-    const name = decodeURIComponent(path.split('/')[path.startsWith('thumb/') ? 3 : 2])
+    const [path, author, license, url, extension] = data as [string,string,string,string,string?]
+    const name = decodeURIComponent(path.split('/')[path.startsWith('thumb/') ? 3 : 2]!)
     if (!name || names.has(name) || !catalogs.en.eventById.has(id) ||
         !url.startsWith('https://creativecommons.org/') || !license || license.startsWith('CC BY') && !author) throw Error(id)
     names.add(name)
@@ -102,5 +102,5 @@ it('preserves astronomical year conversion and order across the two eras', () =>
   expect(war.era).toBe('BCE')
   expect(war.year).toBe(218)
   expect(new Date(absoluteTime(war.age, today)).getUTCFullYear()).toBe(-217)
-  expect(events.every((e, i) => !i || e.age <= events[i-1].age)).toBe(true)
+  expect(events.every((e, i) => !i || e.age <= events[i-1]!.age)).toBe(true)
 })

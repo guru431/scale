@@ -30,7 +30,7 @@ const intervals: [number, string, string, string, string, string][] = [
 
 export const periods = intervals.map(([start, title, era, image, color, story], i) => ({
   start: start * MA, end: (intervals[i + 1]?.[0] ?? 0) * MA, title, era, image, color, story,
-  short: ['Катархей', 'Архей', 'Протерозой', 'Кембрий', 'Ордовик', 'Силур', 'Девон', 'Карбон', 'Пермь', 'Триас', 'Юра', 'Мел', 'Палеоген', 'Неоген', 'Четвертичный'][i],
+  short: ['Катархей', 'Архей', 'Протерозой', 'Кембрий', 'Ордовик', 'Силур', 'Девон', 'Карбон', 'Пермь', 'Триас', 'Юра', 'Мел', 'Палеоген', 'Неоген', 'Четвертичный'][i]!,
 }))
 export type Period = typeof periods[number] & { humanity?: boolean; dates?: string }
 
@@ -55,8 +55,8 @@ const eras: Record<string, string> = {
   [precambrian]: 'Precambrian', [paleo]: 'Paleozoic Era', [meso]: 'Mesozoic Era', [ceno]: 'Cenozoic Era',
 }
 const englishPeriods: Period[] = periods.map(p => {
-  const [short, story] = english[p.short]
-  return { ...p, short, story, era: eras[p.era], title: short + (p.era === precambrian ? ' Eon' : ' Period') }
+  const [short, story] = english[p.short]!
+  return { ...p, short, story, era: eras[p.era]!, title: short + (p.era === precambrian ? ' Eon' : ' Period') }
 })
 
 export function periodsFor(lang: Language) {
@@ -65,7 +65,7 @@ export function periodsFor(lang: Language) {
 
 export function periodFor(age: number, lang: Language = 'ru') {
   const list = periodsFor(lang)
-  return list.find(p => age > p.end) ?? list[list.length - 1]
+  return list.find(p => age > p.end) ?? list[list.length - 1]!
 }
 export function sceneFor(age: number) {
   if (age > 4540 * MA) return 'disk'

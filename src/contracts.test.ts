@@ -33,11 +33,11 @@ it('matches short names, ages, epochs and both JPL spellings in both languages',
   for (const lang of ['ru', 'en'] as const) {
     const items = [...catalogs[lang].chronology(today), ...catalogs[lang].bodies]
     for (const q of ['Триас','Юра','Пермь','Карбон','Кембрий','Байосский','Jurassic','Holocene']) {
-      const row = search(items, q, lang, true)[0]
+      const row = search(items, q, lang, true)[0]!
       expect(row.band, q).toBeDefined()
       expect(row.rank).toBe(0)
     }
-    const a = search(items, 'S/2023 S61', lang)[0]
+    const a = search(items, 'S/2023 S61', lang)[0]!
     expect(a.item?.title).toBe('S/2023 S 61')
     expect(a).toEqual(search(items, 'S/2023 S 61', lang)[0])
   }
@@ -54,7 +54,7 @@ it('limits orbit ranges to modeled orbits and distinguishes reference points', (
 
 it('merges bookmark keys only after validation, including legacy arrays', () => {
   const keys = ['history/galileo', 'solar/ganymede', 'solar/ganymede', 'unknown']
-  const result = previewImport(JSON.stringify({version: 1, bookmarks: keys}), [keys[0]])
+  const result = previewImport(JSON.stringify({version: 1, bookmarks: keys}), [keys[0]!])
   expect(result).toEqual({ additions: [keys[1]], duplicates: 2, unknown: 1 })
   expect(previewImport(JSON.stringify(keys), keys).additions).toEqual([])
   for (const data of ['[1]', '{}', '!', '{"version":2,"bookmarks":[]}']) expect(() => previewImport(data, keys)).toThrow()
@@ -106,17 +106,31 @@ describe('release documentation', () => {
     }
   })
   it('resolves internal markdown paths and heading anchors', () => {
-    for (const file of ['README.md','README.ru.md','docs/history.md','docs/solar.md','docs/photos.md','docs/hosting.md','docs/screenshots/README.md']) {
+    const markdown = [...readdirSync('.').filter(f=>/^(README.*|AGENTS|CLAUDE)\.md$/.test(f)),
+      ...readdirSync('docs',{recursive:true,encoding:'utf8'}).filter(f=>f.endsWith('.md')).map(f=>join('docs',f))]
+    for (const file of markdown) {
       for (const [, url] of read(file).matchAll(/(?:\]\(|(?:href|src)=")([^)"\s]+)/g)) {
-        if (url.startsWith('https://') || url.startsWith('http://')) continue
+        if (!url || url.startsWith('https://') || url.startsWith('http://')) continue
         const [ref, anchor] = url.split('#')
         const target = ref ? join(dirname(file), ref) : file
         expect(existsSync(target), url).toBe(true)
         if (anchor) {
-          const ids = [...read(target).matchAll(/^#+ (.*)$/gm)].map(m => m[1].toLowerCase().replace(/[^\p{L}\p{N} -]/gu,'').replaceAll(' ','-'))
+          const ids = [...read(target).matchAll(/^#+ (.*)$/gm)].map(m => m[1]!.toLowerCase().replace(/[^\p{L}\p{N} -]/gu,'').replaceAll(' ','-'))
           expect(ids, file + ' → ' + url).toContain(anchor)
         }
       }
     }
   })
+})
+
+it('documents each worker content type in both hosting checklists',()=>{
+  const mime=read('scripts/worker.js').split('const types = {')[1]!.split('}')[0]!
+  const languages=read('docs/hosting.md').split(/^## /m).slice(1,3)
+  expect(languages).toHaveLength(2)
+  for(const [,ext,types] of mime.matchAll(/(\w+): \[([^\]]+)\]/g)) {
+    for(const text of languages) {
+      expect(text).toContain('.'+ext)
+      for(const type of types!.matchAll(/'([^']+)'/g)) expect(text).toContain(type[1])
+    }
+  }
 })

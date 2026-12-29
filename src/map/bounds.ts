@@ -64,9 +64,27 @@ export function box(view: View, a: Position, b: Position): Bounds {
   const width = Math.abs(b.x - a.x) * 360 / view.zoom
   return {
     west: width === 360 ? -180 : west,
-    east: width === 360 ? 180 : wrap(west + width),
+    east: width === 360 || west + width === 180 ? 180 : wrap(west + width),
     north: view.lat - 180 * (Math.min(a.y, b.y) - 0.5) / view.zoom,
     south: view.lat - 180 * (Math.max(a.y, b.y) - 0.5) / view.zoom,
     label: 'customRegion',
   }
 }
+
+const rad=Math.PI/180
+const radius=6371
+export const surfaceArea=4*Math.PI*radius**2
+export const area=(b:Bounds)=>radius**2*span(b)*rad*(Math.sin(b.north*rad)-Math.sin(b.south*rad))
+export function greatCircle(lat:number,lon:number,lat2:number,lon2:number) {
+  const h=Math.sin((lat2-lat)*rad/2)**2 + Math.cos(lat*rad)*Math.cos(lat2*rad)*Math.sin((lon2-lon)*rad/2)**2
+  return 2*radius*Math.asin(Math.sqrt(Math.min(1,h)))
+}
+
+export const presets: Bounds[] = [
+  { label: 'europe', west: -25, east: 60, north: 72, south: 35 },
+  { label: 'asia', west: 25, east: -170, north: 80, south: -10 },
+  { label: 'africa', west: -18, east: 52, north: 38, south: -35 },
+  { label: 'northAmerica', west: -169, east: -45, north: 75, south: 7 },
+  { label: 'southAmerica', west: -83, east: -33, north: 14, south: -56 },
+  { label: 'oceania', west: 110, east: -130, north: 10, south: -49 },
+]

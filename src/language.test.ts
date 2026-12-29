@@ -28,7 +28,7 @@ it('сохраняет хронологию, координаты и ключи 
   expect([...Object.keys(earlyEN), ...Object.keys(lateEN)].sort()).toEqual(events.map(e => e.id).sort())
   expect(translated.map(keyFor)).toEqual(events.map(keyFor))
   for (const [index, e] of translated.entries()) {
-    const original = events[index]
+    const original = events[index]!
     expect(Boolean(e.location)).toBe(Boolean(original.location))
     expect(e.title.trim() && e.description?.trim()).toBeTruthy()
     expect([e.title, e.description, e.location, eventTime(e, 'en')].join(' ')).not.toMatch(cyrillic)

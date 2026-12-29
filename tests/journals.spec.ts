@@ -33,8 +33,14 @@ test('startup follows browser language and recovers from malformed and empty ind
 
 test('a stalled request expires, releases the pending index and keeps Cell reachable', async ({page}) => {
   await page.addInitScript(() => {
+    // Only the held request gets the synthetic deadline. A real retry must use the app timeout.
+    if (sessionStorage.getItem('held-index')) return
     const timeout = AbortSignal.timeout.bind(AbortSignal)
-    AbortSignal.timeout = ms=>timeout(ms===20000 ? 500 : ms)
+    AbortSignal.timeout = ms=>{
+      if(ms!==20000 || sessionStorage.getItem('held-index')) return timeout(ms)
+      sessionStorage.setItem('held-index','1')
+      return timeout(500)
+    }
   })
   let release!: () => void
   const held = new Promise<void>(resolve => { release = resolve })
@@ -331,7 +337,7 @@ test('Universe edges remain legible on a small reading display and filters expla
     const edges = page.locator('.edge-label span')
     await expect(edges).toHaveCount(2)
     const [a,b] = await edges.evaluateAll(nodes => nodes.map(n=>n.getBoundingClientRect()))
-    expect(a.right).toBeLessThan(b.left)
+    expect(a!.right).toBeLessThan(b!.left)
   }
   const view = {section:'distances',parent:'jupiter',focus:0,span:.001,filters:['planet'],spread:'ganymede',km:true}
   await page.goto('/?lang=ru&v=1&view='+encodeURIComponent(JSON.stringify(view))+'#distances')

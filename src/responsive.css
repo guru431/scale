@@ -5,7 +5,7 @@
   .about { margin-top: 20px }
 }
 @media (max-height: 685px) and (min-width: 701px) {
-  :root { --nav: 54px; --lead: 20px; --card: 138px; --bottom: 54px; --ticks: 48px; --band: 30px }
+  :root { --nav: calc(54px + env(safe-area-inset-top)); --lead: 20px; --card: 138px; --bottom: 54px; --ticks: 48px; --band: 30px }
   .history { grid-template-rows: minmax(214px, 1fr) max-content var(--bottom) }
   .hero { padding-block: 12px }
   .hero-text h1 { font-size: min(5vw, 52px); margin-block: 6px 10px }
@@ -62,7 +62,7 @@
 }
 @media (max-width: 700px) {
   :root {
-    --edge: 17px; --nav: 97px; --tools: 39px; --ticks: 50px; --band: 32px;
+    --edge: 17px; --nav: calc(97px + env(safe-area-inset-top)); --tools: 39px; --ticks: 50px; --band: 32px;
     --bottom: 65px; --card: clamp(155px, 21dvh, 194px); --lead: 23px;
   }
   .top { grid-template-columns: 1fr auto; grid-template-rows: 54px 1fr; padding: 0 var(--edge) }
@@ -70,7 +70,6 @@
   .brand img { width: 26px }
   .utilities { grid-area: 1 / 2; gap: 1px }
   .utilities .icon svg { width: 19px; height: 19px }
-  .utilities i, .utilities .expand { display: none }
   .sections { grid-column: 1 / 3; justify-content: space-evenly; gap: 0 }
   .sections button { flex: 1; font-size: clamp(12px, 3.5vw, 15px); gap: 5px; padding-inline: 1px }
   .sections svg.lucide { width: 19px; height: 19px }
@@ -92,7 +91,6 @@
   .arrows svg.lucide { width: 19px; height: 19px }
   .tools { height: calc(var(--tools) + 52px); align-items: flex-start }
   .tools .tool { padding-inline: 10px; gap: 5px }
-  .tool span { display: initial; font-size: 13px }
   .tool.map span { max-width: 25vw }
   .tools .focus-value { bottom: auto; margin-top: calc(var(--tools) + 17px); min-height: 34px; padding: 6px 11px; font-size: 14px }
   .tick span { font-size: 12px; bottom: calc(100% + 6px) }
@@ -104,7 +102,7 @@
   .event-wrap:first-child { padding-left: 10px }
   .event-wrap:last-child { padding-right: 10px }
   .caption { padding: 10px 11px 12px }
-  .caption h3 { font-size: 14px; letter-spacing: -.02em }
+  .caption h2 { font-size: 14px; letter-spacing: -.02em }
   .when { font-size: 11px }
   .overview { gap: 12px; padding-inline: 13px }
   .overview button { font-size: 12px; gap: 4px }
@@ -119,7 +117,7 @@
   .units button { width: 36px; font-size: 12px; height: 27px }
   .solar .eyebrow { font-size: 10px; letter-spacing: .09em; gap: 6px }
   .diagram { margin-bottom: 15px }
-  .distance-nav { padding: 11px 7px }
+  .distance-nav { padding:11px 7px max(11px,env(safe-area-inset-bottom)) }
   .distance-nav nav { display: none }
   .distance-nav .local-nav { display: flex }
   .distance-nav:has(.local-nav) .distance-menu { display: none }
@@ -157,12 +155,12 @@
   .utilities .icon { width: 30px }
   .tools .map span { display: none }
   .caption { padding: 8px }
-  .caption h3 { font-size: 13px }
+  .caption h2 { font-size: 13px }
   .left-tools, .right-tools { gap: 5px }
   .system-head .note { font-size: 11px }
 }
 @media (max-width: 700px) and (max-height: 740px) {
-  :root { --nav: 84px; --card: 143px; --ticks: 45px; --band: 29px; --bottom: 48px; --lead: 20px; --tools: 36px }
+  :root { --nav: calc(84px + env(safe-area-inset-top)); --card: 143px; --ticks: 45px; --band: 29px; --bottom: 48px; --lead: 20px; --tools: 36px }
   .top { grid-template-rows: 45px 1fr }
   .history { grid-template-rows: minmax(210px, 1fr) max-content var(--bottom) }
   .hero { padding-bottom: 13px }
@@ -195,7 +193,7 @@
   .distance-menu { display: inline-flex }
   .distance-nav:has(.local-nav) .distance-menu { display: none }
   .solar { grid-template-rows: minmax(365px, 1fr) max-content max-content }
-  .distance-nav { padding-block: 10px }
+  .distance-nav { padding-block:10px max(10px,env(safe-area-inset-bottom)) }
   .solar { touch-action: pan-y }
   .diagram { touch-action: none }
 }
@@ -231,13 +229,13 @@
   .reading .tools .tool svg { width: 16px; height: 16px }
   .reading .tools .list-tool { flex-direction: row }
   .reading .tools .list-tool span { display: none }
-  .reading .tools .systems span { max-width: 56px }
+  .reading .tools .systems span { max-width: 63px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
   .reading .systems svg { display: none }
   .reading .tick span { font-size: 13px }
 }
 @media (max-width: 420px) {
   .planet-strip .planet { flex-direction: column; gap: 1px; font-size: 10px; min-height: 43px }
-  .overview-actions .icon { width: 21px }
+  .overview-actions .icon { width: 24px }
   .tools .tool { gap: 3px; padding-inline: 6px }
   .tools .list-tool svg { width: 15px }
   .tools .map span { max-width: 17vw; font-size: 11px }
@@ -257,7 +255,7 @@
   .hero-text h1 { font-size: 27px }
 }
 @media (orientation: landscape) and (max-height: 500px) {
-  :root { --nav: 42px; --tools: 34px; --ticks: 44px; --band: 26px; --lead: 14px; --card: 86px; --bottom: 54px; --edge: max(10px,env(safe-area-inset-left),env(safe-area-inset-right)) }
+  :root { --nav: calc(42px + env(safe-area-inset-top)); --tools: 34px; --ticks: 44px; --band: 26px; --lead: 14px; --card: 86px; --bottom: 54px; --edge: max(10px,env(safe-area-inset-left),env(safe-area-inset-right)) }
   .top { display: flex; padding-inline: var(--edge); justify-content: space-between }
   .top .brand { font-size: 0 }
   .brand img { width: 26px }
@@ -280,7 +278,7 @@
   .tick span { font-size: 12px; bottom: calc(100% + 1px) }
   .tick.major { height: 16px }
   .caption { padding: 4px 6px }
-  .caption h3, .when { font-size: 11px; margin: 0 }
+  .caption h2, .when { font-size: 11px; margin: 0 }
   .solar { grid-template-rows: minmax(165px,1fr) max-content max-content }
   .system-head { padding: 4px var(--edge); position: relative; min-height: 42px }
   .system-head > div:first-child { display: flex; align-items: center; gap: 15px }
@@ -350,4 +348,39 @@
   .periods .current { border-bottom: 4px solid Highlight; text-decoration: underline }
   .planet-link { stroke: Highlight }
   .planet-strip .linked { outline: 2px solid Highlight }
+}
+
+.top { padding-top:env(safe-area-inset-top) }
+.overview { padding-bottom:env(safe-area-inset-bottom) }
+dialog .inside { padding-bottom:env(safe-area-inset-bottom) }
+.chips + .history :is(.events,.ruler) { touch-action:none }
+.year-form select { flex-shrink:0 }
+.tools button, .overview button, .overview-actions select, .distance-nav button { min-width:24px; min-height:24px }
+.overview .density button { min-width:24px }
+.overview .density { overflow-x:auto; scrollbar-width:none }
+.detail-bar .copy { position:absolute; top:100%; margin:0; max-width:100%; background:var(--panel); padding:6px; overflow-wrap:anywhere }
+.skip { position:fixed; top:-100px; z-index:20; background:var(--panel); padding:12px }
+.skip:focus { top:env(safe-area-inset-top) }
+.proportions { display:block; width:min(100%,360px); margin:auto }
+.reduce *, .reduce *::before, .reduce *::after { animation:none!important; transition:none!important; scroll-behavior:auto!important }
+.pad :is(p,.row,.reading-text,.result b), .micro p, .detail, .study { font-size:calc(16px * var(--font-scale,1)) }
+.labels .tools .tool span { display:inline; font-size:11px; max-width:70px }
+.labels .tools .tool { flex-direction:column; gap:0; min-height:36px }
+.labels .tools .tool svg { display:none }
+.labels .tools .list-tool { width:auto }
+.loupe { position:absolute; bottom:100%; left:50%; transform:translateX(-50%); background:var(--panel); z-index:5; color:var(--mint); font-weight:600; padding:10px 16px; border-radius:12px; pointer-events:none; white-space:nowrap }
+.distance-nav { position:relative }
+.log-toggle { flex:none; padding:4px 8px; min-height:36px; border-radius:18px; border:1px solid var(--line); color:var(--mint) }
+.log-panel { position:absolute; bottom:100%; left:5%; width:90%; z-index:3; border:1px solid var(--line); border-radius:12px; padding:10px; background:#0c1a28; text-align:center; font-size:13px }
+.log-panel input { display:block; width:100%; min-height:26px }
+.log-panel i { position:absolute; height:4px; background:var(--mint); min-width:3px; margin-top:-4px; pointer-events:none }
+@media(max-width:700px) {
+  .distance-nav { gap:5px }
+  .labels .tools .tool span { font-size:9px; max-width:48px; text-overflow:ellipsis; white-space:nowrap; overflow:hidden }
+}
+
+@media (min-width:701px) and (max-height:720px) and (min-height:686px) {
+  .history { grid-template-rows:minmax(232px,1fr) max-content var(--bottom) }
+  .hero { padding-block:10px }
+  .hero-text h1 { margin-block:8px }
 }

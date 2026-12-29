@@ -1,3 +1,4 @@
+import { lowerBound } from '../scale'
 import { memo, useId } from 'react'
 import { project, span, type Bounds, type Position, type View } from './bounds'
 import earth from './earth.json'
@@ -8,16 +9,46 @@ export interface MapPoint { id: string; title: string; caption: string; location
 export interface Size { width: number; height: number }
 interface Group extends Position { points: MapPoint[] }
 
+export function geographicIndex(points:MapPoint[]) {
+  const order=new Map(points.map((point,i)=>[point,i]))
+  const rows=points.slice().sort((a,b)=>a.lat-b.lat)
+  const lat=Float64Array.from(rows,p=>p.lat)
+  const lon=Float64Array.from(rows,p=>p.lon)
+  return (view:View,size:Size,pin?:MapPoint)=>{
+    const start=lowerBound(rows.length,i=>lat[i]!<view.lat-90/view.zoom)
+    const end=lowerBound(rows.length,i=>lat[i]!<=view.lat+90/view.zoom)
+    const visible=pin?[pin]:[]
+    for(let i=start;i<end;i++) {
+      const delta=Math.abs(view.lon-lon[i]!)
+      if(rows[i]!==pin && Math.min(delta,360-delta)<=180/view.zoom) visible.push(rows[i]!)
+    }
+    const groups=groupPoints(view,size,visible)
+    // Keep the chronology and keyboard order of the input, even after a latitude lookup.
+    for(const group of groups) group.points.sort((a,b)=>a===pin?-1:b===pin?1:order.get(a)!-order.get(b)!)
+    return groups
+  }
+}
+
 export function groupPoints(view: View, size: Size, points: MapPoint[]) {
   const groups: Group[] = []
   const radius = Math.max(27, String(points.length).length * 8 + 14)
+  const grid=new Map<number,Group[]>()
+  const stride=Math.ceil(size.width/radius)+3
   for (const point of points) {
     const { x, y } = project(view, point.lon, point.lat)
     if (x < 0 || y < 0 || x > 1 || y > 1) continue
-    const group = groups.find(item =>
-      ((x - item.x) * size.width) ** 2 + ((y - item.y) * size.height) ** 2 < radius ** 2)
+    const cell=Math.floor(x*size.width/radius)+stride*Math.floor(y*size.height/radius)
+    let group:Group|undefined
+    for (let dy=-1; dy<=1 && !group; dy++) for(let dx=-1; dx<=1 && !group; dx++)
+      group=grid.get(cell+dy*stride+dx)?.find(item=>
+        ((x-item.x)*size.width)**2 + ((y-item.y)*size.height)**2 < radius**2)
     if (group) group.points.push(point)
-    else groups.push({ x, y, points: [point] })
+    else {
+      const row={x,y,points:[point]}
+      groups.push(row)
+      if(!grid.has(cell)) grid.set(cell,[])
+      grid.get(cell)!.push(row)
+    }
   }
   return groups
 }
@@ -31,7 +62,7 @@ const continentCenters = [
   { lon: 134, lat: -25, name: 'australia', level: 0 },
   { lon: 0, lat: -77, name: 'antarctica', level: 0 },
 ] as const
-const labelsEN = earth.labels.map(label => ({ ...label, name: namesEN[label.name] }))
+const labelsEN = earth.labels.map(label => ({ ...label, name: namesEN[label.name] ?? label.name }))
 
 export function mapLabels(lang: 'ru'|'en', t: ReturnType<typeof useLocale>['t']) {
   return [...continentCenters.map(c=>({...c,name:t[c.name]})), ...(lang === 'en' ? labelsEN : earth.labels)]
@@ -97,6 +128,7 @@ export function Frame({ view, bounds }: { view: View; bounds: Bounds }) {
   const mid = project(view, bounds.west + width / 2, bounds.north)
   const w = width * view.zoom / 360
   const h = (bounds.north - bounds.south) * view.zoom / 180
+  if (width===360) return <span className="region-map-frame" style={{left:0,top:mid.y*100+'%',width:'100%',height:h*100+'%',borderInline:0}}/>
   // The chosen rectangle can straddle the left and right edges of the viewport.
   return [-1, 0, 1].map(offset => {
     const left = mid.x + offset * view.zoom - w / 2

@@ -1,16 +1,18 @@
+import { reducedMotion } from '../motion'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { Check, Earth, Hand, MapPin, Minus, Plus, Scan, SquareDashed, X, Play, Pause, SkipBack, SkipForward, Clock3 } from 'lucide-react'
-import { box, contains, fit, maxZoom, project, transform, world, type Bounds, type Position, type View } from './bounds'
+import { presets, area, surfaceArea, box, contains, fit, maxZoom, project, transform, world, type Bounds, type Position, type View } from './bounds'
 import type { HistoryEvent } from '../data/history'
 import { intersects, yearView } from '../scale'
 import { simplify } from '../search'
-import { Frame, Geography, mapLabels, groupPoints, type MapPoint, type Size } from './Geography'
+import { Frame, Geography, mapLabels, groupPoints, geographicIndex, type MapPoint, type Size } from './Geography'
 import { useLocale } from '../locale'
 import './RegionMap.css'
 
 export { contains, type Bounds } from './bounds'
 
 interface RegionMapProps {
+  example?:boolean
   points: (MapPoint & {event:HistoryEvent})[]
   today: number
   value: Bounds | null
@@ -23,15 +25,6 @@ interface RegionMapProps {
   onApply: (value: Bounds | null) => void
   onClose: () => void
 }
-
-const presets: Bounds[] = [
-  { label: 'europe', west: -25, east: 60, north: 72, south: 35 },
-  { label: 'asia', west: 25, east: -170, north: 80, south: -10 },
-  { label: 'africa', west: -18, east: 52, north: 38, south: -35 },
-  { label: 'northAmerica', west: -169, east: -45, north: 75, south: 7 },
-  { label: 'southAmerica', west: -83, east: -33, north: 14, south: -56 },
-  { label: 'oceania', west: 110, east: -130, north: 10, south: -49 },
-]
 
 const fields = ['south','west','north','east'] as const
 const center = { x: 0.5, y: 0.5 }
@@ -53,14 +46,14 @@ function position(el: HTMLElement, event: { clientX: number; clientY: number }):
 }
 
 function pinch(contacts: Map<number, Position>, size: Size) {
-  const [a, b] = contacts.values()
+  const [a,b]=[...contacts.values()] as [Position,Position]
   return {
     midpoint: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
     distance: Math.max(1, Math.hypot((a.x - b.x) * size.width, (a.y - b.y) * size.height)),
   }
 }
 
-export default function RegionMap({ points, today, value, onApply, onClose, place, spanLabel, detailItem, locate, nearest, totalEvents }: RegionMapProps) {
+export default function RegionMap({ example, points, today, value, onApply, onClose, place, spanLabel, detailItem, locate, nearest, totalEvents }: RegionMapProps) {
   const { t, lang, eventById } = useLocale()
   const [invalid, setInvalid] = useState(false)
   const [editing, setEditing] = useState(false)
@@ -77,22 +70,31 @@ export default function RegionMap({ points, today, value, onApply, onClose, plac
   const [detail, setDetail] = useState<string | undefined>(place)
   const [nearby, showNearby] = useState(false)
   const [query, search] = useState('')
-  const locations = useMemo(() => {
-    const term = simplify(query)
-    if (!term) return []
+  const names = useMemo(() => {
     const places = new Map<string,{name:string; lon:number; lat:number; id?:string}>()
     function add(name:string,lon:number,lat:number,id?:string) {
-      if (!simplify(name).includes(term)) return
       const key = name+'/'+lon+'/'+lat
       if (!places.has(key)) places.set(key,{name,lon,lat,id})
     }
     for (const p of points) add(eventById.get(p.id)?.location ?? p.title,p.lon,p.lat,p.id)
     for (const label of mapLabels(lang,t)) add(label.name,label.lon,label.lat)
     for (const e of eventById.values()) if (e.location && e.lat != null && e.lon != null) add(e.location,e.lon,e.lat)
-    const rank = (s:string) => simplify(s) === term ? 0 : simplify(s).startsWith(term) ? 1 : 2
-    return [...places.values()].sort((a,b)=>rank(a.name)-rank(b.name)).slice(0,12)
-  },[query,points,eventById,lang,t])
-  function centerPlace(p:typeof locations[number]) {
+    return [...places.values()].map(p=>({...p,norm:simplify(p.name)}))
+  },[points,eventById,lang,t])
+  const locations=useMemo(()=>{
+    const term=simplify(query)
+    if(!term) return []
+    const ordered:[typeof names,typeof names,typeof names]=[[],[],[]]
+    for(const p of names) {
+      const i=p.norm.indexOf(term)
+      if(i<0) continue
+      const group=ordered[i ? 2 : p.norm===term ? 0 : 1]
+      if(group.length<12) group.push(p)
+      if(ordered[0].length===12) break
+    }
+    return ordered.flat().slice(0,12)
+  },[names,query])
+  function centerPlace(p:{name:string;lat:number;lon:number;id?:string}) {
     setView(transform({lon:p.lon,lat:p.lat,zoom:10},center,center))
     setDetail(p.id)
     search('')
@@ -105,7 +107,7 @@ export default function RegionMap({ points, today, value, onApply, onClose, plac
   const gesture = useRef<Gesture | null>(null)
   const bounds = draft ?? selection
   const inside = (p: MapPoint) => !bounds || contains(bounds, p.lat, p.lon)
-  const [playback, setPlayback] = useState(false)
+  const [playback, setPlayback] = useState(!!example)
   const [playing, play] = useState(false)
   const [speed, setSpeed] = useState(1)
   const [step, seek] = useState(0)
@@ -133,7 +135,7 @@ export default function RegionMap({ points, today, value, onApply, onClose, plac
   useEffect(() => {
     if (!playing) return
     if (index < 0 || index === track.length-1 || detail) { play(false); return }
-    const timer = setTimeout(() => seek(index+1), 1400/speed)
+    const timer = setTimeout(() => seek(index+1), (reducedMotion()?2100:1400)/speed)
     return () => clearTimeout(timer)
   },[playing,speed,index,track.length,detail])
   useEffect(() => {
@@ -143,17 +145,17 @@ export default function RegionMap({ points, today, value, onApply, onClose, plac
       return x<.03 || y<.05 || x>.97 || y>.95 ? transform({...v,lon:current.lon,lat:current.lat},center,center) : v
     })
   }, [current?.id])
+  const geo=useMemo(()=>geographicIndex(points),[points])
   const groups = useMemo(() => {
     if (playback) return groupPoints(view,size,track.slice(Math.max(0,index-18),index+1).reverse())
-    const ordered = pin ? [pin, ...points.filter(p => p !== pin)] : points
-    return groupPoints(view, size, bounds ? [...ordered.filter(inside), ...ordered.filter(p => !inside(p))] : ordered)
-  }, [view, size, points, bounds, pin, playback, track, index])
+    return geo(view,size,pin)
+  }, [view, size, geo, pin, playback, track, index])
   const active = groups.find(group => group.points.some(p => p.id === detail))
 
   useLayoutEffect(() => {
     setLimit(30)
     showNearby(false)
-    if (detail && fromMarker.current) list.current?.querySelector('button')?.focus()
+    if (detail && fromMarker.current) list.current?.querySelector<HTMLButtonElement>('[data-outside=false] button, [data-outside=true] button')?.focus()
   }, [detail])
 
   const selectedPoints = active?.points.filter(inside) ?? []
@@ -163,7 +165,7 @@ export default function RegionMap({ points, today, value, onApply, onClose, plac
 
   function coordinates(pos: Position) {
     const {north, west} = box(view, pos, pos)
-    return north.toFixed(4) + '°, ' + west.toFixed(4) + '°'
+    return north.toLocaleString(lang,{maximumFractionDigits:4}) + '°, ' + west.toLocaleString(lang,{maximumFractionDigits:4}) + '°'
   }
   function changeMode(next: Mode) {
     setEditing(false)
@@ -186,7 +188,7 @@ export default function RegionMap({ points, today, value, onApply, onClose, plac
 
   useEffect(() => {
     const el = surface.current!
-    const observer = new ResizeObserver(([entry]) => setSize(entry.contentRect))
+    const observer = new ResizeObserver(([entry]) => { if(entry) setSize(entry.contentRect) })
     observer.observe(el)
     function wheel(event: WheelEvent) {
       event.preventDefault()
@@ -210,11 +212,15 @@ export default function RegionMap({ points, today, value, onApply, onClose, plac
     setDetail(undefined)
   }
 
+  useLayoutEffect(()=>{ surface.current?.closest('dialog')?.querySelector<HTMLInputElement>('input[type=search]')?.focus({preventScroll:true}) },[])
+  const moved = useRef(false)
   function pointerDown(event: PointerEvent<HTMLDivElement>) {
     play(false)
     if (event.button !== 0 || contacts.current.size >= 2) return
     const start = position(event.currentTarget, event)
-    event.currentTarget.setPointerCapture(event.pointerId)
+    moved.current=false
+    const button=(event.target as Element).closest('[data-marker]')
+    ;(button??event.currentTarget).setPointerCapture(event.pointerId)
     contacts.current.set(event.pointerId, start)
     if (contacts.current.size === 2) {
       changeMode('move')
@@ -225,7 +231,7 @@ export default function RegionMap({ points, today, value, onApply, onClose, plac
       const marker = (event.target as Element).closest<HTMLElement>('[data-marker]')?.dataset.marker
       gesture.current = { start, view, mode, marker }
     }
-    setDetail(undefined)
+    if (!button) setDetail(undefined)
   }
 
   function pointerMove(event: PointerEvent<HTMLDivElement>) {
@@ -246,13 +252,14 @@ export default function RegionMap({ points, today, value, onApply, onClose, plac
   function pointerEnd(event: PointerEvent<HTMLDivElement>) {
     const g = gesture.current
     if (!g || !contacts.current.delete(event.pointerId)) return
+    moved.current=true
     if (event.type === 'pointerup' && !g.distance) {
       const pos = position(event.currentTarget, event)
       const dx = Math.abs(g.start.x - pos.x) * size.width
       const dy = Math.abs(g.start.y - pos.y) * size.height
       fromMarker.current = null
       if (g.mode === 'corners') mark(pos)
-      else if (dx < 5 && dy < 5) setDetail(g.marker)
+      else if (dx < 5 && dy < 5) moved.current=false
       else if (g.mode === 'select' && dx >= 3 && dy >= 3) {
         setSelection(box(g.view, g.start, pos))
         setInvalid(false)
@@ -290,6 +297,7 @@ export default function RegionMap({ points, today, value, onApply, onClose, plac
         return
       }
     }
+    if (corner) return
     const move: Record<string, Position> = {
       ArrowLeft: { x: 0.65, y: 0.5 }, ArrowRight: { x: 0.35, y: 0.5 },
       ArrowUp: { x: 0.5, y: 0.65 }, ArrowDown: { x: 0.5, y: 0.35 },
@@ -297,7 +305,7 @@ export default function RegionMap({ points, today, value, onApply, onClose, plac
     if (event.key === '+' || event.key === '=') zoom(1.5)
     else if (event.key === '-') zoom(1 / 1.5)
     else if (move[event.key]) {
-      setView(v => transform(v, center, move[event.key]))
+      setView(v => transform(v, center, move[event.key]!))
       setDetail(undefined)
     } else return
     event.preventDefault()
@@ -309,11 +317,11 @@ export default function RegionMap({ points, today, value, onApply, onClose, plac
       <div className="region-map-head">
         <h2>{t.map}</h2>
         <input type="search" aria-label={t.mapFind} placeholder={t.mapFind} value={query} onChange={e => search(e.target.value)}
-          onKeyDown={e => { if (e.key === 'Enter' && locations.length) centerPlace(locations[0]) }} />
+          onKeyDown={e => { if (e.key === 'Enter' && locations.length) centerPlace(locations[0]!) }} />
         <button type="button" className="region-map-icon" onClick={onClose} aria-label={t.mapClose}><X size={21} /></button>
       </div>
       {query && <div className="map-locations">
-        {locations.map((p,i) => <button key={i} onClick={() => centerPlace(p)}>{p.name} · {p.lat}°, {p.lon}°</button>)}
+        {locations.map((p,i) => <button key={i} onClick={() => centerPlace(p)}>{p.name} · {p.lat.toLocaleString(lang)}°, {p.lon.toLocaleString(lang)}°</button>)}
         {!locations.length && <small>{t.noResults}</small>}
       </div>}
       <small id="box-note">{t.boxNote}</small>
@@ -353,13 +361,14 @@ export default function RegionMap({ points, today, value, onApply, onClose, plac
           {groups.map(group => {
             const count = group.points.filter(inside).length
             const total = group.points.length
-            const id = group.points[0].id
+            const id = group.points[0]!.id
             return (
               <button type="button" className="region-map-point" data-marker={id} key={id} data-now={current?.id===id}
                 data-outside={!count} aria-expanded={active === group}
                 aria-label={count + ' ' + t.of + ' ' + total + ' · ' + group.points.slice(0, 3).map(p => p.title).join(', ') + (total > 3 ? '…' : '')}
                 onClick={event => {
-                  if (!event.detail) { fromMarker.current = event.currentTarget; setDetail(id) }
+                  if (!event.detail || !moved.current) { fromMarker.current = event.currentTarget; setDetail(active===group ? undefined : id) }
+                  moved.current=false
                 }}
                 style={{ left: 100 * group.x + '%', top: 100 * group.y + '%',
                   opacity: playback ? Math.max(.22, 1-(index-track.findIndex(p=>p.id===id))*.055) : 1 }}>
@@ -436,6 +445,7 @@ export default function RegionMap({ points, today, value, onApply, onClose, plac
           <strong>{bounds ? t.box + ' · ' + t[bounds.label] : t.world}</strong>
           {bounds && <span>{fields.map(k => t[k] + ' ' + bounds[k].toLocaleString(lang, {maximumFractionDigits:6}) + '°').join(' · ')}</span>}
           {!points.length && nearest && <button className="text-button" onClick={nearest}>{t.nearestPlace}</button>}
+          {bounds && <span>≈ {area(bounds).toLocaleString(lang,{maximumFractionDigits:2})} {t.km}² · {(area(bounds)/surfaceArea).toLocaleString(lang,{style:'percent',maximumFractionDigits:4})}</span>}
           <span>{points.length ? t.mapped + ' · ' + points.filter(inside).length + ' ' + t.of + ' ' + points.length : t.unmapped}</span>
           {totalEvents !== undefined && <span>{t.noLocation} · {totalEvents - points.length} {t.of} {totalEvents}</span>}
           {value && !place && <button className="text-button" onClick={() => onApply(null)}>{t.clearArea}</button>}
@@ -457,7 +467,7 @@ export default function RegionMap({ points, today, value, onApply, onClose, plac
         <form key={JSON.stringify(selection)} onChange={() => { setEditing(true); setInvalid(false) }} onSubmit={e => {
           e.preventDefault()
           const data = new FormData(e.currentTarget)
-          const [south,west,north,east] = fields.map(k => Number(data.get(k)))
+          const [south,west,north,east] = fields.map(k => Number(data.get(k))) as [number,number,number,number]
           if (south >= north || west === east || (west === 180 && east === -180)) { setInvalid(true); return }
           choose({south, west, north, east, label:'customRegion'})
           surface.current?.focus()

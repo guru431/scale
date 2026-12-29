@@ -159,7 +159,7 @@ test('map preview, keyboard coordinates and numeric antimeridian filter from car
   await page.keyboard.press('Enter')
   await page.keyboard.press('Shift+ArrowLeft')
   await page.keyboard.press('Shift+ArrowUp')
-  await expect(page.locator('#map-instructions')).toContainText('18.0000°, -36.0000°')
+  await expect(page.locator('#map-instructions')).toContainText('18°, -36°')
   await expect(button(page,'Применить')).toBeDisabled()
   await page.keyboard.press('Enter')
   await expect(button(page,'Применить')).toBeEnabled()
@@ -170,7 +170,7 @@ test('map preview, keyboard coordinates and numeric antimeridian filter from car
   await page.locator('button.place').click()
   await expect(page.locator('.region-map-detail')).toContainText('Место находки')
   await page.locator('.region-map-coordinates summary').click()
-  for (const [k,v] of [['south','-10'],['west','170'],['north','10'],['east','-170']])
+  for (const [k,v] of [['south','-10'],['west','170'],['north','10'],['east','-170']] as const)
     await page.locator('input[name='+k+']').fill(v)
   await button(page,'Показать рамку').click()
   await expect(page.locator('.region-map-footer')).toContainText('170°')
@@ -199,7 +199,7 @@ test('tablet, phone and forced colors keep controls and focus visible', async ({
   await button(page,'Фильтры').click()
   await button(page,'Только · Геология').click()
   await page.locator('.filters-dialog .primary').click()
-  for (const [width,height] of [[320,640],[701,686],[720,690],[320,640]]) {
+  for (const [width,height] of [[320,640],[701,686],[720,690],[320,640]] as const) {
     await page.setViewportSize({width,height})
     await expect(page.locator('.overview').getByRole('button',{name:'Сегодня'})).toBeInViewport({ratio:1})
   }
@@ -256,7 +256,7 @@ test('solar labels, local reference and accessible orbit units', async ({page}) 
   await page.keyboard.press('Shift+ArrowRight')
   await expect(focus).not.toHaveText(before)
   await page.locator('.step-label').click()
-  const limits = (await page.locator('.scales > p').first().innerText()).split('\n')[0].split(' – ')
+  const limits = (await page.locator('.scales > p').first().innerText()).split('\n')[0]!.split(' – ')
   expect(limits[0]).not.toBe(limits[1])
 })
 

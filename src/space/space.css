@@ -18,7 +18,8 @@
 .beyond .marker .body-title small { font-size: clamp(10px,.87vw,14px); white-space: normal; line-height: 1.16 }
 .beyond .marker .body-title { max-width: 124px }
 @media (max-width: 680px) { .beyond .marker .body-title { max-width: 96px } }
-.beyond .zone, .beyond .zone-name { opacity: .5 }
+.beyond .zone .dust { opacity: .5 }
+.beyond .zone-name { color:#e4efff; background:#0a1a2e }
 .beyond .globe.sun { box-shadow: 0 0 18px 4px #ff8e5266 }
 .distance-nav nav .beyond-link { color: #77f0d8; background: #133534; border-color: #53e2cc50; gap: 3px }
 .distance-nav nav button svg { width: 14px; height: 14px }
@@ -126,7 +127,7 @@
   .scene-info p { line-height: 1.32; font-size: 12px }
   .scene-footer { padding-block: 4px }
   .scene-footer span { font-size: 10px }
-  .scene-steps { padding-block: 7px }
+  .scene-steps { padding-block: 7px max(7px,env(safe-area-inset-bottom)) }
   .scene-nav button { gap: 2px }
   .scene-bar { padding-top: 8px }
   .variants { margin-top: 4px }
@@ -145,3 +146,11 @@
   .scene-footer .scene-card { min-height: 29px }
   .cosmos-view { grid-template-rows: auto 1fr auto auto }
 }
+
+.scene-table { pointer-events:auto; font-size:13px; width:max-content; max-width:80vw }
+.scene-table[open] { background:#0b1825; padding:10px; max-height:35dvh; overflow:auto }
+.scene-table summary { cursor:pointer; color:var(--mint); min-height:24px }
+.orbit-date input { min-width:0; max-width:100%; color-scheme:dark; border:1px solid var(--line); padding:4px; border-radius:8px }
+.study table, .scene-table table { width:100%; text-align:left; font-size:13px; overflow-wrap:anywhere }
+.study td,.scene-table td { text-align:right; font-variant-numeric:tabular-nums }
+.cosmic select { max-width:100% }

@@ -63,6 +63,14 @@ The atlas remembers the last collection and offers **View → Continue where you
 - **Cell to proton.** In Cell, tap **Cell to proton** below the illustration. Use the wheel, pinch or slider to continuously change the [field width](docs/micro.md#reading-the-pictures). Tap the inset to return to the previous level. Quarks have a schematic view.
 - **Light travel.** Find the first human spaceflight and choose **Light from this event**. Adjust the date or play the expanding sphere. In the other direction, open a nearby star and select **When did the light leave?** to jump to that period in Earth or Humanity.
 
+### Study hub
+
+Open **View → Study hub** for examples, including 1812 on the map, a century of parallel topics and a five-question quiz. The scale bridge connects protons and cells to familiar objects and cosmic distances. A logarithmic overview changes the navigator only. The main ruler remains linear.
+
+In **Bookmarks**, expand the collection controls and the lesson editor. Pick 3–10 steps, add questions and answers and use a full JSON backup to exchange lessons, views and notes. CSV includes notes on the selected objects. Collection links and QR codes carry up to 50 keys without private notes. Recipients preview the merge before importing. You can save the settings of study tools and table cells and share direct links. Version 1 links still work.
+
+Try **Jupiter 1610**, **1812–1815** or **400–300 BCE** in Search. Press **?** for shortcuts. Use **View** to adjust text size, persistent button labels and reduced motion.
+
 ## Gallery
 
 Select any screenshot to open the full PNG. [How to reproduce these views](docs/screenshots/README.md#english)
@@ -148,7 +156,9 @@ Direct links also open [Space in English](http://127.0.0.1:4173/?lang=en#distanc
 
 The first launch loads data for the current section. Global search and the library load any remaining indexes as needed. If one fails, you can still search loaded entries and export the local library. Section links are available while starting up. The offline panel shows estimated free space and the remaining download when the browser provides a quota estimate. Tabs share the same download.
 
-For a full copy, open **View → Offline**, check the size, choose **Download for offline use** and wait for **Available offline** before disconnecting. You can pause and resume. Verified files survive an interrupted transfer. The panel verifies file contents and web resource types. It shows progress, the active and waiting versions and a reason if a download fails. **Copy diagnostics** excludes the page URL and your library. Updates reuse validated cached files. If files are missing, reconnect and select **Retry**. To activate a waiting update, close all atlas windows and reopen the app. All four sections, search, the map, readings in both languages and local illustrations are cached. Additional Commons thumbnails and external sources need a connection. While offline, select an external link in the entry text to copy its address. A location map or topic diagram stands in for an unavailable image. Language and bookmarks use the browser’s `localStorage` for this origin.
+For a full copy, open **View → Offline**, check the size, choose **Download for offline use** and wait for **Available offline** before disconnecting. You can pause and resume. Verified files survive an interrupted transfer. The panel verifies file contents and web resource types. It shows progress, the active and waiting versions and a reason if a download fails. **Copy diagnostics** excludes the page URL and your library. Updates reuse validated cached files. If files are missing, reconnect and select **Retry**. Choose **Update now** to save the view and reload open tabs. All four sections, search, the map, readings in both languages and local illustrations are cached. Additional Commons thumbnails and external sources need a connection. While offline, select an external link in the entry text to copy its address. A location map or topic diagram stands in for an unavailable image. Language and bookmarks use the browser’s `localStorage` for this origin.
+
+Choose the core scales and local illustrations alone or add readings in one or both languages. To change packs, remove the offline copy and download the desired pack. Removal keeps your library and language settings.
 
 [Install the PWA](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Making_PWAs_installable) from a supporting browser’s menu. On iPhone, choose **Share → Add to Home Screen**. Close all tabs and app windows running the old version to let an update activate.
 
@@ -162,7 +172,7 @@ The installed app and its shortcuts use the manifest language until you select R
 | `npm run check:art` | Isolated illustration packer checks with test sheets in `.tmp/`. |
 | `npm run check:sources` | Manual network check of JPL orbits, discovery years and NASA periods. Reports retrieval dates and differences for editorial review. Leaves the catalogue unchanged. |
 | `npm test` | Run the fast offline tests for scales, catalogues, languages and map geometry. |
-| `npm run build` | Run `tsc --noEmit`, build with Vite and generate the offline cache list and licences. There is no separate linter. |
+| `npm run build` | Run `tsc --noEmit`, build with Vite and generate the offline cache list and licences. The build also runs Oxlint via `npm run lint`. |
 | `npm run test:browser` | Run Playwright against an existing build. Leave port 4175 free for its preview server. |
 | `npm run test:full` | Run the fast tests, build and run Chromium scenarios covering installation criteria, offline reloads, gestures, filters, bookmarks and navigation between scales. |
 
@@ -199,7 +209,7 @@ Horizontal position represents an orbital semi-major axis or a characteristic di
 - ImageGen produced 28 panoramas and 87 event illustrations. See the [original prompts](docs/illustrations.md) and [Humanity prompts](docs/humanity-art.md). Landscapes, animals and spacecraft may differ from their real counterparts.
 - ImageGen produced 45 [Cell illustrations](public/micro). [Sources and prompts](docs/micro.md) explain the use of symbolic colours and scales.
 - The [Humanity index](src/data/humanity.json) uses Wikidata dates and identifiers. The [Russian](public/humanity/ru) and [English](public/humanity/en) cards contain either an abridged Wikipedia introduction with a revision link under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) or a short record based on [Wikidata](https://www.wikidata.org/wiki/Wikidata:RDF) under CC0. Recent centuries have the most records. Check individual dates against the linked sources.
-- The [timeline index](src/data/timeline.json) uses [Wikidata](https://www.wikidata.org/) and [Paleobiology Database](https://paleobiodb.org/) occurrence data. Shortened [Russian](public/history/ru) and [English](public/history/en) readings by Wikipedia contributors are licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Each card links to the revision used. Check the original sources for dating and interpretation.
+- The [timeline index](src/data/timeline.json) ([catalogue structure](docs/history.md#как-устроен-каталог)) uses [Wikidata](https://www.wikidata.org/) and [Paleobiology Database](https://paleobiodb.org/) occurrence data. Shortened [Russian](public/history/ru) and [English](public/history/en) readings by Wikipedia contributors are licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Each card links to the revision used. Check the original sources for dating and interpretation.
 - Wikimedia Commons images have individual licences. File links, authors and terms appear on the cards and in the [local](src/data/media.json) and [online](public/history/media) image records.
 - [23 NASA images and mosaics](docs/photos.md) are stored in [public/photos](public/photos). The cards link to image records and credit their creators.
 - [85 Hubble images](public/hubble) from [NASA’s Messier catalog](https://science.nasa.gov/mission/hubble/science/explore-the-night-sky/hubble-messier-catalog/) have individual [credits](src/data/hubble.json). Some images show a detail of the object. Model illustrations are labeled separately.

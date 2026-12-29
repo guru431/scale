@@ -18,7 +18,7 @@ export function modelFor(body: SolarObject): Model | undefined {
   if (['bootes-void','perseus-pisces','shapley','sloan-wall','laniakea'].includes(id)) return {level:'web'}
 }
 
-export type Model = { level: Level; example?: string; cut?: boolean; labels?: boolean; camera?: Camera }
+export type Model = { level: Level; date?:string; example?: string; cut?: boolean; labels?: boolean; camera?: Camera }
 type Dot = { p: Point; color: string; size: number; alpha: number }
 type Line = { path: Point[]; color: string }
 type Label = { p: Point; id: string; diameter?: number }
@@ -49,7 +49,7 @@ export function tint(b: SolarObject) {
 
 export function skyPoint(ra: number, dec: number, distance: number): Point {
   const ring = Math.cos(dec * rad) * distance
-  return [ring * Math.cos(ra * rad), distance * Math.sin(dec * rad), ring * Math.sin(ra * rad)]
+  return [ring * Math.cos(ra * rad), distance * Math.sin(dec * rad), -ring * Math.sin(ra * rad)]
 }
 
 export function project(camera: Camera, w: number, h: number) {
@@ -67,10 +67,12 @@ const cold = ['#89adff','#6ed2ff','#868bff','#b3dcff','#ffadde','#ffe8d4']
 const warm = ['#ff8b57','#f8b06d','#ffcd88','#fff1ce','#fffbed']
 const violet = ['#65ecff','#5565ff','#b67aff','#ff7fb9','#adadff']
 
+let web:Scene|undefined
 export function sceneFor(level: Level, bodies: SolarObject[], cut = false, focus?: SolarObject): Scene {
+  if (level==='web' && !focus && !cut && web) return web
   const dots: Dot[] = [], lines: Line[] = [], labels: Label[] = []
   const rnd = randomSeed(focus?.id ?? level)
-  const pick = (palette: string[]) => palette[Math.floor(rnd() * palette.length)]
+  const pick = (palette: string[]) => palette[Math.floor(rnd() * palette.length)]!
   const normal = () => (rnd() + rnd() + rnd() + rnd() - 2) * 1.73
   const dot = (p: Point, color: string, size: number, alpha: number) => dots.push({p,color,size,alpha})
   const members = new Set<string>()
@@ -123,17 +125,19 @@ export function sceneFor(level: Level, bodies: SolarObject[], cut = false, focus
     mark(zero,'sun',47)
     for (const body of bodies) {
       if (body.kind === 'planet') {
-        const el = elements[body.id]
+        const el = elements[body.id]!
         const radius = Math.pow(body.au / 31,.425)
         const path = Array.from({length:241}, (_,j) => orbitPoint(radius,el,tau*j/240))
         lines.push({path, color:body.au < 2 ? '#f3c08288' : '#85dafa77'})
         const size: Record<string,number> = {mercury:13,venus:21,earth:23,mars:18,jupiter:45,saturn:68,uranus:32,neptune:32}
         mark(orbitPoint(radius,el),body.id,size[body.id])
       }
-      if (body.minor && body.au >= 2.1 && body.au < 3.35 && rnd() < .36) {
+      if (body.minor && ['IMB','MBA','OMB'].includes(body.minor[2]) && body.au >= 2.1 && body.au < 3.35 && rnd() < .36) {
         members.add(body.id)
         const [, , ,a,e,i, , , , , ,node,w,m] = body.minor
-        dot(orbitPoint((a / 31) ** .425,[e,i,node + w + m,node + w,node]), pick(warm),rnd()*1.7+.5,rnd()*.46+.22)
+        const p=orbitPoint(a,[e,i,node+w+m,node+w,node])
+        const r=Math.hypot(...p)
+        dot(p.map(x=>x/r*(r/31)**.425) as Point, pick(warm),rnd()*1.7+.5,rnd()*.46+.22)
       }
     }
     for (let j=0; j<2800; j++) {
@@ -243,11 +247,28 @@ export function sceneFor(level: Level, bodies: SolarObject[], cut = false, focus
       dot(p,color,knot ? 4.4 : 2,opacity*.9)
       dot(p,color,knot ? 28 : 19,opacity*(knot ? .23 : .12))
     }
-    mark(sites[22],'bootes-void')
+    mark(sites[22]!,'bootes-void')
     mark([-.62,.39,-.22],'perseus-pisces')
     mark([.65,.28,-.45],'shapley')
     mark([-.43,-.46,.17],'sloan-wall')
     mark([.6,-.41,.2],'laniakea')
   }
-  return {dots,lines,labels,members}
+  const scene={dots,lines,labels,members}
+  if(level==='web' && !focus && !cut) web=scene
+  return scene
+}
+
+const angles: Record<Level,[number,number,number]> = {
+  planets: [.07,.78,1.02], oort: [.33,.36,.86], stars: [.42,.42,.98], galaxy: [-.7,.58,1.08],
+  group: [.03,.34,.96], cluster: [-.4,.57,1.12], web: [.08,.17,1.03],
+}
+
+export function initialScene(view: import('../scale').Frame): Level {
+  const d = view.end
+  return d < 5000 ? 'planets' : d <= 300000 && view.focus < 4*LY ? 'oort' : d <= 100*LY ? 'stars' : d <= 1e5*LY ? 'galaxy' :
+    d <= 1e7*LY ? 'group' : d <= 4e8*LY ? 'cluster' : 'web'
+}
+export function initialCamera({level, example}: Model): Camera {
+  const [yaw,pitch,zoom] = angles[level]
+  return {yaw,pitch: example === 'm104' ? .17 : example === 'm31' ? .31 : pitch,zoom}
 }

@@ -15,6 +15,14 @@ export function comoving(z: number) {
   return sum * z / count * 299792.458 / 67.4 * 1e6 * PC
 }
 
+// Same flat model. Time in Julian years, distances in AU.
+export function cosmology(z:number) {
+  const hubbleYears=299792.458/67.4*1e6*PC/LY
+  const ageAt=(scale:number)=>hubbleYears*2/(3*Math.sqrt(.685))*Math.asinh(Math.sqrt(.685/.315)*scale**1.5)
+  const age=ageAt(1/(1+z)), angular=comoving(z)/(1+z)
+  return {lookback:ageAt(1)-age,age,angular,kpc:angular/PC/1000*Math.PI/648000}
+}
+
 const center = 'https://science.nasa.gov/svs/milky-way-center-in-multiple-wavelengths/'
 const records: [id: string, kind: SolarKind, distance: number | { z: number }, ru: string, en: string, source?: string][] = [
   ['milky-way', 'galaxy', 26000,
@@ -93,11 +101,11 @@ const records: [id: string, kind: SolarKind, distance: number | { z: number }, r
 
 export function landmarks(lang: Language): SolarObject[] {
   return records.map(([id, kind, measure, ru, en, source]) => ({
-    id, kind, rank: 1, title: wikiTitles[id][lang === 'ru' ? 0 : 1].replace(/ \(.*\)$/, ''),
+    id, kind, rank: 1, title: (wikiTitles[id]?.[lang === 'ru' ? 0 : 1]||id).replace(/ \(.*\)$/, ''),
     description: lang === 'ru' ? ru : en,
     au: typeof measure === 'number' ? measure * LY : comoving(measure.z),
     redshift: typeof measure === 'number' ? undefined : measure.z,
     marker: typeof measure !== 'number' || kind === 'cosmos' ? 'comoving' : 'structure',
-    source: source ?? wikiURL(wikiTitles[id][1], 'en'),
+    source: source ?? (wikiTitles[id]?.[1] ? wikiURL(wikiTitles[id]![1], 'en') : 'https://en.wikipedia.org/wiki/Special:Search?search='+encodeURIComponent(id)),
   }))
 }

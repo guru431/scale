@@ -1,3 +1,4 @@
+import { preloadStudy } from './lazy'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, ArrowUpRight, Atom, BookOpen, Bookmark, CircleDot, Dna, Focus, Grid3X3,
   List, Maximize2, Microscope, Network, Orbit, Sparkles, Waves } from 'lucide-react'
@@ -110,7 +111,7 @@ export function Micro({ dialog, show, zoom, topic, blocked, change, detail, book
           <a href={topic.source} target="_blank" rel="noreferrer">{t.source} <ArrowUpRight /></a>
         </div>
         <div className="micro-actions">
-          <IconButton label={t.previousTopic} disabled={!index} action={() => change(micro[index - 1].id)}><ArrowLeft /></IconButton>
+          <IconButton label={t.previousTopic} disabled={!index} action={() => change(micro[index - 1]!.id)}><ArrowLeft /></IconButton>
           <button className="dive" onClick={() => change(next?.id ?? 'cell')} title={next?.title ?? t.toCell}>
             {next ? t.dive : t.toCell}<ArrowRight />
           </button>
@@ -122,10 +123,12 @@ export function Micro({ dialog, show, zoom, topic, blocked, change, detail, book
       </article>
       <figure className="micro-figure" onTouchStart={e => {
         const touch = e.touches[0]
+        if(!touch) return
         start.current = e.touches.length === 1 ? { x: touch.clientX, y: touch.clientY } : null
       }} onTouchEnd={e => {
         if (!start.current || e.touches.length) return
         const touch = e.changedTouches[0]
+        if(!touch) return
         const dx = start.current.x - touch.clientX, dy = start.current.y - touch.clientY
         start.current = null
         const target = micro[index + Math.sign(dx)]
@@ -142,8 +145,8 @@ export function Micro({ dialog, show, zoom, topic, blocked, change, detail, book
           })}
         </div>
         <IconButton label={t.enlargeArt} className="micro-expand" action={() => show('art')}><Maximize2 /></IconButton>
-        <button className="optics-launch" onClick={zoom}><Focus />{t.microZoom}</button>
-        <figcaption>{table && <button onClick={() => openTable({type:table})}><Grid3X3 />{t[table]}</button>}{t.microArt}</figcaption>
+        <button className="optics-launch" onPointerEnter={preloadStudy.microZoom} onClick={zoom}><Focus />{t.microZoom}</button>
+        <figcaption>{table && <button onPointerEnter={preloadStudy.tables} onClick={() => openTable({type:table})}><Grid3X3 />{t[table]}</button>}{t.microArt}</figcaption>
       </figure>
     </section>
     <nav className="micro-route" aria-label={t.chapters}>
@@ -198,7 +201,15 @@ function ZoomArt({ topic }: { topic: MicroTopic }) {
     })
   }
   return <>
-    <div className="art-pan" ref={box} onPointerDown={e => {
+    <div className="art-pan" ref={box} tabIndex={0} role="group" aria-label={t.pan}
+      onKeyDown={e=>{
+        if(e.key==='+' || e.key==='=') move(1.5)
+        else if(e.key==='-') move(.67)
+        else if(e.key==='Home') move(0)
+        else if(e.key.startsWith('Arrow')) move(1,e.key==='ArrowRight'?-32:e.key==='ArrowLeft'?32:0,e.key==='ArrowUp'?32:e.key==='ArrowDown'?-32:0)
+        else return
+        e.preventDefault()
+      }} onPointerDown={e => {
       e.currentTarget.setPointerCapture(e.pointerId)
       fingers.current.set(e.pointerId,[e.clientX,e.clientY])
       moved.current = fingers.current.size > 1

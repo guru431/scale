@@ -36,7 +36,7 @@ for (const lang of ['ru','en'] as const) {
     const items = [...entries, ...c.bodies]
     for (const term of lang === 'ru' ? ['Пангея','Человек','Земля','Юпитер','Оорта','Спутник-1','первый искусственный спутник','штат Вашингтон','округ Колумбия'] :
       ['Pangaea','Human','Earth','Jupiter','Oort']) expect(search(items,term,lang).length, term).toBeGreaterThan(0)
-    for (const [q,id] of [['1050','sophia'],['1600','timbuktu'],['1796-11-17','catherine'],['1492-10','atlantic-crossing']])
+    for (const [q,id] of [['1050','sophia'],['1600','timbuktu'],['1796-11-17','catherine'],['1492-10','atlantic-crossing']] as const)
       expect(search(items,q,lang).map(h => h.key)).toContain('history/' + id)
   })
   it('keeps BCE positions fixed, labels both eras and resolves small steps · ' + lang, () => {

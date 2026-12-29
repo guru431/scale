@@ -17,7 +17,7 @@ describe('Линейная шкала', () => {
     for (const width of [3840, 8192]) for (const unit of [1, 1 / AU_KM]) {
       const { ticks } = ruler(f, width, today, unit)
       expect(ticks.length).toBeLessThan(550)
-      expect(ticks.every((t, i) => !i || t.at > ticks[i - 1].at)).toBe(true)
+      expect(ticks.every((t, i) => !i || t.at > ticks[i - 1]!.at)).toBe(true)
       const labels = ticks.map(t => t.label).filter(Boolean)
       expect(new Set(labels).size).toBe(labels.length)
     }
@@ -63,7 +63,7 @@ describe('Линейная шкала', () => {
       const ticks = ruler(frame({ focus: 0, span }, historyDomain), 1440, today).ticks
       expect(ticks.length).toBeLessThan(220)
       expect(ticks.some(t => !!t.label)).toBe(true)
-      expect(ticks.every((t, i) => !i || t.at > ticks[i - 1].at)).toBe(true)
+      expect(ticks.every((t, i) => !i || t.at > ticks[i - 1]!.at)).toBe(true)
     }
   })
 })
@@ -78,7 +78,7 @@ describe('Каталоги', () => {
   })
   it('все записи истории доступны локально и имеют источник и допустимую дату', () => {
     expect(new Set(records.map(e => e.id)).size).toBe(records.length)
-    const invalid = records.filter(e => !(e.age >= (e.endAge ?? 0) && e.age <= ORIGIN && /^https:\/\//.test(e.source)
+    const invalid = records.filter(e => !(e.age >= (e.endAge ?? 0) && e.age <= ORIGIN && e.source.startsWith('https://')
       && (e.lat == null && e.lon == null || Math.abs(e.lat!) <= 90 && Math.abs(e.lon!) <= 180)))
     expect(invalid.map(e => e.id)).toEqual([])
     for (const e of records) if (e.image) expect(existsSync('public/events/' + e.image + '.webp')).toBe(true)

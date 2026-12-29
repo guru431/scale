@@ -1,3 +1,5 @@
+import { cosmology } from './data/landmarks'
+import { years, LY as lightYear } from './scale'
 import type { SolarObject } from './data/solar'
 import { AU_KM, number } from './scale'
 import { distance } from './catalog'
@@ -7,8 +9,9 @@ import { elements } from './orbits'
 export function SpaceFacts({ body: b }: { body: SolarObject }) {
   const { lang, t } = useLocale()
   const { star, minor, deep, redshift } = b
+  const model=redshift!=null && redshift>0 ? cosmology(redshift) : null
   const fmt = (n: number) => n.toLocaleString(lang, { maximumSignificantDigits: 4 })
-  const pos = star ? [star[3],star[4]] : deep ? [deep[5],deep[6]] : undefined
+  const pos:[number,number]|undefined = star ? [star[3],star[4]] : deep ? [deep[5],deep[6]] : undefined
   const mag = star?.[6] ?? deep?.[11]
   const abs = star?.[7] ?? minor?.[8]
   const angle = minor?.[5] ?? elements[b.id]?.[1]
@@ -28,6 +31,12 @@ export function SpaceFacts({ body: b }: { body: SolarObject }) {
       {deep[10] && <><dt>{t.shape}</dt><dd>{deep[10]}</dd></>}
       {deep[7] && <><dt>{t.widthAngle}</dt><dd>{fmt(deep[7])}′{deep[8] && ' × ' + fmt(deep[8]) + '′'}</dd></>}
       {deep[9] != null && <><dt>{t.positionAngle}</dt><dd>{fmt(deep[9])}°</dd></>}
+    </>}
+    {model && <>
+      <dt>ΛCDM · {t.flight}</dt><dd>{years(model.lookback,lang)}</dd>
+      <dt>{t.emitted}</dt><dd>{years(model.age,lang)}</dd>
+      <dt>{t.angularDistance}</dt><dd>{number(model.angular/lightYear/1e6,3,lang)} {t.mly}</dd>
+      <dt>1″</dt><dd>≈ {number(model.kpc,4,lang)} {t.kpcUnit}</dd>
     </>}
     {redshift != null && <><dt>{t.redshift}</dt><dd>{number(redshift,6,lang)}</dd></>}
     {abs != null && <><dt>{t.absoluteMag} · {minor ? 'H' : 'V'}</dt><dd>{fmt(abs)}</dd></>}

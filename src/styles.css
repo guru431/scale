@@ -6,9 +6,9 @@
   --mint: #61e6cc;
   --panel: #101a21;
   --muted: #9cabb7;
-  --line: #ffffff21;
+  --line: #9eb4c281;
   --edge: clamp(24px, 3.65vw, 88px);
-  --nav: clamp(62px, 8.2dvh, 84px);
+  --nav: calc(clamp(62px, 8.2dvh, 84px) + env(safe-area-inset-top));
   --tools: clamp(38px, 4.8dvh, 46px);
   --band: clamp(33px, 4.4dvh, 46px);
   --ticks: clamp(55px, 7.4dvh, 76px);
@@ -166,7 +166,7 @@ h1.long { font-size: clamp(34px, 3.85vw, 78px) }
 .event-card:hover .read { opacity: 1 }
 .caption { padding: clamp(10px, 1.3dvh, 16px) clamp(12px, 1.1vw, 21px) clamp(11px, 1.6dvh, 18px) }
 .when { color: var(--tone); font-size: clamp(12px, .92vw, 15px); font-weight: 540; margin-bottom: 5px }
-.caption h3 { font-weight: 570; font-size: clamp(14px, 1.13vw, 19px); letter-spacing: -.023em; text-wrap: balance; overflow-wrap: anywhere;
+.caption h2 { font-weight: 570; font-size: clamp(14px, 1.13vw, 19px); letter-spacing: -.023em; text-wrap: balance; overflow-wrap: anywhere;
   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden }
 .empty-band, .space-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 14px; height: 100%; color: var(--muted); font-size: 15px; padding: 16px }
 .overview { display: flex; align-items: center; padding-inline: var(--edge); gap: 26px; cursor: default }
@@ -225,7 +225,7 @@ h1.long { font-size: clamp(34px, 3.85vw, 78px) }
 .density { display: flex; flex: 1; gap: 2px }
 .density button { flex: 1; min-width: 0; height: 25px; font-size: 11px; border-radius: 3px; background: linear-gradient(0deg,#295354 var(--share),#111c27 var(--share)); color: #d3ecf1 }
 .density button:hover { background: #26595f }
-.reading { --bg: #05111c; --panel: #132431; --muted: #d2e0eb; --mint: #83ffe2; --line: #ffffff60 }
+.reading { --bg: #05111c; --panel: #132431; --muted: #d2e0eb; --mint: #83ffe2; --line: #accad5a3 }
 .reading .panorama, .reading .sky, .reading .sky-art { opacity: .18; animation: none }
 .reading .hero-text, .reading .eyebrow, .reading .tools .tool, .reading .body-title, .reading .event-card { background: var(--panel) }
 .reading .hero-text { border-radius: 12px; box-shadow: 0 0 0 10px var(--panel) }
