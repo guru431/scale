@@ -202,9 +202,10 @@ for (const [parent, id, name, axis, , e, year] of moonOrbits) {
   // Named moons use lowercase JPL names as IDs. Provisional designations are language-independent.
   const title = name.startsWith('S/') ? name : id[0].toUpperCase() + id.slice(1)
   const planet = texts[parent][0]
+  const center = parent === 'pluto' ? 'Pluto–Charon barycenter' : 'center of ' + planet
   const orbit = e > 0
-    ? `In the elliptical orbit model, its distance from the center of ${planet} ranges from about ${km.format(axis * (1 - e))} to ${km.format(axis * (1 + e))} km.`
-    : `Its nearly circular orbit lies about ${km.format(axis)} km from the center of ${planet}.`
+    ? `In the elliptical orbit model, its distance from the ${center} ranges from about ${km.format(axis * (1 - e))} to ${km.format(axis * (1 + e))} km.`
+    : `Its nearly circular orbit lies about ${km.format(axis)} km from the ${center}.`
   texts[id] = [title, moonFacts[id] ?? `This moon of ${planet} was discovered in ${year}. ${orbit}`]
 }
 

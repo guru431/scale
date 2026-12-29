@@ -15,7 +15,13 @@ const records = chronology(today)
 describe('Линейная шкала', () => {
   it('ограничивает число делений при максимальном увеличении за облаком Оорта', () => {
     const f = frame({ focus: solarDomain.max, span: solarDomain.minSpan }, solarDomain)
-    expect(ruler(f, 8192, today, 1).ticks.length).toBeLessThan(550)
+    for (const width of [3840, 8192]) for (const unit of [1, 1 / AU_KM]) {
+      const { ticks } = ruler(f, width, today, unit)
+      expect(ticks.length).toBeLessThan(550)
+      expect(ticks.every((t, i) => !i || t.at > ticks[i - 1].at)).toBe(true)
+      const labels = ticks.map(t => t.label).filter(Boolean)
+      expect(new Set(labels).size).toBe(labels.length)
+    }
   })
   it('показывает более мелкие деления вплоть до календарного месяца', () => {
     const zoomed = frame({ ...startHistory, span: 8e6 }, historyDomain)
@@ -107,4 +113,24 @@ describe('Каталоги', () => {
       expect(solarViews.some(v => Math.abs(body.au - v.focus) <= v.span / 2)).toBe(true)
     }
   })
+})
+
+it('сохраняет календарную точность без дрейфа, включает год целиком', () => {
+  for (const day of [today, Date.UTC(2036, 11, 29)]) {
+    const dated = chronology(day)
+    const book = dated.find(e => e.id === 'gutenberg')!
+    expect(eventTime(book)).toMatch(/около 1455/)
+    const voyage = dated.find(e => e.id === 'atlantic-crossing')!
+    const october = (day - Date.parse('1492-10-12')) / DAY_MS / YEAR
+    expect(eventTime(voyage,'en')).toBe('October 1492')
+    expect(absoluteTime(voyage.age, day)).toBe(Date.parse('1492-10-01'))
+    expect(absoluteTime(voyage.endAge!, day)).toBe(Date.parse('1492-10-31'))
+    expect(voyage.age).toBeGreaterThan(october)
+    expect(voyage.endAge).toBeLessThan(october)
+    for (const year of ['0001', '0026', '0027', '0079']) {
+      const f = frame({focus: (Date.parse(year + '-01-01') - day) / DAY_MS / YEAR, span: 30 / YEAR}, historyDomain)
+      expect(subdivisions(f, day).some(b => b.title.includes('Январь'))).toBe(true)
+      expect(ruler(f, 720, day).unit).toBe('сут.')
+    }
+  }
 })

@@ -4,7 +4,7 @@
   "description": "Explore Earth’s history from its origins to today and travel from the Sun to the edges of the Solar System.",
   "lang": "en",
   "id": "/",
-  "start_url": "/",
+  "start_url": "/?launch=en",
   "scope": "/",
   "theme_color": "#080f15",
   "background_color": "#080f15",
@@ -30,11 +30,11 @@
   "shortcuts": [
     {
       "name": "Earth history",
-      "url": "/#history"
+      "url": "/?launch=en#history"
     },
     {
       "name": "Distances",
-      "url": "/#distances"
+      "url": "/?launch=en#distances"
     }
   ]
 }

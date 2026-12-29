@@ -1,7 +1,8 @@
-import { useRef, type CSSProperties, type ReactNode, type PointerEvent } from 'react'
+import { useRef, useState, type CSSProperties, type ReactNode, type PointerEvent } from 'react'
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, List, Minus, Plus, RotateCcw, SlidersHorizontal } from 'lucide-react'
-import { clamp, position, zoom, type Domain, type Frame, type Ticks, type View } from './scale'
-import { ORIGIN } from './data/periods'
+import { clamp, intersects, position, zoom, type Domain, type Frame, type Ticks, type View } from './scale'
+import type { HistoryEvent } from './data/history'
+import { periodFor, type Period } from './data/periods'
 import { useLocale } from './locale'
 
 export const colorVar = (color: string) => ({ '--tone': color }) as CSSProperties
@@ -29,23 +30,28 @@ type ToolProps = {
   showFilters: () => void
   showList: () => void
   showScale: () => void
+  go: () => void
+  count: number
+  conditions: string
   filtered: boolean
   focus: string
   scaleLabel: string
   children?: ReactNode
 }
 
-export function Toolbar({ view, domain, change, reset, showFilters, showList, showScale, filtered, focus, scaleLabel, children }: ToolProps) {
+export function Toolbar({ view, domain, change, reset, showFilters, showList, showScale, go, count, conditions, filtered, focus, scaleLabel, children }: ToolProps) {
   const { t } = useLocale()
   return <div className="tools" data-controls>
     <div className="left-tools">
-      <button className={'tool filter ' + (filtered ? 'selected' : '')} aria-label={t.filters} onClick={showFilters}>
+      <button className={'tool filter ' + (filtered ? 'selected' : '')} aria-label={t.filters} aria-pressed={filtered} aria-description={conditions} onClick={showFilters}>
         <SlidersHorizontal /><span>{t.filters}</span>{filtered && <i className="lit" />}
       </button>
       {children}
-      <IconButton label={t.asList} action={showList} className="list-tool"><List /></IconButton>
+      <button className="tool list-tool" aria-label={t.asList} aria-description={t.total + ' ' + count} onClick={showList}>
+        <List /><span>{t.countList}</span>{count}
+      </button>
     </div>
-    <button className="focus-value" title={t.chooseScale} onClick={showScale}>{focus}</button>
+    <button className="focus-value" title={t.go} onClick={go}>{focus}</button>
     <div className="right-tools">
       <div className="zoom">
         <IconButton label={t.zoomOut} action={() => change(zoom(view, domain, 2))} disabled={view.span >= domain.max - domain.min}><Minus /></IconButton>
@@ -59,14 +65,17 @@ export function Toolbar({ view, domain, change, reset, showFilters, showList, sh
 
 export function Ruler({ view, divisions, change }: { view: Frame; divisions: Ticks; change: (view: View) => void }) {
   const marker = position(view.focus, view)
+  let last = 0
   return <div className="ruler" onClick={e => {
     const rect = e.currentTarget.getBoundingClientRect()
     change({ span: view.span, focus: view.start + view.span * (e.clientX - rect.left) / rect.width })
   }}>
+    <span className="axis-unit">{divisions.unit}</span>
     {divisions.ticks.map(tick => {
       const x = position(tick.at, view)
-      const half = ((tick.label?.length || 0) * 4 + 5) / window.innerWidth
-      const label = x > half && x < 1 - half && Math.abs(x - marker) > half && tick.label
+      const half = ((tick.label?.length || 0) * 5 + 6) / window.innerWidth
+      const label = x > last + half && x < 1 - half && Math.abs(x - marker) > half && tick.label
+      if (label) last = x + half
       return <div key={tick.at} className={'tick ' + (tick.label ? 'major' : tick.middle ? 'middle' : '')} style={{ left: x * 100 + '%' }}>
         {label && <span>{label}</span>}
       </div>
@@ -75,16 +84,40 @@ export function Ruler({ view, divisions, change }: { view: Frame; divisions: Tic
   </div>
 }
 
-type OverviewProps = { view: Frame; domain: Domain; change: (view: View) => void; onStart: () => void; onEnd: () => void }
-export function Overview({ view, domain, change, onStart, onEnd }: OverviewProps) {
-  const { t, periods } = useLocale()
+type OverviewProps = {
+  view: Frame; domain: Domain; change: (view: View) => void; onStart: () => void; onEnd: () => void
+  focus: string; items: HistoryEvent[]; select: (event: HistoryEvent) => void
+}
+export function Overview({ view, domain: full, change, onStart, onEnd, focus, items, select }: OverviewProps) {
+  const { t, lang, periods } = useLocale()
+  const [mode, setMode] = useState('full')
+  const period = periodFor(-view.focus)
+  const domain = mode === 'period' ? { ...full, min: -period.start, max: -period.end } :
+    mode === 'recent' ? { ...full, min: -500 } : full
   const range = domain.max - domain.min
-  const p = (view.start - domain.min) / range * 100
-  const w = view.span / range * 100
-  const drag = useRef({ mode: 'seek', x: 0, initial: view })
+  const p = clamp((view.start - domain.min) / range * 100, 0, 100)
+  const w = clamp((view.end - domain.min) / range * 100, 0, 100) - p
+  const drag = useRef({ mode: 'seek', x: 0, initial: view, moved: false })
+  const bins = window.innerWidth <= 700 ? 8 : 20
+  const bin = range / bins
+  const counts = Array.from({ length: bins }, () => 0)
+  const subset = items.filter(e => intersects(e, domain.min, domain.max, mode === 'period'))
+  for (const e of subset) counts[clamp(Math.floor((-e.age - domain.min) / bin), 0, bins - 1)]++
+  const max = Math.max(1, ...counts)
+  const points = subset.map(item => ({ item, at: Math.max(-item.age, domain.min) }))
+  const prev = points.filter(p => p.at < view.focus).at(-1)
+  const next = points.find(p => p.at > view.focus)
+  const visit = (point: typeof prev) => {
+    if (!point) return
+    change({ focus: point.at, span: Math.min(view.span, range) })
+    select(point.item)
+  }
+  const visibleWidth = (p: Period) => Math.max(0, Math.min(domain.max, -p.end) - Math.max(domain.min, -p.start)) / range * 100
   const seek = (e: PointerEvent<HTMLDivElement>) => {
     const { left, width } = e.currentTarget.getBoundingClientRect()
     const { initial, mode, x } = drag.current
+    if (mode === 'move' && !drag.current.moved && Math.abs(e.clientX - x) < 4) return
+    drag.current.moved = true
     const delta = (e.clientX - x) / width * range
     if (mode === 'left' || mode === 'right') {
       const start = mode === 'left' ? clamp(initial.start + delta, domain.min, initial.end - domain.minSpan) : initial.start
@@ -96,19 +129,38 @@ export function Overview({ view, domain, change, onStart, onEnd }: OverviewProps
     }
   }
   return <footer className="overview" data-controls>
+    <div className="overview-actions">
+      <select aria-label={t.density} value={mode} onChange={e => setMode(e.target.value)}>
+        <option value="full">{bins === 8 ? t.full : t.fullHistory}</option>
+        <option value="period">{bins === 8 ? periodFor(-view.focus,lang).short : t.currentPeriod}</option>
+        <option value="recent">{bins === 8 ? t.recent : t.centuries}</option>
+      </select>
+      <IconButton label={t.previousEvent} disabled={!prev} action={() => visit(prev)}><ChevronLeft /></IconButton>
+      <div className="density">{counts.map((n, i) =>
+        <button key={i} style={{'--share': (100 * n / max) + '%'} as CSSProperties}
+          title={Math.abs(domain.min + i * bin).toLocaleString(lang) + ' – ' + Math.abs(domain.min + (i + 1) * bin).toLocaleString(lang) + ' · ' + t.yearsAgo + ' · ' + n}
+          onClick={() => change({focus: domain.min + (i + .5) * bin, span: bin})}>{n || '·'}</button>)}</div>
+      <IconButton label={t.nextEvent} disabled={!next} action={() => visit(next)}><ChevronRight /></IconButton>
+    </div>
     <button onClick={onStart} title={t.firstTitle}><ChevronsLeft />{t.first}</button>
     <div className="scrubber" onPointerDown={e => {
       const mode = (e.target as HTMLElement).dataset.drag ?? 'seek'
-      drag.current = { mode, x: e.clientX, initial: view }
+      drag.current = { mode, x: e.clientX, initial: view, moved: false }
       e.currentTarget.setPointerCapture(e.pointerId)
       if (mode === 'seek') seek(e)
     }} onPointerMove={e => { if (e.currentTarget.hasPointerCapture(e.pointerId)) seek(e) }}
-      role="slider" aria-label={t.fullTimeline} aria-valuemin={domain.min} aria-valuemax={domain.max}
+      onPointerUp={e => {
+        if (drag.current.mode === 'move' && !drag.current.moved) {
+          drag.current.mode = 'seek'
+          seek(e)
+        }
+      }}
+      role="slider" aria-label={t.fullTimeline} aria-valuetext={focus} aria-valuemin={full.min} aria-valuemax={full.max}
       aria-valuenow={view.focus} tabIndex={0}>
       <div className="ages">{periods.map((period, i) => <span key={period.title}
-        style={{ ...colorVar(period.color), width: (period.start - period.end) / ORIGIN * 100 + '%' }}>
+        style={{ ...colorVar(period.color), width: visibleWidth(period) + '%' }}>
         {i < 3 && period.short}</span>)}</div>
-      <div className="window" data-drag="move" style={{ left: 'clamp(0%, ' + p + '%, 100% - 13px)', width: w + '%' }}>
+      <div className="window" data-drag="move" style={{ left: 'clamp(0%, ' + p + '%, 100% - 13px)', width: w + '%', display: w ? undefined : 'none' }}>
         <i data-drag="left" /><i data-drag="right" />
       </div>
     </div>

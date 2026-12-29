@@ -86,3 +86,49 @@ dialog .icon.save:hover, dialog .icon.close:hover { background: #384752 }
 kbd { font: 14px inherit; padding: 4px 8px; color: #fff; background: #ffffff0a; border: 1px solid var(--line); border-radius: 6px }
 kbd:nth-child(3), kbd:nth-child(5) { margin-left: 9px }
 @keyframes enter { from { opacity: 0; transform: translateY(9px) scale(.99) } }
+
+dialog { background: var(--panel) }
+.detail-bar { display: flex; align-items: center; gap: 6px; position: sticky; top: 0; z-index: 5; padding: 8px 14px; background: var(--panel); border-bottom: 1px solid var(--line) }
+dialog .detail-bar .icon { position: static }
+.detail-bar small { margin-left: auto; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; max-width: 24% }
+.detail-bar .text-button { font-size: 13px }
+.detail-art { width: 100%; overflow: hidden }
+.detail-art.large { height: min(60dvh, 500px); background: #040a12 }
+.detail-art.large img:not(.globe) { object-fit: contain }
+.detail-art.large .globe { width: 92%; height: 90% }
+.detail-dialog:has(.large) { width: min(94vw, 840px) }
+.image-type { position: absolute; bottom: 10px; left: 14px; color: white; background: #06121ee6; font-size: 12px; padding: 5px 10px; border-radius: 10px }
+.art-credit { padding: 10px 24px; font-size: 13px; line-height: 1.5 }
+.copy, .art-credit, .library { overflow-wrap: anywhere }
+.detail small { color: var(--muted) }
+.place { color: var(--mint); text-align: left; min-height: 34px }
+.comparison, .tour { background: #152f38; padding: 12px 16px; border-radius: 10px; margin-top: 10px; font-size: 14px }
+.comparison p, .tour p { margin: 4px 0 10px; font-size: 14px }
+.tour button { margin-right: 20px; min-height: 32px }
+.warning, [role=alert] { padding: 8px; color: #ffcd8b; background: #461e13 }
+.warning { position: sticky; top: 0; z-index: 9; width: 100% }
+.body-thumb > img:not(.globe) { width: 100%; height: 100%; object-fit: cover; min-height: 0 }
+.filter-row { display: grid; grid-template-columns: 1fr auto; align-items: center }
+.filter-row .only { font-size: 12px; color: var(--mint); padding: 0 6px }
+.filter-row button:first-child { gap: 8px }
+.filters-dialog .pad p { font-size: 13px }
+.quick button[aria-pressed=true], button.text-button[aria-pressed=true] { color: var(--mint); border-color: var(--mint); background: #5ce4c812 }
+.legend, .library { margin-bottom: 10px; font-size: 14px; color: var(--muted); max-height: 40dvh; overflow-y: auto }
+summary { color: var(--mint); cursor: pointer; padding: 5px 0 }
+.tours { display: grid; gap: 8px; margin: 4px 0 8px }
+.tours strong { font-size: 13px; color: var(--muted) }
+.tours button { justify-content: flex-start; text-align: left; background: #253646; padding: 9px; border-radius: 8px }
+.library select, .library input, .save-view input { font: inherit; font-size: 14px; min-width: 0; max-width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 8px; background: var(--bg) }
+.library form, .save-view, .library > div { display: flex; align-items: center; gap: 8px; margin: 10px 0 }
+.library > div button { overflow-wrap: anywhere; min-height: 30px }
+.library form input, .save-view input { flex: 1 }
+.library label { display: grid; gap: 6px; margin-block: 8px }
+.library select { width: 100% }
+.save-view { border-top: 1px solid var(--line); padding-top: 14px }
+.offline { flex-direction: column; align-items: stretch }
+.offline progress { width: 100%; accent-color: var(--mint) }
+.offline small { color: var(--muted); line-height: 1.65; font-size: 13px }
+.scales .row, .view-dialog .row { height: auto; min-height: 44px; padding-block: 6px }
+.row small { white-space: normal; text-align: right }
+dialog[open]:has(~ .detail-dialog[open]) { display: none }
+.thumb-type { position: absolute; bottom: 1px; left: 2px; padding: 1px 3px; border-radius: 4px; background: #05111de8; color: white; font-size: 10px }

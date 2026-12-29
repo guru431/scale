@@ -34,6 +34,10 @@
 
 Click the overview strip to move the time window or drag its edges when the frame is wide enough. On either scale, use `←` and `→` to move, hold `Shift` for larger steps and use `+` or `−` to zoom. `Home` and `End` move to the limits. Select the central distance to enter a value.
 
+Select the central value for **Go to**, or the tick spacing between the zoom buttons for **Span**. The map can zoom in around the current date. Presets select rectangles that may include parts of neighbouring regions. Drag a rectangle or use **Two corners** with the arrow keys and Enter.
+
+An empty search offers two guided tours. Choose **Compare** in an entry, then pick the second item. **Copy link** shares the current view, selected filters, language and entry key. Collections remain private. **View → Save view** adds a named view under **Bookmarks → Collections and views**. Use this panel to switch collections, export the active one as JSON or preview and merge an import. Failed writes leave the previous bookmark state intact.
+
 ## Gallery
 
 Select any screenshot to open the full PNG. [How to reproduce these views](docs/screenshots/README.md#english)
@@ -97,15 +101,19 @@ Direct links also open [Distances in English](http://127.0.0.1:4173/?lang=en#dis
 
 ## Offline use
 
-Open **Help** and wait for **Available offline** before disconnecting. Both scales, search, the map and all illustrations are cached. Following external sources requires a connection. Language and bookmarks use the browser’s `localStorage` for this origin.
+Open **View → Offline** and wait for **Available offline** before disconnecting. This panel checks the active build’s cache and shows download progress and version. If files are missing, reconnect and select **Retry**. To activate a waiting update, close all atlas windows and reopen the app. Both scales, search, the map and all illustrations are cached. Following external sources requires a connection. Language and bookmarks use the browser’s `localStorage` for this origin.
 
 [Install the PWA](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Making_PWAs_installable) from a supporting browser’s menu. On iPhone, choose **Share → Add to Home Screen**. Close all tabs and app windows running the old version to let an update activate.
+
+The installed app and its shortcuts use the manifest language until you select RU or EN manually. This saved choice takes precedence over the shortcut language. An explicit `?lang=` overrides both for that link without changing your preference.
 
 ## Checks
 
 | Command | Coverage |
 | --- | --- |
 | `npm test -- src/language.test.ts` | Run one Vitest file. This example checks translations and shared data. |
+| `npm run check:art` | Isolated illustration packer checks with test sheets in `.tmp/`. |
+| `npm run check:sources` | Manual network check of JPL orbits, discovery years and NASA periods. Reports retrieval dates and differences for editorial review. Leaves the catalogue unchanged. |
 | `npm test` | Run the fast offline tests for scales, catalogues, languages and map geometry. |
 | `npm run build` | Run `tsc --noEmit`, build with Vite and generate the offline cache list and licences. There is no separate linter. |
 | `npm run test:browser` | Run Playwright against an existing build. Leave port 4175 free for its preview server. |
@@ -122,14 +130,14 @@ npm exec -- playwright install chromium --only-shell
 
 | Layer | Responsibility |
 | --- | --- |
-| [App](src/App.tsx) · [Panels](src/Panels.tsx) | React manages navigation, filters, search, details and saved entries. [Language](src/language.ts) switches labels and the PWA manifest. |
+| [App](src/App.tsx) · [Panels](src/Panels.tsx) · [Search](src/search.ts) · [Collections](src/library.tsx) · [Offline](src/offline.tsx) | React manages navigation, filters, search, details and saved entries. [Language](src/language.ts) switches labels and the PWA manifest. |
 | [History](src/History.tsx) · [Solar](src/Solar.tsx) | Both views use [scale calculations](src/scale.ts) and [input handling](src/navigation.ts). The [vector map](src/map) loads on demand. |
 | [Catalogue](src/catalog.ts) · [Data](src/data) | TypeScript joins translations, dates, orbital data and cross-links by stable IDs. |
 | [Entry point](src/main.tsx) · [Offline build](scripts/offline.mjs) | Vite packages [local assets](public). The build adds `dist/licenses.txt` and generates `dist/sw.js` from the [worker template](scripts/worker.js). |
 
 ## Data and limits
 
-- **History** covers 233 events from the protoplanetary disk to the device’s local date. Of these, 142 have coordinates, 56 specify a day and six specify a year only. [Period boundaries](src/data/periods.ts) follow the [ICS chart, December 2024](https://stratigraphy.org/ICSchart/ChronostratChart2024-12.pdf). Geological dates are approximate. The map uses local [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/) vectors.
+- **History** covers 233 events from the protoplanetary disk to the device’s local date. Of these, 142 have coordinates, 56 specify a day and 5 specify a year only, one specifies a month and 6 have approximate calendar dates. [Period boundaries](src/data/periods.ts) follow the [ICS chart, December 2024](https://stratigraphy.org/ICSchart/ChronostratChart2024-12.pdf). Geological dates are approximate. The map uses local [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/) vectors.
 - **Distances** contains 600 entries as of 29 December 2026. These include the Sun, Proxima Centauri, 8 planets, 5 dwarf planets, 486 moons, 60 other minor planets, 9 comets, 5 spacecraft and 25 regions. Planetary and Plutonian moons come from the [JPL catalogue](https://ssd.jpl.nasa.gov/sats/discovery.html), with Earth’s Moon added separately. Small bodies and their moons are a selection.
 
 Horizontal position represents an orbital semi-major axis or a characteristic distance. Spacecraft positions use a fixed date. Icon sizes and vertical offsets are illustrative. The display cannot predict where an object is in the sky. The heliosphere, Oort Cloud and Sun’s gravitational sphere of influence have different physical boundaries.

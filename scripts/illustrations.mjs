@@ -16,10 +16,22 @@ const names = [
   'battle quill steam web pigeon dog',
   'ice floes green fern conifers spores',
 ].join(' ').split(' ')
+const scenes = 'asteroids cambrian cretaceous devonian disk earth forest hothouse human jurassic lava ocean oort permian reef rings savanna sea snow triassic'.split(' ')
+const expected = new Set([...scenes.map(name => name + '.png'),
+  ...Array.from({ length: names.length / 6 }, (_, index) => 'atlas' + (index + 1) + '.png')])
+const images = (await readdir(folder)).filter(name => /\.png$/i.test(name))
+for (const name of images) {
+  if (!expected.delete(name)) throw Error('Unexpected or duplicate PNG: ' + name)
+  const { width, height, format } = await sharp(path.join(folder, name)).metadata()
+  if (format !== 'png') throw Error('Invalid PNG: ' + name)
+  if (name.startsWith('atlas') && (width !== 1536 || height !== 1024))
+    throw Error(name + ' must be 1536 × 1024')
+}
+if (expected.size) throw Error('Missing PNG: ' + [...expected].join(', '))
+
 await mkdir('public/scenes', { recursive: true })
 await mkdir('public/events', { recursive: true })
-for (const name of await readdir(folder)) {
-  if (!name.endsWith('.png')) continue
+for (const name of images) {
   const file = path.join(folder, name)
   const atlas = /^atlas(\d+)\.png$/.exec(name)
   if (atlas) {

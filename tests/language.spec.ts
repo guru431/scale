@@ -110,6 +110,7 @@ test('поиск по двум языкам, карточки и спутник�
   await button(page, 'Закрыть').click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await switchTo(page, 'en')
+  await button(page, 'View').click()
   await button(page, 'Help').click()
   await checkCopy(page)
 })

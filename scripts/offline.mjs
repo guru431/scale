@@ -16,5 +16,18 @@ for (const entry of (await readdir('dist', { recursive: true, withFileTypes: tru
 }
 const script = await readFile('scripts/worker.js', 'utf8')
 const cache = 'scale-' + version.update(script).digest('hex').slice(0, 16)
-await writeFile('dist/sw.js', 'const cacheName = ' + JSON.stringify(cache) + ', files = ' + JSON.stringify(files) + '\n' + script)
+const mapAssets = files.filter(f => /^\/assets\/RegionMap-.*\.(js|css)$/.test(f))
+if (mapAssets.length !== 2) throw Error('Expected separate map JS and CSS assets')
+const html = await readFile('dist/index.html', 'utf8')
+await writeFile('dist/index.html', html.replace('</head>',
+  '<meta name="build" content="' + cache + '"><meta name="map-assets" content="' + mapAssets.join(' ') + '"></head>'))
+const hashes = {}
+let bytes = 0
+for (const file of files) {
+  const data = await readFile('dist' + file)
+  hashes[file] = createHash('sha256').update(data).digest('hex')
+  bytes += data.length
+}
+await writeFile('dist/sw.js', 'const cacheName = ' + JSON.stringify(cache) + ', hashes = ' + JSON.stringify(hashes) +
+  ', bytes = ' + bytes + '\n' + script)
 console.log(files.length, 'files for offline use,', cache)

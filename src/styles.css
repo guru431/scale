@@ -60,7 +60,7 @@ a svg.lucide { vertical-align: middle; width: 16px; height: 16px }
 .languages [aria-pressed=true] { color: var(--mint); background: #5ce0cb22 }
 main { user-select: none; -webkit-user-select: none; touch-action: none; position: relative; overflow: hidden; min-height: calc(100dvh - var(--nav)); cursor: grab }
 main:active { cursor: grabbing }
-.history { display: grid; grid-template-rows: minmax(265px, 1fr) max-content var(--bottom); background: var(--bg) }
+.history { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(265px, 1fr) max-content var(--bottom); background: var(--bg) }
 .hero { position: relative; display: flex; align-items: center; padding: 20px calc(var(--edge) + 1vw) 24px; isolation: isolate }
 .panorama, .hero::after {
   content: ''; position: absolute; top: 0; height: calc(100% + var(--tools) + 6px); width: 100%;
@@ -168,7 +168,7 @@ h1.long { font-size: clamp(34px, 3.85vw, 78px) }
 .overview button { color: #b3bfc9; font-size: 13px; white-space: nowrap }
 .overview button:hover { color: var(--mint) }
 .overview svg.lucide { width: 18px }
-.scrubber { position: relative; flex: 1; height: 38px; display: flex; align-items: center; cursor: ew-resize; touch-action: none }
+.scrubber { min-width: 0; position: relative; flex: 1; height: 38px; display: flex; align-items: center; cursor: ew-resize; touch-action: none }
 .ages { border-radius: 7px; height: 22px; display: flex; align-items: stretch; width: 100%; overflow: hidden; opacity: .85 }
 .ages span { display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--tone) 30%, #111a23); color: #ffffffb0; font-size: 11px; border-right: 1px solid var(--bg); overflow: hidden; pointer-events: none }
 .window { position: absolute; height: 32px; border: 2px solid #eee; border-radius: 7px; min-width: 13px; background: #ffffff1c; box-shadow: 0 0 10px #000a; cursor: grab; container-type: inline-size }
@@ -180,3 +180,41 @@ h1.long { font-size: clamp(34px, 3.85vw, 78px) }
 .window::after, .window::before { content: ''; height: 10px; width: 2px; border-radius: 4px; background: #fff; position: absolute; right: 3px; top: 9px }
 .window::before { left: 3px }
 @keyframes reveal { from { opacity: .42 } to { opacity: 1 } }
+
+.menu span { font-size: 13px }
+.utilities .menu { width: auto; padding: 0 10px; border-radius: 12px }
+.hero-text { position: relative; z-index: 0 }
+.hero-text:before { content: ''; position: absolute; z-index: -1; inset: -10px -14px; background: #04111dcc; border-radius: 20px; filter: blur(12px); pointer-events: none }
+.hero .eyebrow { border-radius: 10px; padding: 5px 9px; background: #07131ded }
+.hero-text small { margin-top: 6px }
+.periods .current { box-shadow: inset 0 -3px currentColor }
+.time-range { position: absolute; top: 3px; min-width: 3px; height: 6px; background: var(--tone); color: var(--tone); border-radius: 2px; pointer-events: none }
+.time-range.uncertain { background: repeating-linear-gradient(120deg, var(--tone) 0 3px, transparent 3px 6px); border-block: 1px solid var(--tone) }
+.time-range b { position: absolute; font-size: 22px; line-height: 12px; top: -3px; background: var(--bg) }
+.time-range b.earlier { left: 0 }
+.time-range b.later { right: 0 }
+.expand-scene { display: none }
+.axis-unit { position: absolute; inset: 0 auto auto 8px; line-height: 14px; background: var(--bg); color: #b6c8d6; font-size: 11px; z-index: 1 }
+.tick span { bottom: calc(100% + 3px) }
+.tools .list-tool { width: auto; gap: 6px; padding-inline: 11px; font-size: 13px; font-variant-numeric: tabular-nums }
+.tools .step-label { white-space: nowrap }
+.symbol { display: grid; width: 100%; height: 100%; place-items: center; background: radial-gradient(ellipse at 42% 60%,#1e404e,#091725); color: #beeaff }
+.symbol svg.lucide { width: 56%; height: 60%; stroke-width: 1.3 }
+.photo .symbol, .detail-art .symbol { position: absolute; inset: 0 }
+.chips { display: flex; padding: 3px var(--edge); height: 37px; gap: 7px; align-items: center; overflow-x: auto; white-space: nowrap; scrollbar-width: thin }
+.chips button { padding: 5px 10px; font-size: 12px; flex-shrink: 0; background: #163639; color: var(--mint); border-radius: 20px }
+.chips span { font-size: 12px }
+.chips + main { min-height: calc(100dvh - var(--nav) - 37px) }
+.overview { position: relative; padding-top: 26px }
+.overview-actions { position: absolute; inset: 2px var(--edge) auto; display: flex; gap: 6px; align-items: center }
+.overview-actions select { border: 0; background: var(--panel); font: inherit; font-size: 12px; padding: 4px; max-width: 28vw }
+.overview-actions .icon { width: 28px; height: 26px }
+.density { display: flex; flex: 1; gap: 2px }
+.density button { flex: 1; height: 25px; font-size: 11px; border-radius: 3px; background: linear-gradient(0deg,#295354 var(--share),#111c27 var(--share)); color: #d3ecf1 }
+.density button:hover { background: #26595f }
+.reading { --bg: #05111c; --panel: #132431; --muted: #d2e0eb; --mint: #83ffe2; --line: #ffffff60 }
+.reading .panorama, .reading .sky, .reading .sky-art { opacity: .18; animation: none }
+.reading .hero-text, .reading .eyebrow, .reading .tools .tool, .reading .body-title, .reading .event-card { background: var(--panel) }
+.reading .hero-text { border-radius: 12px; box-shadow: 0 0 0 10px var(--panel) }
+.reading .tick span, .reading .periods button { color: white; font-size: 15px }
+.reading .body-title small { color: white }

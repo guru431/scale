@@ -4,7 +4,7 @@
   "description": "Исследуйте историю Земли от её истоков до наших дней и расстояния от Солнца до окраин Солнечной системы.",
   "lang": "ru",
   "id": "/",
-  "start_url": "/",
+  "start_url": "/?launch=ru",
   "scope": "/",
   "theme_color": "#080f15",
   "background_color": "#080f15",
@@ -15,7 +15,7 @@
     { "src": "/icon-mask.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
-    { "name": "История Земли", "url": "/#history" },
-    { "name": "Расстояния", "url": "/#distances" }
+    { "name": "История Земли", "url": "/?launch=ru#history" },
+    { "name": "Расстояния", "url": "/?launch=ru#distances" }
   ]
 }

@@ -1,6 +1,6 @@
 import { MA, periodFor, periodsFor } from './data/periods'
 import type { Language } from './language'
-import { DAY_MS, YEAR, absoluteTime, historyDomain, type Frame } from './scale'
+import { DAY_MS, YEAR, calendarMode, absoluteTime, historyDomain, type Frame } from './scale'
 
 // Subdivisions are nested in the periods from data/periods.ts (same ICS chart).
 const epochs: [number, string, string][] = [
@@ -36,7 +36,8 @@ function calendarBands(view: Frame, today: number, lang: Language) {
   while (toAge(cursor) >= -view.end) {
     const year = cursor.getUTCFullYear()
     const century = (year - 1) / 100
-    const name = step === 100 ? centuryName(century + 1, lang) : step === 1 ? year + (lang === 'ru' ? ' год' : '')
+    const name = year < 1 ? cursor.toLocaleDateString(lang, { timeZone: 'UTC', era: 'short', year: 'numeric', ...(step ? {} : { month: 'long' }) })
+      : step === 100 ? centuryName(century + 1, lang) : step === 1 ? year + (lang === 'ru' ? ' год' : '')
       : cursor.toLocaleDateString(lang, { month: 'long', year: 'numeric', timeZone: 'UTC' }).replace(/ г\.$/, '')
     const title = name[0].toUpperCase() + name.slice(1)
     const index = step ? Math.floor((year - 1) / step) : cursor.getUTCMonth()
@@ -44,14 +45,14 @@ function calendarBands(view: Frame, today: number, lang: Language) {
     if (step) cursor.setUTCFullYear(year + step)
     else cursor.setUTCMonth(cursor.getUTCMonth() + 1)
     const end = Math.max(0, toAge(cursor))
-    bands.push({ start: age, end, title, short: step === 1 ? String(year) : title, color: tints[index % 4] })
+    bands.push({ start: age, end, title, short: step === 1 && year > 0 ? String(year) : title, color: tints[(index % 4 + 4) % 4] })
   }
   return bands
 }
 
 export function subdivisions(view: Frame, today: number, lang: Language = 'ru') {
   const periods = periodsFor(lang)
-  if (-view.start < 2000 && view.span <= 1800) return calendarBands(view, today, lang)
+  if (calendarMode(view, today)) return calendarBands(view, today, lang)
   if (view.span > 90 * MA || -view.end > 251.902 * MA) return periods
   const rows = view.span > 23 * MA ? epochs : [...epochs.slice(0, 3), ...stages, ...epochs.slice(6)]
   const bands = rows.map(([age, ru, en], i) => {
@@ -62,6 +63,14 @@ export function subdivisions(view: Frame, today: number, lang: Language = 'ru') 
     return { start, end: (rows[i + 1]?.[0] ?? 0) * MA, color: i % 2 ? color : tints[i % 4], title, short: name }
   })
   return [...periods.filter(p => p.end >= 251.902 * MA), ...bands]
+}
+
+export function namedBands(lang: Language) {
+  return [epochs, stages].flatMap(rows => rows.map(([age, ru, en], i) => {
+    const short = lang === 'ru' ? ru : en
+    return { start: age * MA, end: (rows[i + 1]?.[0] ?? (rows === stages ? 143.1 : 0)) * MA,
+      short, title: short + (rows === stages ? (lang === 'ru' ? ' век' : ' Age') : '') }
+  }))
 }
 
 export function bandView(start: number, end: number) {

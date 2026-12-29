@@ -6,6 +6,7 @@ export function useWidth() {
   useEffect(() => {
     const resize = () => setWidth(window.innerWidth)
     window.addEventListener('resize', resize)
+    resize()
     return () => window.removeEventListener('resize', resize)
   }, [])
   return width
@@ -33,6 +34,7 @@ export function useNavigation(view: Frame, domain: Domain, change: (v: View) => 
     const node = element.current
     if (!node || blocked) return
     const wheel = (e: WheelEvent) => {
+      if ((e.target as Element).closest('[data-controls]') || (document.documentElement.scrollHeight > innerHeight && !(e.target as Element).closest('.diagram, .ruler, .events'))) return
       e.preventDefault()
       const { view: f, domain: d } = latest.current
       const scale = e.deltaMode === 1 ? 17 : 1
@@ -45,7 +47,7 @@ export function useNavigation(view: Frame, domain: Domain, change: (v: View) => 
       }
     }
     const key = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || e.target instanceof HTMLInputElement) return
+      if (e.metaKey || e.ctrlKey || e.altKey || e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.isComposing) return
       const { view: f, domain: d } = latest.current
       const inc = f.span * (e.shiftKey ? 0.5 : 0.1)
       switch (e.key) {

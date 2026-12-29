@@ -173,3 +173,145 @@
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important }
 }
+
+@media (max-width: 1280px) {
+  .tools .list-tool span { display: none }
+}
+@media (max-width: 1130px) {
+  .tools .tool span { display: none }
+  .utilities .menu span { display: none }
+  .utilities .menu { padding-inline: 5px }
+}
+@media (max-width: 1030px), (max-height: 730px) and (max-width: 1200px) {
+  .distance-nav nav:not(.local-nav) { display: none }
+  .distance-menu { display: inline-flex }
+  .distance-nav:has(.local-nav) .distance-menu { display: none }
+  .solar { grid-template-rows: minmax(365px, 1fr) max-content max-content }
+  .distance-nav { padding-block: 10px }
+  .solar { touch-action: pan-y }
+  .diagram { touch-action: none }
+}
+@media (max-width: 880px) {
+  .tools .step-label { display: inline-flex; font-size: 0; gap: 0; width: 30px; justify-content: center; padding: 0 }
+  .tools .list-tool { padding-inline: 7px }
+  .tools .map span { display: inline }
+  .overview { padding-top: 24px }
+  .overview-actions { gap: 3px; inset-inline: 10px }
+  .planet-strip { grid-template-columns: repeat(4, 1fr) }
+  .planet-strip .planet { font-size: 11px }
+  .axis-unit { font-size: 10px }
+}
+@media (max-width: 700px) {
+  .tools .map span { max-width: 23vw }
+  .overview .density button { font-size: 10px }
+  .overview-actions select { font-size: 10px; padding: 1px }
+  .overview .density { min-width: 0 }
+  .overview .ages span { min-width: 0 }
+  .overview-actions .density button { min-width: 0 }
+  .tools .tool { padding-inline: 7px }
+  .distance-nav .local-nav button:first-child { display: flex }
+  .history { grid-template-rows: minmax(166px, 1fr) max-content max(63px,var(--bottom)) }
+  .scrubber { height: 29px }
+  .tick span { bottom: calc(100% + 1px) }
+  .hero-text small { font-size: 11px }
+  .overview { gap: 6px }
+  .overview button { font-size: 11px }
+  .menu.icon { width: 30px }
+  .reading .tools .tool span { display: inline; font-size: 10px }
+  .reading .tools .tool { flex-direction: column; gap: 1px; min-width: 42px }
+  .reading .list-tool svg, .reading .tools .tool svg:last-child:not(:first-child) { display: none }
+  .reading .tools .tool svg { width: 16px; height: 16px }
+  .reading .tools .list-tool { flex-direction: row }
+  .reading .tools .list-tool span { display: none }
+  .reading .tools .systems span { max-width: 56px }
+  .reading .systems svg { display: none }
+  .reading .tick span { font-size: 13px }
+}
+@media (max-width: 420px) {
+  .planet-strip .planet { flex-direction: column; gap: 1px; font-size: 10px; min-height: 43px }
+  .overview-actions .icon { width: 21px }
+  .tools .tool { gap: 3px; padding-inline: 6px }
+  .tools .list-tool svg { width: 15px }
+  .tools .map span { max-width: 17vw; font-size: 11px }
+  .tools .map svg:last-child { display: none }
+  .tools .zoom .icon { width: 32px }
+  .tools .step-label { width: 24px }
+  .left-tools, .right-tools { gap: 4px }
+  .axis-unit { font-size: 9px; top: -1px }
+}
+@media (max-width: 365px) {
+  .tools .map span { display: none }
+  .tools .tool { padding-inline: 5px }
+  .reading .tools .tool { padding-inline: 2px; min-width: 38px }
+  .reading .tools .map span { display: inline }
+  .tools .list-tool { font-size: 12px }
+  .hero-text .about { padding-inline: 10px }
+  .hero-text h1 { font-size: 27px }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  :root { --nav: 42px; --tools: 34px; --ticks: 44px; --band: 26px; --lead: 14px; --card: 86px; --bottom: 54px; --edge: max(10px,env(safe-area-inset-left),env(safe-area-inset-right)) }
+  .top { display: flex; padding-inline: var(--edge); justify-content: space-between }
+  .top .brand { font-size: 0 }
+  .brand img { width: 26px }
+  .sections { width: 45%; gap: 6px }
+  .sections button { font-size: 13px; white-space: nowrap }
+  .sections svg.lucide { display: none }
+  .utilities .icon { width: 30px; height: 35px }
+  .history { grid-template-rows: minmax(50px, 1fr) max-content var(--bottom) }
+  .hero { padding: 4px var(--edge); align-items: center }
+  .hero-text { flex-direction: row; align-items: center; gap: 12px }
+  .hero-text h1, .hero-text h1.long { font-size: 19px; margin: 0; max-width: 33vw }
+  .hero-text .eyebrow { font-size: 0; gap: 4px; min-height: 34px }
+  .hero-text .dates, .hero-text small { display: none }
+  .hero-text .about { margin: 0; height: 34px; padding-inline: 10px; font-size: 12px }
+  .arrows { right: var(--edge); bottom: 50%; transform: translateY(50%); gap: 5px }
+  .arrows button { width: 34px; height: 34px }
+  .tools { height: var(--tools); align-items: center }
+  .tools .focus-value { margin: 0; font-size: 12px; min-height: 32px; padding: 4px }
+  .tools .tool span { display: none }
+  .tick span { font-size: 12px; bottom: calc(100% + 1px) }
+  .tick.major { height: 16px }
+  .caption { padding: 4px 6px }
+  .caption h3, .when { font-size: 11px; margin: 0 }
+  .solar { grid-template-rows: minmax(165px,1fr) max-content max-content }
+  .system-head { padding: 4px var(--edge); position: relative; min-height: 42px }
+  .system-head > div:first-child { display: flex; align-items: center; gap: 15px }
+  .system-head .note { display: none }
+  .system-head h1 { font-size: 19px; margin: 0 }
+  .system-head .eyebrow { font-size: 10px }
+  .units { position: static; padding: 1px }
+  .units button { height: 29px }
+  .diagram { margin-bottom: 8px; min-height: 120px }
+  .planet-strip { grid-template-columns: repeat(8, 1fr) }
+  .planet-strip .planet { font-size: 10px; min-height: 32px }
+  .planet-strip .globe { display: none }
+  .distance-nav { padding-block: 4px max(4px, env(safe-area-inset-bottom)) }
+  .distance-nav button { height: 32px }
+  .cluster { min-height: 31px; min-width: 31px }
+  .body-title b { font-size: 12px }
+  .body-title small { font-size: 10px }
+  .overview { padding-block: 22px env(safe-area-inset-bottom) }
+  .overview .scrubber { height: 28px }
+  .overview .window { height: 24px }
+  .overview-actions { top: 0 }
+}
+
+.tick span { line-height: 1.05; bottom: calc(100% + 1px) }
+@media (max-height: 685px) {
+  .tick.major { height: 15px }
+  .axis-unit { line-height: 12px }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .expand-scene { display: flex; position: absolute; right: calc(var(--edge) + 80px); top: 50%; transform: translateY(-50%); width: 34px; height: 34px; border-radius: 50%; background: #07131ded }
+  .expanded .expand-scene svg { transform: rotate(180deg) }
+  .expanded .hero { min-height: 210px }
+  .expanded .hero-text { flex-direction: column; align-items: flex-start }
+  .expanded .hero-text .dates, .expanded .hero-text small { display: flex }
+  .expanded .hero-text .eyebrow { font-size: 11px }
+  .expanded .hero-text h1 { font-size: 23px; max-width: 62vw }
+  .hero-text .eyebrow { max-width: 44vw }
+}
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 600px) {
+  .hero-text .about { font-size: 0; gap: 0; width: 34px }
+  .hero-text .eyebrow { max-width: 35vw }
+}

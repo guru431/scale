@@ -6,7 +6,9 @@ export interface HistoryEvent {
   /** Approximate years before the present. A CE calendar date takes precedence when present. */
   age: number
   endAge?: number
+  approximate?: boolean
   year?: number
+  month?: number
   endYear?: number
   date?: string
   endDate?: string
@@ -1112,6 +1114,7 @@ export const events: HistoryEvent[] = [
   },
   {
     id: 'teotihuacan', title: 'Расцвет Теотиуакана', age: 1_726,
+    year: 300, approximate: true,
     category: 'human', rank: 3, image: 'city',
     location: 'Теотиуакан, Мексика', lat: 19.69, lon: -98.84,
     description: 'В первые века нашей эры в долине Мехико вырастает один из крупнейших городов Америки. Вдоль широкой Дороги мёртвых поднимаются ступенчатые пирамиды Солнца и Луны.',
@@ -1135,6 +1138,7 @@ export const events: HistoryEvent[] = [
   },
   {
     id: 'sophia', title: 'София Киевская', age: 990,
+    year: 1001, endYear: 1050, approximate: true,
     category: 'human', rank: 3, image: 'church',
     location: 'Киев, Украина', lat: 50.453, lon: 30.514,
     description: 'В первой половине XI века в Киеве возводят Софийский собор. В его интерьере сохраняется обширный ансамбль мозаик и фресок эпохи Древней Руси. Точный год основания обсуждается.',
@@ -1142,6 +1146,7 @@ export const events: HistoryEvent[] = [
   },
   {
     id: 'angkor', title: 'Храмы Ангкора', age: 900,
+    year: 1101, endYear: 1200, approximate: true,
     category: 'human', rank: 2, image: 'angkor',
     location: 'Ангкор, Камбоджа', lat: 13.412, lon: 103.867,
     description: 'В XII веке в столичной области Кхмерской империи строят Ангкор-Ват. Храмы, каналы, дамбы и огромные водохранилища составляют части единого городского ландшафта.',
@@ -1165,6 +1170,7 @@ export const events: HistoryEvent[] = [
   },
   {
     id: 'timbuktu', title: 'Учёные Тимбукту', age: 600,
+    year: 1401, endYear: 1600, approximate: true,
     category: 'human', rank: 3, image: 'book',
     location: 'Тимбукту, Мали', lat: 16.77, lon: -3.005,
     description: 'В XV–XVI веках на пересечении торговых путей через Сахару процветает центр исламской учёности. Вокруг мечетей и школ города формируются богатые собрания рукописей.',
@@ -1172,6 +1178,7 @@ export const events: HistoryEvent[] = [
   },
   {
     id: 'machu-picchu', title: 'Мачу-Пикчу', age: 576,
+    year: 1450, approximate: true,
     category: 'human', rank: 3, image: 'inca',
     location: 'Мачу-Пикчу, Перу', lat: -13.163, lon: -72.545,
     description: 'В XV веке инки обустраивают горное поселение над долиной Урубамбы. Террасы, лестницы, водные каналы и каменные здания повторяют очертания крутого хребта.',
@@ -1179,6 +1186,7 @@ export const events: HistoryEvent[] = [
   },
   {
     id: 'gutenberg', title: 'Библия Гутенберга', age: 571,
+    year: 1455, approximate: true,
     category: 'human', rank: 2, image: 'book',
     location: 'Майнц, Германия', lat: 49.995, lon: 8.273,
     description: 'Около 1455 года в Майнце завершается печать большой латинской Библии с помощью подвижных металлических литер. В Европе быстро распространяется книгопечатание. В Восточной Азии наборный шрифт использовали раньше.',
@@ -1186,7 +1194,7 @@ export const events: HistoryEvent[] = [
   },
   {
     id: 'atlantic-crossing', title: 'Атлантический переход', age: 534,
-    year: 1492,
+    year: 1492, month: 10,
     category: 'human', rank: 2, image: 'sail',
     location: 'Багамские острова', lat: 24, lon: -74.5,
     description: 'В октябре 1492 года корабли экспедиции Христофора Колумба достигают обитаемых островов Карибского моря. Начинаются регулярные трансатлантические контакты, европейская колонизация и обмен растениями, животными и болезнями.',

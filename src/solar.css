@@ -54,3 +54,12 @@
 .distance-nav nav button:hover { background: #ffffff12 }
 .distance-nav nav .active { color: var(--mint); border-color: #63e4ca65; background: #61e6cc15 }
 .distance-menu { display: none }
+
+.planet-strip { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; padding: 4px 8px; background: #06121bc9; z-index: 2 }
+.planet-strip .planet { display: flex; font-size: 12px; gap: 4px; min-height: 36px; border: 1px solid var(--line); background: var(--panel); border-radius: 9px }
+.planet-strip .globe { width: 22px; height: 22px }
+.planet-strip .planet:hover { background: #204746 }
+.marker .body-title small { overflow: visible; text-overflow: clip; font-variant-numeric: tabular-nums }
+.orbit-line { position: relative; height: 5px; background: #64e6caaa; border-inline: 2px solid white; margin-bottom: 12px }
+.orbit-line i { position: absolute; left: 50%; width: 2px; top: -4px; bottom: -4px; background: white }
+.diagram .orbit-line { position: absolute; bottom: 1px; z-index: 1; pointer-events: none }

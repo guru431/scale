@@ -91,7 +91,30 @@ function createCatalog(lang: Language) {
 
 export const catalogs = { ru: createCatalog('ru'), en: createCatalog('en') }
 
+export function measure(b: SolarObject) {
+  if (b.id === 'mk2') return 'projection'
+  if (b.id === 's-2009-s1') return 'observation'
+  if (['charon', 'antiope-b', 'menoetius', 'vanth'].includes(b.id)) return 'relative'
+  if (b.parent === 'pluto') return 'barycenter'
+  if (b.kind === 'probe' || b.kind === 'star' || b.kind === 'region') return 'distance'
+  return 'axis'
+}
+
+export function orbitRange(b: SolarObject) {
+  if (b.eccentricity == null || !['axis', 'barycenter', 'relative'].includes(measure(b))) return
+  return [b.au * (1 - b.eccentricity), b.au * (1 + b.eccentricity)]
+}
+
+export function compactDistance(au: number, km: boolean, lang: Language) {
+  const n = au * (km ? AU_KM : 1)
+  const unit = km ? words[lang].km : words[lang].au
+  const scientific = n >= 1e7 || (n > 0 && n < 0.0001)
+  return n.toLocaleString(lang, { maximumSignificantDigits: scientific ? 3 : 6,
+    notation: scientific ? 'scientific' : 'standard' }) + ' ' + unit
+}
+
 export function distance(au: number, km: boolean, lang: Language) {
+  if (au && au * (km ? AU_KM : 1) < .001) return compactDistance(au, km, lang)
   if (km) return number(au * AU_KM, 2, lang) + ' ' + words[lang].km
   return number(au, au > 1e4 ? 0 : au < .01 ? 10 : 4, lang) + ' ' + words[lang].au
 }
@@ -118,6 +141,6 @@ export function artwork(b: SolarObject) {
   return b.id === 'habitable-zone' ? '/scenes/earth.webp' : '/events/deep.webp'
 }
 
-export function orbit(b: SolarObject, lang: Language) {
-  return distance(b.au, !!b.parent, lang) + (b.toAu == null ? '' : ' – ' + distance(b.toAu, !!b.parent, lang))
+export function orbit(b: SolarObject, lang: Language, km = !!b.parent) {
+  return distance(b.au, km, lang) + (b.toAu == null ? '' : ' – ' + distance(b.toAu, km, lang))
 }

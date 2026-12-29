@@ -1,10 +1,10 @@
 .region-map {
-  --map-accent: #60e7cd;
-  --map-line: #ffffff1f;
-  --map-muted: #a3b2be;
+  --map-accent: var(--mint);
+  --map-line: var(--line);
+  --map-muted: var(--muted);
   --map-pad: clamp(14px, 3vw, 26px);
   color: #f3f8fa;
-  background: #0e171e;
+  background: var(--panel);
   padding: 18px var(--map-pad) 22px;
   font-size: 14px;
   line-height: 1.4;
@@ -180,3 +180,13 @@
 @media (max-width: 380px) {
   .region-map-tools > div:first-child svg, .region-map-apply svg { display: none; }
 }
+
+.region-map-tools { flex-wrap: wrap }
+.region-map > small { display: block; color: var(--map-muted); margin-bottom: 7px }
+.region-map-detail [data-outside=true] { opacity: .7 }
+.region-map-detail button:first-child { flex: 1; text-align: left; font-size: 12px; justify-content: start }
+.region-map-detail > div { flex: 1; min-width: 0 }
+.region-map-detail button { white-space: normal; min-width: 0; overflow-wrap: anywhere }
+.region-map-detail .text-button { max-width: 76px }
+.region-map-point > span { white-space: nowrap; padding-inline: 2px }
+.crosshair { pointer-events: none; position: absolute; transform: translate(-50%,-50%); font-size: 26px; z-index: 3; color: white; text-shadow: 1px 1px 3px black }

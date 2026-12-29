@@ -18,7 +18,7 @@ test.afterEach(({ page }) => expect(errors.get(page)).toEqual([]))
 test('перемещение, колесо, клавиатура и границы времени', async ({ page }) => {
   const focus = page.locator('.focus-value')
   await expect(focus).toHaveText('170 млн лет назад')
-  await expect(page.locator('.map')).toBeDisabled()
+  await expect(page.locator('.map')).toBeEnabled()
   await page.mouse.move(900, 230)
   await page.mouse.down()
   await page.mouse.move(200, 230, { steps: 8 })
@@ -81,7 +81,7 @@ test('карта применяет географию и сбрасываетс
   await expect(page.locator('.result')).toHaveCount(2)
   await page.keyboard.press('Escape')
   await button(page, 'Сбросить вид').click()
-  await expect(page.locator('.map')).toBeDisabled()
+  await expect(page.locator('.map')).toBeEnabled()
   await expect(page.locator('.map')).toContainText('Вся Земля')
   await button(page, 'Сегодня').click()
   await page.locator('.map').click()
@@ -180,7 +180,7 @@ test('события и объекты связаны в обоих направ
 
 test('каталог спутников, полная система, фильтр и единицы измерения', async ({ page }) => {
   await button(page, 'Расстояния').click()
-  await button(page, 'Системы спутников').click()
+  await button(page, 'Луны и кольца').click()
   await page.locator('.result').filter({ hasText: 'Юпитер' }).click()
   await expect(page.locator('.planet')).toHaveCount(5)
   await button(page, 'Вся система').click()

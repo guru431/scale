@@ -13,6 +13,8 @@ export interface SolarObject {
   parent?: string
   radiusKm?: number
   periodDays?: number
+  eccentricity?: number
+  discoveryYear?: number
   description: string
   source: string
   rank: 1 | 2 | 3 | 4
@@ -752,11 +754,12 @@ const km = new Intl.NumberFormat('ru-RU', { maximumSignificantDigits: 4 })
 
 const planetaryMoons = moonOrbits.map<SolarObject>(
   ([parent, id, title, axis, periodDays, e, year, radiusKm]) => {
+    const center = parent === 'pluto' ? 'центра масс системы Плутон — Харон' : 'центра ' + moonParents[parent]
     const extremes = e > 0
-      ? `В модели эллиптической орбиты расстояние до центра ${moonParents[parent]} меняется примерно от ${km.format(axis * (1 - e))} до ${km.format(axis * (1 + e))} км.`
-      : `Орбита близка к круговой и проходит примерно в ${km.format(axis)} км от центра ${moonParents[parent]}.`
+      ? `В модели эллиптической орбиты расстояние до ${center} меняется примерно от ${km.format(axis * (1 - e))} до ${km.format(axis * (1 + e))} км.`
+      : `Орбита близка к круговой и проходит примерно в ${km.format(axis)} км от ${center}.`
     return {
-      id, title, kind: 'moon', parent, au: axis / AU_KM, periodDays, radiusKm,
+      id, title, kind: 'moon', parent, au: axis / AU_KM, periodDays, radiusKm, eccentricity: e, discoveryYear: year || undefined,
       description: moonFacts[id] ?? `Спутник ${moonParents[parent]} открыт в ${year} году. ${extremes}`,
       rank: moonPriorities.has(id) ? 2 : title.startsWith('S/') ? 4 : 3,
       source: 'https://ssd.jpl.nasa.gov/sats/elem/',

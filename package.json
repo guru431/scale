@@ -10,6 +10,8 @@
     "test": "vitest run",
     "test:browser": "playwright test",
     "test:full": "npm test && npm run build && npm run test:browser",
+    "check:art": "node scripts/check-art.mjs",
+    "check:sources": "node scripts/check-sources.mjs",
     "art:planets": "node scripts/planets.mjs"
   },
   "dependencies": {
