@@ -39,7 +39,10 @@ function centreActive(strip: HTMLDivElement | null) {
   if (strip && active) strip.scrollLeft = active.offsetLeft + (active.offsetWidth - strip.clientWidth) / 2
 }
 
+export type MicroDialog = 'art' | 'allTopics'
 type Props = {
+  dialog?: MicroDialog
+  show: (dialog?: MicroDialog) => void
   topic: MicroTopic
   blocked: boolean
   change: (id: string) => void
@@ -50,10 +53,10 @@ type Props = {
   openTable: (table: Table) => void
 }
 
-export function Micro({ topic, blocked, change, detail, bookmark, saved, readable, openTable }: Props) {
+export function Micro({ dialog, show, topic, blocked, change, detail, bookmark, saved, readable, openTable }: Props) {
   const { t, lang, micro, microById } = useLocale()
   const { id, chapter, index } = topic
-  const [dialog, show] = useState<'art' | 'allTopics'>()
+  const [trail, setTrail] = useState<string[]>([])
   const strip = useRef<HTMLDivElement>(null)
   const tabs = useRef<HTMLDivElement>(null)
   const start = useRef<{ x: number; y: number } | null>(null)
@@ -69,7 +72,7 @@ export function Micro({ topic, blocked, change, detail, bookmark, saved, readabl
     return () => window.removeEventListener('resize', resize)
   }, [id, lang])
   useLayoutEffect(() => {
-    show(undefined)
+    setTrail(path => path.includes(id) ? path.slice(0,path.indexOf(id)) : path)
     window.scrollTo(0, 0)
   }, [id])
   useEffect(() => {
@@ -92,6 +95,9 @@ export function Micro({ topic, blocked, change, detail, bookmark, saved, readabl
         <div className="micro-step"><Glyph />{t[chapter]} <span>{String(index + 1).padStart(2, '0')} / {micro.length}</span>
           <button onClick={() => show('allTopics')}><List />{t.allTopics}</button>
         </div>
+        {!!trail.length && <div className="pin-trail" role="group" aria-label={t.pinTrail}>
+          {trail.map((key,i) => <button key={i} onClick={() => { setTrail(trail.slice(0,i)); change(key) }}>← {microById.get(key)!.title}</button>)}
+        </div>}
         <h1 aria-live="polite" tabIndex={-1}>{topic.title}</h1>
         <div className="micro-fact"><Focus />{topic.fact}</div>
         <div className="micro-text">
@@ -129,7 +135,7 @@ export function Micro({ topic, blocked, change, detail, bookmark, saved, readabl
           {pins[id]?.map(([target, x, y]) => {
             const label = microById.get(target)!.title
             return <button className={'micro-pin' + (x > 50 ? ' leftward' : '')} key={target} title={label} aria-label={label}
-              style={{ left: x + '%', top: y + '%' }} onClick={() => change(target)}>
+              style={{ left: x + '%', top: y + '%' }} onClick={() => { setTrail([...trail.slice(-2),id]); change(target) }}>
               <i /><span>{target === 'reticulum' ? t.reticulumShort : label}</span>
             </button>
           })}
@@ -165,7 +171,7 @@ export function Micro({ topic, blocked, change, detail, bookmark, saved, readabl
         {chapterIds.map(group => <section key={group} style={colorVar(chapters[group])}>
           <h3>{t[group]}</h3>
           {micro.filter(p => p.chapter === group).map(p =>
-            <button key={p.id} aria-current={id === p.id ? 'step' : undefined} onClick={() => { show(undefined); change(p.id) }}>
+            <button key={p.id} aria-current={id === p.id ? 'step' : undefined} onClick={() => change(p.id)}>
               <img src={p.image} alt="" loading="lazy" />{p.title}
             </button>)}
         </section>)}

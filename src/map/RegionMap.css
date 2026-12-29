@@ -206,3 +206,13 @@
   .region-map-point[data-outside=true] > span { border: 2px dashed CanvasText; background: Canvas; color: CanvasText; border-radius: 0 }
   .region-map-frame { border: 2px solid Highlight }
 }
+
+.region-map-head input { width:min(47%,20em); min-width:0; background:var(--bg); color:inherit; border:1px solid var(--map-line); padding:7px; border-radius:9px }
+.map-locations { max-height:24dvh; overflow:auto }
+.map-locations button, .region-map-detail .neighbors { display:block; min-height:32px; text-align:left; color:var(--map-accent); font-size:13px; white-space:normal; overflow-wrap:anywhere }
+
+@media (max-width: 430px) {
+  .region-map-head { flex-wrap:wrap; gap:5px }
+  .region-map-head input { order:1; width:100%; margin-bottom:5px }
+  .region-map .region-map-presets button { padding-inline:7px; height:30px }
+}

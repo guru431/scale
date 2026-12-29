@@ -125,7 +125,8 @@ export function yearView(year: number, bce: boolean, today: number) {
   const d = new Date(0)
   const start = d.setUTCFullYear(y, 0, 1)
   const end = Math.min(d.setUTCFullYear(y, 11, 31), today)
-  const day = start + Math.floor((end - start) / DAY_MS / 2) * DAY_MS
+  // A leap year is centred halfway between two dates. Keep both outer half-days.
+  const day = (start + end) / 2
   return { day, focus: (day - today) / DAY_MS / YEAR, span: ((end - start) / DAY_MS + 1) / YEAR }
 }
 
@@ -251,7 +252,12 @@ export function ruler(f: Frame, width: number, today: number, distanceUnit?: num
     ticks.push({ at, label, middle: i % 5 === 0 })
   }
   const yearLabel = (unit ? unit + ' ' : '') + (lang === 'en' ? 'years' : 'лет')
-  const edges = [f.start,f.end].map(at => calendar ? calendarDate(absoluteTime(-at,today),lang) :
-    number(Math.abs(at)/base, Math.min(15,precision+1), lang))
+  const edges = [f.start,f.end].map(at => {
+    if (calendar) return calendarDate(absoluteTime(-at,today),lang)
+    const value = Math.abs(at)/base
+    const label = number(value, Math.min(15,precision+1), lang)
+    if (time || label.length * 22 + 20 <= width) return label
+    return value.toLocaleString(lang, { notation:'scientific', maximumSignificantDigits:clamp(Math.ceil(Math.log10(ratio))+3,5,13) })
+  })
   return { ticks, step, unit: time && !calendar ? yearLabel : unit, edges }
 }

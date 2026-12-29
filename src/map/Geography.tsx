@@ -33,6 +33,10 @@ const continentCenters = [
 ] as const
 const labelsEN = earth.labels.map(label => ({ ...label, name: namesEN[label.name] }))
 
+export function mapLabels(lang: 'ru'|'en', t: ReturnType<typeof useLocale>['t']) {
+  return [...continentCenters.map(c=>({...c,name:t[c.name]})), ...(lang === 'en' ? labelsEN : earth.labels)]
+}
+
 interface LayerProps { view: View; size: Size; groups: Group[] }
 
 export const Geography = memo(function Geography({ view, size, groups }: LayerProps) {

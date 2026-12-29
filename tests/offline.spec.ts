@@ -13,11 +13,17 @@ test('pausing keeps verified files without activating a partial copy', async ({p
   await page.goto('/?lang=en#micro')
   await page.locator('.menu').click()
   await page.locator('.view-dialog .row').filter({hasText:'Offline'}).click()
+  const other = await page.context().newPage()
+  await other.clock.setFixedTime(new Date('2026-12-29T12:00:00Z'))
+  await other.goto('/?lang=en#micro')
+  await other.locator('.menu').click()
+  await other.locator('.view-dialog .row').filter({hasText:'Offline'}).click()
   await page.locator('.download-offline').click()
   await page.waitForFunction(()=>Number(document.querySelector('progress')?.value)>10)
   await page.getByText('Pause download').click()
   await expect(page.locator('.offline strong')).toHaveText('Download paused')
   await expect(page.locator('.download-offline')).toBeEnabled()
+  await expect(other.locator('.offline strong')).toHaveText('Download paused')
   const staged = await page.evaluate(async () => {
     const cache = await caches.open(document.querySelector<HTMLMetaElement>('meta[name=build]')!.content)
     return {count:(await cache.keys()).length,partial:!!await cache.match('/.incomplete'),active:!!navigator.serviceWorker.controller}
@@ -28,6 +34,7 @@ test('pausing keeps verified files without activating a partial copy', async ({p
   page.context().on('request',req=>downloaded.push(req.url()))
   await page.locator('.download-offline').click()
   await expect(page.locator('.offline strong')).toHaveText('Available offline',{timeout:45000})
+  await expect(other.locator('.offline strong')).toHaveText('Available offline',{timeout:15000})
   expect(downloaded.filter(url=>url.includes('/index.html'))).toEqual([])
 })
 

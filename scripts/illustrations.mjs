@@ -1,4 +1,4 @@
-import { publishArt } from './art-set.mjs'
+import { publishArt, scenes } from './art-set.mjs'
 import sharp from 'sharp'
 import { mkdir, readFile, readdir } from 'node:fs/promises'
 import path from 'node:path'
@@ -17,7 +17,6 @@ const names = [
   'battle quill steam web pigeon dog',
   'ice floes green fern conifers spores',
 ].join(' ').split(' ')
-const scenes = 'asteroids cambrian cretaceous devonian disk earth forest hothouse human jurassic lava ocean oort permian reef rings savanna sea snow triassic'.split(' ')
 const expected = new Set([...scenes.map(name => name + '.png'),
   ...Array.from({ length: names.length / 6 }, (_, index) => 'atlas' + (index + 1) + '.png')])
 const images = (await readdir(folder)).filter(name => /\.png$/i.test(name))

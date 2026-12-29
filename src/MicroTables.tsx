@@ -4,7 +4,21 @@ import { families } from './data/particles'
 import { useLocale } from './locale'
 import { WikiLinks } from './Reading'
 import { simplify } from './search'
+import type { Library } from './library'
 import { colorVar } from './Controls'
+
+type Actions = { library: Library; visit: (id:string) => void }
+
+function CellActions({ id, topic, library, visit }: Actions & { id:string; topic:string }) {
+  const { t, microById } = useLocale()
+  const saved = library.saved.includes(id)
+  return <div className="quick">
+    <button onClick={() => visit(topic)}>{t.goTopic} · {microById.get(topic)?.title}</button>
+    <button disabled={!library.readable} aria-pressed={saved} onClick={() => library.merge([id],saved)}>
+      {saved ? t.removeBookmark : t.addBookmark}</button>
+    {library.error && <small role="alert">{t[library.error]}</small>}
+  </div>
+}
 
 const shellColors = ['#67d9ff', '#61e6cc', '#ffc973', '#ffa1bd', '#c4a4ff', '#8baaff', '#fdf6a3']
 
@@ -24,7 +38,7 @@ function ShellDiagram({ element }: { element: typeof elements[number] }) {
   </svg>
 }
 
-export function PeriodicTable({ symbol }: { symbol?: string }) {
+export function PeriodicTable({ symbol, ...actions }: Actions & { symbol?: string }) {
   const { t, lang } = useLocale()
   const [picked, pick] = useState(elements.find(el => el.symbol === symbol) ?? elements[5])
   const [query, setQuery] = useState('')
@@ -66,8 +80,9 @@ export function PeriodicTable({ symbol }: { symbol?: string }) {
         </div>
       </> : t.noResults}
     </div>
+    {selected && <CellActions {...actions} id={'element/'+selected.symbol} topic="atom" />}
     <div className="element-scroll" ref={grid}>
-      <div className="element-grid">
+      <div className="element-grid" data-cell-focus={symbol ? true : undefined}>
         {elements.map(el => <button key={el.symbol} aria-pressed={el === selected} data-block={el.block}
           title={el[lang]} aria-label={el.z + ' ' + el.symbol + ' · ' + el[lang]} className={q && !matches.includes(el) ? 'dim' : ''}
           style={{ gridRow: el.row, gridColumn: el.column }}
@@ -81,12 +96,14 @@ export function PeriodicTable({ symbol }: { symbol?: string }) {
   </div>
 }
 
-export function ParticleTable({ initial }: { initial?: string }) {
+export function ParticleTable({ initial, ...actions }: Actions & { initial?: string }) {
   const { t, lang } = useLocale()
   const [particle, pick] = useState(families.flatMap(f => f.particles).find(p => p[0] === initial) ?? families[0].particles[0])
   const name = lang === 'ru' ? 2 : 3
   const spin = particle[0] === 'H' ? '0' : families[2].particles.includes(particle) ? '1' : '½'
   const [symbol, , ru, en] = particle
+  const topics: Record<string,string> = {e:'electron',γ:'photon',g:'gluons',H:'higgs',W:'weak',Z:'weak'}
+  const topic = topics[symbol] ?? (symbol.startsWith('ν') ? 'neutrino' : families[0].particles.includes(particle) ? 'quarks' : 'fermions')
   const wiki: [string, string] = symbol === 'W' || symbol === 'Z' ? ['W- и Z-бозоны', 'W and Z bosons'] :
     [families[0].particles.includes(particle) ? symbol.toUpperCase() + '-кварк' : ru, symbol === 'τ' ? 'Tau (particle)' : en]
   return <div className="pad">
@@ -97,7 +114,8 @@ export function ParticleTable({ initial }: { initial?: string }) {
       <span>{t.particleCharge} {particle[1]} · {t.particleSpin} {spin}</span>
       <WikiLinks titles={wiki} />
     </div>
-    <div className="particle-grid">
+    <CellActions {...actions} id={'particle/'+symbol} topic={topic} />
+    <div className="particle-grid" data-cell-focus={initial ? true : undefined}>
       {families.map(f => <section key={f.name} style={colorVar(f.color)}>
         <h3>{t[f.name]}</h3>
         {f.particles.map(p => <button key={p[0]} aria-pressed={p === particle} onClick={() => pick(p)}>

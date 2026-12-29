@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type CSSProperties, type ReactNode, type PointerEvent } from 'react'
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, List, Minus, Plus, RotateCcw, SlidersHorizontal } from 'lucide-react'
-import { clamp, intersects, position, zoom, type Domain, type Frame, type Ticks, type View } from './scale'
+import { number, years, periodDates, clamp, intersects, position, zoom, type Domain, type Frame, type Ticks, type View } from './scale'
 import type { HistoryEvent } from './data/history'
 import type { Period } from './data/periods'
 import { keyFor } from './catalog'
@@ -12,7 +12,7 @@ export function IconButton({ label, action, children, active, disabled, classNam
   label: string; action: () => void; children: ReactNode; active?: boolean; disabled?: boolean; className?: string
 }) {
   return <button type="button" className={'icon ' + (active ? 'active ' : '') + className} disabled={disabled}
-    onClick={action} aria-label={label} title={label}>{children}</button>
+    onClick={action} aria-pressed={active} aria-label={label} title={label}>{children}</button>
 }
 
 export function Arrows({ back, forward }: { back?: () => void; forward?: () => void }) {
@@ -65,7 +65,8 @@ export function Toolbar({ view, domain, change, reset, showFilters, showList, sh
   </div>
 }
 
-export function Ruler({ view, divisions, change }: { view: Frame; divisions: Ticks; change: (view: View) => void }) {
+export type PairMarks = {title:string; at:number; label:string}[]
+export function Ruler({ view, divisions, change, pair }: { pair?:PairMarks; view: Frame; divisions: Ticks; change: (view: View) => void }) {
   const marker = position(view.focus, view)
   const labels = new Set<number>()
   let last = 0
@@ -77,6 +78,14 @@ export function Ruler({ view, divisions, change }: { view: Frame; divisions: Tic
       labels.add(tick.at)
       last = x + half
     }
+  }
+  if (pair?.length === 2 && pair.every(point => point.at >= view.start && point.at <= view.end)) {
+    const [left,right] = pair.map(p => position(p.at,view)*100)
+    return <div className="ruler paired">
+      <i style={{left:left+'%',width:(right-left)+'%'}} />
+      {pair.map(({title,label},i) => <span key={i} style={{left:(i ? right : left)+'%'}}>
+        <b style={{transform:'translateX(-'+(i ? right : left)+'%)'}} title={title+' · '+label}>{title} · {label}</b></span>)}
+    </div>
   }
   return <div className="ruler" onClick={e => {
     const rect = e.currentTarget.getBoundingClientRect()
@@ -105,6 +114,7 @@ type OverviewProps = {
 export function Overview({ period, periods, view, domain: full, change, onStart, onEnd, focus, items, select, target, visit: moveTo, windowChange }: OverviewProps) {
   const { t, lang } = useLocale()
   const [mode, setMode] = useState('full')
+  const [bar, selectBar] = useState<{start:number; width:number; split:boolean}>()
   const domain = mode === 'period' ? { ...full, min: -period.start, max: -period.end } :
     mode === 'recent' ? { ...full, min: -500 } : full
   const range = domain.max - domain.min
@@ -154,7 +164,7 @@ export function Overview({ period, periods, view, domain: full, change, onStart,
   }
   return <footer className="overview" data-controls>
     <div className="overview-actions">
-      <select aria-label={t.density} value={mode} onChange={e => setMode(e.target.value)}>
+      <select aria-label={t.density} value={mode} onChange={e => { selectBar(undefined); setMode(e.target.value) }}>
         <option value="full">{bins === 8 ? t.full : period.humanity ? t.allHumanity : t.fullHistory}</option>
         <option value="period">{bins === 8 ? period.short : t.currentPeriod}</option>
         <option value="recent">{bins === 8 ? t.recent : t.centuries}</option>
@@ -163,11 +173,15 @@ export function Overview({ period, periods, view, domain: full, change, onStart,
       <div className="density">{counts.map((n, i) =>
         <button key={i} style={{'--share': (100 * n / max) + '%'} as CSSProperties}
           title={Math.abs(domain.min + i * bin).toLocaleString(lang) + ' – ' + Math.abs(domain.min + (i + 1) * bin).toLocaleString(lang) + ' · ' + t.yearsAgo + ' · ' + n}
-          onClick={() => windowChange({focus: domain.min + (i + .5) * bin, span: bin})}>
+          onClick={() => {
+            selectBar({start:domain.min+i*bin,width:bin,split:false})
+            windowChange({focus:domain.min+(i+.5)*bin,span:bin})
+          }}>
           {n && n >= 1000 && window.innerWidth < 960 ? Math.round(n / 1000) + 'k' : n || '·'}
         </button>)}</div>
       <IconButton label={t.nextEvent} disabled={!next} action={() => visit(next)}><ChevronRight /></IconButton>
     </div>
+    {bar && <BarDetails bar={bar} selectBar={selectBar} items={items} change={windowChange} />}
     <button onClick={onStart} title={t.firstTitle}><ChevronsLeft />{t.first}</button>
     <div className="scrubber" onPointerDown={e => {
       const mode = (e.target as HTMLElement).dataset.drag ?? 'seek'
@@ -192,4 +206,28 @@ export function Overview({ period, periods, view, domain: full, change, onStart,
     </div>
     <button onClick={onEnd} title={t.today}>{t.today}<ChevronsRight /></button>
   </footer>
+}
+
+type Bar = {start:number; width:number; split:boolean}
+function BarDetails({bar,selectBar,items,change}: {
+  bar:Bar; selectBar:(bar?:Bar)=>void; items:HistoryEvent[]; change:(view:View)=>void
+}) {
+  const {lang,t} = useLocale()
+  const {start,width,split} = bar
+  const describe = (left:number, span:number) => {
+    const n = items.filter(e => intersects(e,left,left+span)).length
+    return periodDates({start:-left,end:Math.max(0,-left-span)},lang)+' · '+n+' / '+items.length+
+      ' · '+number(100*n/Math.max(1,items.length),3,lang)+'%'
+  }
+  return <section className="bar-details">
+    <button className="dismiss-bar" aria-label={t.close} onClick={()=>selectBar()}>×</button>
+    <strong>{describe(start,width)} · {years(width,lang)}</strong>
+    <p>{t.densityNote}</p>
+    <button onClick={()=>{
+      if (split) change({focus:start+width/2,span:width})
+      selectBar({...bar,split:!split})
+    }}>{split ? t.allBar : t.splitBar}</button>
+    {split && [0,1,2,3].map(i => <button key={i} onClick={()=>change({focus:start+(i+.5)*width/4,span:width/4})}>
+      {describe(start+i*width/4,width/4)}</button>)}
+  </section>
 }

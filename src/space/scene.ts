@@ -6,6 +6,18 @@ import { LY } from '../scale'
 export const levels = ['planets', 'oort', 'stars', 'galaxy', 'group', 'cluster', 'web'] as const
 export type Level = typeof levels[number]
 export const examples = ['milky-way','m31','m87','m104']
+export function modelFor(body: SolarObject): Model | undefined {
+  const {id} = body
+  if (examples.includes(id)) return {level:'galaxy',example:id}
+  if (body.kind === 'planet' || id === 'sun') return {level:'planets'}
+  if (['kuiper-belt','oort-cloud'].includes(id)) return {level:'oort'}
+  if (id === 'proxima' || body.star && body.au <= 25*LY) return {level:'stars'}
+  if (id === 'sagittarius-a') return {level:'galaxy'}
+  if (['local-group','lmc','smc','m32','m33','m110'].includes(id)) return {level:'group'}
+  if (['virgo-cluster','m49','m86','m100','m60'].includes(id)) return {level:'cluster'}
+  if (['bootes-void','perseus-pisces','shapley','sloan-wall','laniakea'].includes(id)) return {level:'web'}
+}
+
 export type Model = { level: Level; example?: string; cut?: boolean; labels?: boolean; camera?: Camera }
 type Dot = { p: Point; color: string; size: number; alpha: number }
 type Line = { path: Point[]; color: string }

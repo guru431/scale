@@ -35,19 +35,25 @@ it('covers every event in both editions with direct links and local readings', (
   }
 })
 
-it('checks single-year election titles and reviewed dates against both readings', () => {
+it('checks single-year election, uprising and diplomacy titles and reviewed dates against both readings', () => {
   const reviewed: Record<string,string> = { Q11730:'1881', Q44061:'1905', Q49344:'1940', Q3586576:'1993', Q2115098:'2011',
-    Q58391:'1996', Q627617:'2005', Q110157843:'2016', Q685916:'1601' }
+    Q58391:'1996', Q627617:'2005', Q110157843:'2016', Q685916:'1601',
+    Q122701:'1824', Q153248:'1914', Q230412:'1893', Q310618:'1964', Q768755:'1832', Q500395:'1497', Q1753858:'1943', Q5684272:'1954' }
   for (const e of all) {
     const year = e.date?.slice(0,4) ?? String(e.year)
-    if (e.topic === 'politics' && /выбор/i.test(e.wiki[0])) {
+    if (e.topic === 'politics' && /выбор/i.test(e.wiki[0]) || e.action === 'startEvent' && ['uprisings','diplomacy'].includes(e.topic)) {
       const years = new Set(e.wiki.join(' ').match(/\b[12]\d{3}\b/g))
-      if (years.size === 1 && !e.endDate && !e.endYear) expect(years.has(year), e.id).toBe(true)
+      if (years.size === 1 && !e.endDate && !e.endYear) expect(years.has(year) || !!(e.datingSource && e.description?.includes([...years][0])), e.id).toBe(true)
+    }
+    if (e.id === 'Q233943') {
+      expect(e.date).toBe('1898-08-24')
+      expect(e.uncertain).toBe(true)
+      for (const c of Object.values(catalogs)) expect(c.eventById.get(e.id)?.description).toMatch(/1898.*1899/)
     }
     if (!reviewed[e.id]) continue
     expect(year).toBe(reviewed[e.id])
     for (const lang of ['ru','en']) {
-      const text = read('public/humanity/' + lang + '/' + Number(e.id.slice(1))%64 + '.json')[e.id][0]
+      const text = read((e.humanOnly ? 'public/humanity/' : 'public/history/') + lang + '/' + Number(e.id.slice(1))%64 + '.json')[e.id][0]
       expect(text, e.id).toContain(year)
     }
   }

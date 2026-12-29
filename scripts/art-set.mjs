@@ -1,6 +1,8 @@
 import { copyFile, mkdir, mkdtemp, readdir, rename, rm, unlink } from 'node:fs/promises'
 import { dirname, join, relative, resolve } from 'node:path'
 
+export const scenes = 'asteroids cambrian cretaceous devonian disk earth forest hothouse human jurassic lava ocean oort permian reef rings savanna sea snow triassic'.split(' ')
+
 // Render the entire set before replacing any existing files. Leave unrelated artwork alone.
 export async function publishArt(render) {
   const parent = resolve('.tmp')

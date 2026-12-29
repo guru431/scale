@@ -229,3 +229,7 @@ main.micro {
   .micro-plate { animation: none }
   .micro-strip img { transition: none }
 }
+
+.pin-trail { display:flex; gap:4px 12px; flex-wrap:wrap; margin-top:10px }
+.pin-trail button { font-size:13px; color:var(--mint); min-height:32px; text-align:left }
+.micro-dialog .quick { flex-wrap:wrap; margin:4px 0 }

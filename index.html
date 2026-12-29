@@ -17,8 +17,8 @@
         <img src="/mark.svg" width="56" alt="">
         <p role="status">Шкала мира · World Scale</p>
         <progress style="accent-color:#65e5cf"></progress>
-        <div hidden>
-          <button style="min-height:44px" onclick="location.reload()">Повторить / Retry</button>
+        <div>
+          <button hidden style="min-height:44px" onclick="location.reload()">Повторить / Retry</button>
           <p><a style="color:#65e5cf" href="/#history">Земля / Earth</a> ·
             <a style="color:#65e5cf" href="/#humanity">Человек / Humanity</a> ·
             <a style="color:#65e5cf" href="/#micro">Клетка / Cell</a> ·
@@ -28,13 +28,21 @@
     </div>
     <script>
       const startup = document.getElementById('startup')
-      const english = new URLSearchParams(location.search).get('lang') === 'en'
+      const params = new URLSearchParams(location.search)
+      let savedLanguage
+      try { savedLanguage = localStorage.getItem('world-scale-language') } catch {}
+      const language = [params.get('lang'), savedLanguage, ...[params.get('launch') || '', ...navigator.languages]
+        .map(tag => tag.split('-')[0].toLowerCase())].find(tag => tag === 'ru' || tag === 'en') || 'ru'
+      const english = language === 'en'
+      document.documentElement.lang = language
+      document.title = english ? 'World Scale' : 'Шкала мира'
+      for (const link of startup.querySelectorAll('a')) link.search = '?lang=' + language
       startup.querySelector('p').textContent = english ? 'Loading World Scale…' : 'Загружаем «Шкалу мира»…'
       function failed() {
         if (!startup.isConnected) return
         startup.querySelector('p').textContent = english ? 'Could not load the atlas. Retry or open another section.' : 'Не удалось загрузить атлас. Повторите попытку или откройте другой раздел.'
         startup.querySelector('progress').hidden = true
-        startup.querySelector('div').hidden = false
+        startup.querySelector('button').hidden = false
       }
       window.addEventListener('error', event => {
         if (event.target instanceof HTMLScriptElement || event.target instanceof HTMLLinkElement && event.target.rel === 'stylesheet' || event.error) failed()

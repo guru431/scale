@@ -1,6 +1,6 @@
 import { MA, periodFor, periodsFor, type Period } from './data/periods'
 import type { Language } from './language'
-import { DAY_MS, YEAR, calendarMode, absoluteTime, historyDomain, type Frame } from './scale'
+import { DAY_MS, YEAR, calendarMode, historyDomain, type Frame } from './scale'
 
 // Subdivisions are nested in the periods from data/periods.ts (same ICS chart).
 const epochs: [number, string, string][] = [
@@ -26,7 +26,7 @@ function centuryName(n: number, lang: Language) {
 }
 
 function calendarBands(view: Frame, today: number, lang: Language) {
-  const start = new Date(absoluteTime(-view.start, today))
+  const start = new Date(today + Math.ceil(view.start * YEAR - 1e-6) * DAY_MS)
   const y = start.getUTCFullYear()
   const step = view.span > 28 ? 100 : view.span > 1.5 ? 1 : 0
   const toAge = (d: Date) => (today - d.getTime()) / DAY_MS / YEAR
@@ -53,7 +53,7 @@ function calendarBands(view: Frame, today: number, lang: Language) {
 
 export function subdivisions(view: Frame, today: number, lang: Language = 'ru', eras?: Period[]) {
   const periods = periodsFor(lang)
-  if (calendarMode(view, today)) return calendarBands(view, today, lang)
+  if (calendarMode(view, today, !!eras)) return calendarBands(view, today, lang)
   if (eras) return eras
   if (view.span > 90 * MA || -view.end > 251.902 * MA) return periods
   const rows = view.span > 23 * MA ? epochs : [...epochs.slice(0, 3), ...stages, ...epochs.slice(6)]

@@ -39,13 +39,14 @@ const html = await readFile('dist/index.html', 'utf8')
 const estimated = (await Promise.all(files.map(f => stat('dist'+f)))).reduce((n,f) => n + f.size, 0)
 await writeFile('dist/index.html', html.replace('</head>',
   '<meta name="offline-size" content="' + estimated + '"><meta name="build" content="' + cache + '"><meta name="map-assets" content="' + mapAssets.join(' ') + '"></head>'))
-const hashes = {}
+const hashes = {}, sizes = {}
 let bytes = 0
 for (const file of files) {
   const data = await readFile('dist' + file)
   hashes[file] = createHash('sha256').update(data).digest('hex')
+  sizes[file] = data.length
   bytes += data.length
 }
 await writeFile('dist/sw.js', 'const cacheName = ' + JSON.stringify(cache) + ', hashes = ' + JSON.stringify(hashes) +
-  ', bytes = ' + bytes + '\n' + script)
+  ', bytes = ' + bytes + ', sizes = ' + JSON.stringify(sizes) + '\n' + script)
 console.log(files.length, 'files for offline use,', cache)

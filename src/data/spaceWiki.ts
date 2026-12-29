@@ -40,5 +40,5 @@ export function spaceWiki(body: SolarObject, lang: Language) {
   }
   const fragment = term ? '#:~:text=' + encodeURIComponent(star?.[12] ? String(star[12]) : term) : ''
   const search = term && 'https://' + lang + '.wikipedia.org/wiki/Special:Search?search=' + encodeURIComponent(term)
-  return { href: wikiURL(title, lang) + fragment, label, search }
+  return { href: wikiURL(title, lang) + fragment, label, search, term }
 }

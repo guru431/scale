@@ -4,7 +4,7 @@ import type { SolarObject } from './data/solar'
 import { photos } from './data/photos'
 import { catalogs, compactDistance, scaleDistance, keyFor, orbitRange } from './catalog'
 import { useLocale } from './locale'
-import { colorVar, Ruler, Toolbar } from './Controls'
+import { colorVar, Ruler, Toolbar, type PairMarks } from './Controls'
 import { useNavigation } from './navigation'
 import { AU_KM, LY, clamp, stellar, distanceUnit, position, ruler, unitName, wholeSystem, type Domain, type Frame, type View } from './scale'
 import { tint } from './space/scene'
@@ -126,6 +126,7 @@ const dust = Array.from({ length: 240 }, (_, n) => ({
 }))
 
 type SolarProps = {
+  pair?: PairMarks
   width: number; view: Frame; domain: Domain; parent?: string; filtered: boolean; blocked: boolean
   objects: SolarObject[]; change: (v: View) => void; preset: (v: View) => void; reset: () => void
   conditions: string; km: boolean; setKm: (km: boolean) => void; target?: string; spread?: string
@@ -133,7 +134,7 @@ type SolarProps = {
   list: (members: SolarObject[], title: string) => void; clear: () => void; exit: () => void; explore: () => void
 }
 
-export function Solar({ width, view: f, domain, change, preset, reset, parent, filtered, blocked, open, objects, detail, list, clear, exit, target, spread, km, setKm, conditions, explore }: SolarProps) {
+export function Solar({ pair, width, view: f, domain, change, preset, reset, parent, filtered, blocked, open, objects, detail, list, clear, exit, target, spread, km, setKm, conditions, explore }: SolarProps) {
   const { t, lang, byId, kinds, solarViews } = useLocale()
   const nav = useNavigation(f, domain, change, blocked)
   const center = byId.get(parent ?? 'sun')!
@@ -274,7 +275,7 @@ export function Solar({ width, view: f, domain, change, preset, reset, parent, f
         scaleLabel={base > 1 && divisions.step < 4*LY ? scaleDistance(divisions.step, divisions.step, false, lang, LY) : compactDistance(divisions.step, km, lang)} showScale={() => open('scale')}>
         <button className="tool systems" onClick={() => open('system')} aria-label={t.system} title={t.system}><Orbit /><span>{t.system}</span><ChevronDown /></button>
       </Toolbar>
-      <Ruler view={f} change={change} divisions={divisions} />
+      <Ruler pair={pair} view={f} change={change} divisions={divisions} />
     </section>
     <div className="distance-nav" data-controls>
       <button className="tool distance-menu" onClick={() => open('scale')}>{selected}<ChevronDown /></button>

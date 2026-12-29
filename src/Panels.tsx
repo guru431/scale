@@ -1,6 +1,8 @@
 import { useState, useRef, useEffect, useLayoutEffect, useMemo, type ReactNode } from 'react'
 import { ArrowRight, ArrowUpRight, Bookmark, Check, ChevronRight, Download, Globe2, MapPin, Minus, Orbit, Search, X } from 'lucide-react'
-import { measure, orbitRange, solarDomain, distance, scaleDistance, hasSatellites, keyFor, lightTime, orbit, type Item, type Timeline } from './catalog'
+import { probeEpoch } from './data/solar'
+import { modelFor, type Model } from './space/scene'
+import { catalogReady, readingConnections, measure, orbitRange, solarDomain, distance, scaleDistance, hasSatellites, keyFor, lightTime, orbit, type Item, type Timeline } from './catalog'
 import { useLocale } from './locale'
 import { Globe } from './Solar'
 import { IconButton, colorVar } from './Controls'
@@ -8,9 +10,11 @@ import { MA, ORIGIN, chart, periodFor, type Period } from './data/periods'
 import { DAY_MS, YEAR, eventTime, number, periodDates, years, absoluteTime, focusDate, frame, intersects, ruler, wholeSystem, type Domain, type Frame, type View } from './scale'
 import type { HistoryCategory, HistoryEvent } from './data/history'
 import { expandTopics, packTopics, parentOf, sections, humanTopic, inHumanity, type Topic } from './topics'
-import { queryDate, search, tableHits, type Table, type Hit, type Band } from './search'
+import type { Library } from './library'
+import { ResultTools } from './ResultTools'
+import { cellByKey, queryDate, search, tableHits, type Table, type Hit, type Band } from './search'
 import { Artwork, EventImage, ThumbnailLabel } from './Artwork'
-import { chapters } from './data/micro'
+import { chapters, lengths } from './data/micro'
 import { Reading, WikiLinks } from './Reading'
 import { OfflinePanel, useConnection, type useOffline } from './offline'
 import { photos } from './data/photos'
@@ -25,7 +29,11 @@ export function Modal({ label, close, children, variant = '' }: { label: string;
   useLayoutEffect(() => {
     const node = ref.current!
     node.showModal()
-    node.querySelector<HTMLInputElement>('input[type=search]')?.focus()
+    const selected = node.querySelector<HTMLElement>('[data-cell-focus] [aria-pressed=true]')
+    if (selected) {
+      selected.focus({preventScroll:true})
+      selected.scrollIntoView({block:'nearest',inline:'nearest'})
+    } else node.querySelector<HTMLInputElement>('input[type=search]')?.focus()
     return () => node.close()
   }, [])
   return <dialog className={variant} ref={ref} aria-label={label} onCancel={e => { e.preventDefault(); close() }} onClick={e => {
@@ -126,12 +134,18 @@ function Thumb({ item }: { item: Item }) {
 
 type Context = { parent?: string; km: boolean }
 
+function topicLabel(item: HistoryEvent, t: ReturnType<typeof useLocale>['t']) {
+  const human = humanTopic(item)
+  return inHumanity(item) && !item.humanOnly && human !== item.topic
+    ? t.history + ' · ' + t[item.topic] + ' / ' + t.humanity + ' · ' + t[human] : t[item.topic]
+}
+
 export function Result({ item, select, context, extra }: {
   item: Item; select: (item: Item) => void; context?: Context; extra?: string
 }) {
   const { lang, t, kinds, byId } = useLocale()
   const caption = 'chapter' in item ? [t.micro, t[item.chapter], item.fact].join(' · ') :
-    'age' in item ? [eventTime(item, lang), item.action && item.action !== 'datedEvent' && t[item.action], t[item.topic]].filter(Boolean).join(' · ') :
+    'age' in item ? [eventTime(item, lang), item.action && item.action !== 'datedEvent' && t[item.action], topicLabel(item,t)].filter(Boolean).join(' · ') :
     context?.parent === item.id ? distance(0, context.km, lang) + ' · ' + t.reference :
       [item.parent ? byId.get(item.parent)?.title : kinds[item.kind].title, orbit(item, lang, context?.km),
         item.kind === 'moon' && t[measure(item)]].filter(Boolean).join(' · ')
@@ -146,13 +160,15 @@ function useEventOrder(items: HistoryEvent[], today: number, clock?: Frame) {
   const [year, setYear] = useState('')
   const [exact, onlyExact] = useState(false)
   const date = Number(year)
-  const narrow = clock && clock.span < 1
+  const invalid = year !== '' && (!/^-?\d+$/.test(year) || !date || date < -9999 || date > new Date(today).getUTCFullYear())
+  const narrow = clock && clock.span <= 1
   const uncertain = (e: HistoryEvent) => !!(e.year || e.uncertain || e.approximate || !e.date && e.age > 0 && !e.endAge)
   const possible = narrow ? items.filter(uncertain).length : 0
   const ongoing = narrow ? items.filter(e => !uncertain(e) && -e.age < clock.start).length : 0
   const ordered = useMemo(() => {
     let rows = exact && narrow ? items.filter(e => !uncertain(e)) : items
-    if (date && Number.isInteger(date) && Math.abs(date) <= 9999) {
+    if (invalid) return []
+    if (date) {
       const {focus,span} = yearView(Math.abs(date),date < 0,today)
       rows = rows.filter(e => intersects(e,focus-span/2,focus+span/2))
     }
@@ -161,19 +177,21 @@ function useEventOrder(items: HistoryEvent[], today: number, clock?: Frame) {
       const gap = (e: HistoryEvent) => Math.max(0, -e.age-clock.focus, clock.focus+(e.endAge ?? e.age))
       return rows.slice().sort((a,b) => gap(a)-gap(b))
     }
-    return rows
-  }, [items,sort,date,today,exact,narrow,clock?.focus])
+    return clock && (sort === 'old' || !narrow) ? rows.slice().sort((a,b) => b.age-a.age) : rows
+  }, [items,sort,date,invalid,today,exact,narrow,clock?.focus])
   const controls = clock && items.length > 0 && <div className="event-order">
     {items.length > 10 && <>
       <select aria-label={t.orderBy} value={sort} onChange={e => order(e.target.value)}>
-        <option value="default">{narrow ? t.exactDays : t.oldestFirst}</option>
+        {narrow && <option value="default">{t.exactDays}</option>}
+        <option value={narrow ? 'old' : 'default'}>{t.oldestFirst}</option>
         <option value="new">{t.newestFirst}</option>
         <option value="near">{t.nearPointer}</option>
       </select>
-      <input type="number" min="-9999" max={new Date(today).getUTCFullYear()} placeholder={t.yearInput}
+      <input type="text" aria-invalid={invalid} title={t.invalidFilterYear} placeholder={t.yearInput}
         aria-label={t.calendarYear} value={year} onChange={e => setYear(e.target.value)} />
     </>}
-    {narrow && <small>{t.exactDays} · {items.length-possible-ongoing} · {t.ongoing} · {ongoing}
+    {invalid && <small role="alert">{t.invalidFilterYear}</small>}
+    {narrow && !invalid && <small>{t.exactDays} · {items.length-possible-ongoing} · {t.ongoing} · {ongoing}
       {!!possible && <label><input type="checkbox" checked={!exact} onChange={e => onlyExact(!e.target.checked)} />{t.possibleDates} · {possible}</label>}</small>}
   </div>
   return {ordered, controls}
@@ -183,11 +201,11 @@ function comparisonHint(item: Item) {
   return 'kind' in item ? 'compareSpace' : 'age' in item ? 'compareDates' : 'compareCell'
 }
 
-export function Results({ items, select, title, mode, jump, context, system, current, shown, children, tour, filter, returning, humanity, today, clock, openTable, openSystem, wholeList, goDate, first }: {
+export function Results({ library, items, select, title, mode, jump, context, system, current, shown, children, tour, filter, returning, humanity, today, clock, openTable, openSystem, wholeList, goDate, first }: {
   items: Item[]; select: (item: Item, order: string[], scope?: Timeline) => void; returning?: string; title: string; mode: 'search' | 'list' | 'saved'; jump: (period: Band) => void
-  humanity: boolean; today: number
+  library: Library; humanity: boolean; today: number
   clock?: Frame; first?: Item; openTable: (table: Table) => void; openSystem: (id: string, list?: boolean) => void; wholeList: boolean
-  goDate: (day: number, key: Timeline) => void
+  goDate: (day: number, key: Timeline, year?: number) => void
   context?: Context; system?: Item[]; current: Item[]; shown?: number; children?: ReactNode; tour: (index: number) => void
   filter: (key?: string) => void
 }) {
@@ -196,6 +214,11 @@ export function Results({ items, select, title, mode, jump, context, system, cur
   const [value, set] = useState('')
   const [scope, setScope] = useState(system && wholeList ? 'inSystem' : 'everywhere')
   const [count, setCount] = useState(50)
+  const [group, setGroup] = useState<Hit['group']>()
+  const [multi, toggle] = useState(false)
+  const [checked, check] = useState<string[]>([])
+  const [copiedName, copyName] = useState('')
+  const savedName = mode === 'saved' ? library.name : undefined
   const {ordered,controls} = useEventOrder(items as HistoryEvent[],today,clock)
   const queryDay = queryDate(value)
   const input = useRef<HTMLInputElement>(null)
@@ -205,21 +228,39 @@ export function Results({ items, select, title, mode, jump, context, system, cur
   useLayoutEffect(() => {
     rows.current!.scrollTop = 0
     setCount(50)
-  }, [value, scope, clock && ordered])
+    check([])
+  }, [value, scope, clock && ordered, group, savedName])
+  useLayoutEffect(() => { setGroup(undefined) }, [value,scope])
+  useLayoutEffect(() => { if (!value && mode === 'search') toggle(false) },[value,mode])
+  useLayoutEffect(() => { if (mode === 'saved') set('') },[savedName])
   const source = useMemo(() => scope === 'window' ? current : scope === 'inSystem' ? system! :
     scope === 'everywhere' ? clock ? ordered : items : items.filter(item => 'chapter' in item ? scope === 'micro' : 'age' in item ?
       scope === 'history' ? !item.humanOnly : scope === 'humanity' && inHumanity(item) : scope === 'distances'),
   [scope, items, current, system, ordered, !!clock])
-  const found = useMemo(() => {
+  const matches = useMemo(() => {
     const hits = search(source, value, lang, mode === 'search' && ['history', 'everywhere'].includes(scope),
-      mode === 'search' && ['humanity', 'everywhere'].includes(scope) ? today : undefined)
+      mode === 'search' && ['humanity', 'everywhere'].includes(scope) ? today : undefined, today)
     if (mode === 'search' && ['everywhere','micro'].includes(scope) && !first) {
       const cells = tableHits(value, lang)
       if (cells.length) return [...cells,...hits].sort((a,b) => a.rank-b.rank)
     }
+    if (mode === 'saved') {
+      const ids = new Set(library.saved)
+      const cells = value ? tableHits(value,lang).filter(h => ids.has(h.key)) :
+        library.saved.flatMap(key => cellByKey(key,lang) ?? [])
+      return [...cells,...hits]
+    }
     return hits
-  }, [source, value, lang, mode, scope, today, first])
-  const start = Math.max(0,count-100)
+  }, [source, value, lang, mode, scope, today, first, mode === 'saved' && library.saved])
+  const year = mode === 'search' && /^\d{4}$/.test(value.trim()) && ['everywhere','history','humanity'].includes(scope) ? Number(value) : 0
+  const names = year ? matches.filter(h => h.group === 'asTitle').length : 0
+  const dates = year ? matches.filter(h => h.group === 'asDate').length : 0
+  const numeric = !!names && !!dates
+  const found = numeric && group ? matches.filter(h => (h.group ?? 'otherMatches') === group) : matches
+  const ambiguous = matches[0]?.rank === -2 && matches[1]?.rank === -2
+  const end = Math.min(count, Math.max(50, Math.ceil(found.length/50)*50))
+  const start = Math.max(0,end-100)
+  useLayoutEffect(() => { if (count > end) setCount(end) }, [end,count])
   useLayoutEffect(() => {
     const id = previous.current
     previous.current = returning
@@ -252,7 +293,7 @@ export function Results({ items, select, title, mode, jump, context, system, cur
         onChange={e => set(e.target.value)} onKeyDown={e => {
           if (e.key !== 'Enter' || e.nativeEvent.isComposing) return
           e.preventDefault()
-          if (found[0] && found[0].extra !== t.similarName) choose(found[0])
+          if (!ambiguous && found[0] && found[0].extra !== t.similarName) choose(found[0])
         }} />
     </label>}
     {(mode === 'search' || system) && <div className="quick" role="group" aria-label={t.scope}>
@@ -264,6 +305,14 @@ export function Results({ items, select, title, mode, jump, context, system, cur
       {terms.map(term => <button key={term} onClick={() => { set(term); input.current?.focus() }}>{term}</button>)}
     </div>}
     {controls}
+    {ambiguous && <small role="status">{t.chooseTable}</small>}
+    {year > 0 && year <= new Date(today).getUTCFullYear() && <div className="quick">
+      {numeric && (['asTitle','asDate','otherMatches'] as const).map((key,i) => {
+        const n = [names,dates,matches.length-names-dates][i]
+        return n > 0 && <button key={key} aria-pressed={group===key} onClick={() => setGroup(group===key ? undefined : key)}>{t[key]} · {n}</button>
+      })}
+      <button onClick={() => goDate(today,scope === 'humanity' || scope === 'everywhere' && humanity ? 'humanity':'history',year)}>{t.toDate} · {year}</button>
+    </div>}
     {mode === 'search' && queryDay && Date.parse(queryDay)<=today && ['everywhere','history','humanity'].includes(scope) &&
       <button className="text-button" onClick={() => goDate(Date.parse(queryDay),scope === 'humanity' || scope === 'everywhere' && humanity ? 'humanity':'history')}>
         {t.toDate} · {queryDay} · {t.possibleDates} {found.filter(x=>x.rank===3).length}</button>}
@@ -274,6 +323,8 @@ export function Results({ items, select, title, mode, jump, context, system, cur
       <div className="quick">{themes.map(([k, theme]) => <button key={k} style={{color: theme.color}} onClick={() => filter(k)}>{t.only} · {theme.title}</button>)}
         <button onClick={() => filter()}>{t.clearFilters}</button></div>
     </details>}
+    {mode !== 'saved' && !first && (mode === 'list' || !!value) && found.some(h=>h.item) &&
+      <ResultTools hits={found} context={mode === 'list' || scope === 'window' ? context : undefined} library={library} checked={checked} today={today} toggle={open => { toggle(open); if (!open) check([]) }} />}
     <div className="results" ref={rows}>
       {mode === 'search' && !value && scope === 'everywhere' && <div className="tours">
         <strong>{t.routes}</strong>
@@ -281,10 +332,21 @@ export function Results({ items, select, title, mode, jump, context, system, cur
         <button onClick={() => tour(1)}>{lang === 'ru' ? '«Вояджер-1» → гелиопауза → аппарат' : 'Voyager 1 → heliopause → spacecraft'}</button>
       </div>}
       {start>0 && <button className="text-button" onClick={() => { focusRow.current = start-1; setCount(count-50) }}>← {t.previousResult} · {start}</button>}
-      {found.slice(start, count).map(hit => hit.item ?
-        <Result key={hit.key} item={hit.item} select={openRow} context={mode === 'list' || scope === 'window' ? context : undefined}
-          extra={hit.extra ?? (clock && 'age' in hit.item ? hit.item.year || hit.item.uncertain ? clock.span < 1 ? t.possibleDates : undefined :
-            -hit.item.age < clock.start && hit.item.endAge !== undefined ? t.ongoing : undefined : undefined)} /> :
+      {found.slice(start, end).map(hit => {
+        const star = hit.item && 'star' in hit.item && hit.item.star && mode === 'search' ? spaceWiki(hit.item,lang) : undefined
+        return hit.item ? <div key={hit.key} className="hit-row">
+        {multi && <input type="checkbox" aria-label={hit.title} checked={checked.includes(hit.key)}
+          onChange={e => check(e.target.checked ? [...checked,hit.key] : checked.filter(k => k !== hit.key))} />}
+        <Result item={hit.item} select={openRow} context={mode === 'list' || scope === 'window' ? context : undefined}
+          extra={hit.extra ?? (clock && 'age' in hit.item ? hit.item.year || hit.item.uncertain ? clock.span <= 1 ? t.possibleDates : undefined :
+            -hit.item.age < clock.start && hit.item.endAge !== undefined ? t.ongoing : undefined : undefined)} />
+        {star && <small className="star-link">{star.label === 'wikiLink' ? t.wikiArticle :
+          <>{t.wikiList} · {t.wikiSearch} <button className="text-button" onClick={async () => {
+            try { await navigator.clipboard.writeText(star.term); copyName(t.nameCopied+' · '+star.term) }
+            catch { copyName(star.term) }
+          }}>{t.copyName} · {star.term}</button>
+            {copiedName.endsWith(star.term) && <span className="copy" role="status">{copiedName}</span>}</>}</small>}
+        </div> :
         hit.system ? <div key={hit.key} className="system-match">
           <button className="result" onClick={() => choose(hit)}>
             <Orbit /><span><b>{hit.title}</b><small>{hit.extra}</small></span><ChevronRight />
@@ -294,9 +356,9 @@ export function Results({ items, select, title, mode, jump, context, system, cur
           {hit.band ? <img className="thumb" src={'/scenes/' + (hit.band.image ?? periodFor(hit.band.start).image) + '.webp'} alt="" /> :
             <span className="thumb body-thumb">{hit.table?.symbol}</span>}
           <span><b>{hit.title}</b><small>{hit.extra}</small></span><ChevronRight />
-        </button>)}
+        </button>})}
       {found.length > count && <button className="text-button more" onClick={() => { focusRow.current = count; setCount(count + 50) }}>{t.more} · {found.length - count}</button>}
-      {!found.length && <div className="nothing">{mode === 'saved' && !items.length
+      {!found.length && <div className="nothing">{mode === 'saved' && !library.saved.length
         ? <><Bookmark /><p>{t.noBookmarks}</p></>
         : value ? t.noResults : t.noItems}</div>}
     </div>
@@ -351,32 +413,40 @@ export function PeriodInfo({ period, history, filtered, clock, today, select }: 
   </>
 }
 
-// Characteristic lengths from the captions in data/micro, expressed in nm.
-const nanometres: Record<string,number[]> = {
-  cell:[10000,20000], cytoskeleton:[25], mitochondrion:[500,1000], membrane:[5], nucleus:[5000],
-  dna:[2], ribosome:[30], 'covalent-bond':[.074], atom:[.053], proton:[.00000084],
-}
-
-function Comparison({ a, b }: { a: Item; b: Item }) {
+function Comparison({ a, b, both }: { a: Item; b: Item; both: () => void }) {
   const { t, lang, byId } = useLocale()
   let text = t.incomparable
+  let compatible = false
   if ('age' in a && 'age' in b) {
+    compatible = (!a.humanOnly && !b.humanOnly) || (inHumanity(a) && inHumanity(b))
     const gap = Math.max(a.endAge ?? a.age, b.endAge ?? b.age) - Math.min(a.age, b.age)
     const estimated = [a,b].some(e => e.uncertain || e.approximate || (!e.date && e.age > 0))
     if (estimated) {
       const rounded = Number(gap.toPrecision(2))
       text = gap <= 0 ? t.possibleOverlap : t.minGap + ' · ' + (gap < 1 ? t.lessYear : years(Math.round(rounded), lang))
     } else text = gap <= 0 ? t.intersection : t.gap + ' · ' + number(gap * YEAR, 0, lang) + ' ' + t.days
-  } else if ('chapter' in a && 'chapter' in b && nanometres[a.id] && nanometres[b.id]) {
-    const format = (id: string) => nanometres[id].map(v => number(v,9,lang)).join('–') + (lang==='ru'?' нм':' nm')
-    text = [a,b].map(item => item.title+' ≈ '+format(item.id)).join(' · ')
+  } else if ('chapter' in a && 'chapter' in b && lengths[a.id] && lengths[b.id]) {
+    text = [a,b].map(item => {
+      const [type,lo,hi] = lengths[item.id]
+      const range = number(lo,9,lang) + (hi ? '–'+number(hi,9,lang) : '')
+      return item.title+' · '+t[type]+' ≈ '+range+' '+t.nanometre
+    }).join(' · ')
+    if (lengths[a.id][0] !== lengths[b.id][0]) text += '. '+t.unlikeLengths
+    else if (lengths[a.id][0] === 'lengthDiameter') {
+      const [x,y] = lengths[a.id][1] >= lengths[b.id][1] ? [a,b] : [b,a]
+      const [,big,bigEnd=big] = lengths[x.id], [,small,smallEnd=small] = lengths[y.id]
+      const ratios = [big/smallEnd,bigEnd/small]
+      text += '. '+t.diameterRatio+' ('+x.title+' / '+y.title+') ≈ '+[...new Set(ratios)].map(v=>number(v,2,lang)).join('–')
+    }
   } else if ('kind' in a && 'kind' in b && measure(a) === 'distance' && measure(b) === 'distance' &&
     !a.parent && !b.parent && !a.toAu && !b.toAu) {
+    compatible = true
     const gap = Math.abs(a.au-b.au)
-    text = t.difference + ' ≈ ' + (Math.max(a.au,b.au) >= 4*LY ?
+    text = t.distanceDifference + ' ≈ ' + (Math.max(a.au,b.au) >= 4*LY ?
       (gap/LY).toLocaleString(lang,{maximumSignificantDigits:4})+' '+t.ly : distance(gap,false,lang)) + '. ' + t.distanceGap
   } else if ('kind' in a && 'kind' in b && measure(a) === measure(b) && a.parent === b.parent &&
     ['axis', 'barycenter'].includes(measure(a))) {
+    compatible = true
     text = t.difference + ' · ' + distance(Math.abs(a.au - b.au), true, lang) + ' · ' +
       t.ratio + ' × ' + number(Math.max(a.au, b.au) / Math.min(a.au, b.au), 4, lang) + '. ' + t.orbitCaution
   } else if (!('kind' in a && 'kind' in b) || measure(a) === measure(b) && a.parent === b.parent) text = t.compareText
@@ -384,16 +454,18 @@ function Comparison({ a, b }: { a: Item; b: Item }) {
     {[a, b].map(item => <p key={keyFor(item)}>{item.title} · {'chapter' in item ? item.fact : 'age' in item ? eventTime(item, lang) :
       [byId.get(item.parent ?? 'sun')!.title, t[measure(item)], orbit(item, lang)].join(' · ')}</p>)}
     <strong>{text}</strong>
+    {compatible && <div><button className="text-button" onClick={both}>{t.showBoth}</button></div>}
   </section>
 }
 
-export function Info({ item: it, connections, locate, bookmark, saved, system, back, close, place, compare, first, link, pair, collection, readable, page, spread, toggle }: {
+export function Info({ explore, both, openRelated, item: it, connections, locate, bookmark, saved, system, back, close, place, compare, first, link, pair, collection, readable, page, spread, toggle }: {
+  explore: (m:Model) => void; both: (a:Item,b:Item) => void; openRelated: (id:string) => void
   item: Item; connections: Item[]; locate: (item: Item, whole?: boolean) => void; bookmark: () => void; saved: boolean; system: (id: string) => void
   back?: () => void; close: () => void; place: () => void; compare: () => void; first?: Item; link: string; collection: string
   readable: boolean; pair?: string; page?: { position: number; count: number; browse: (i: number) => void }
   spread: boolean; toggle: () => void
 }) {
-  const { lang, t, categories, kinds, byId, periods } = useLocale()
+  const { lang, t, categories, kinds, byId, periods, eventById } = useLocale()
   const [large, enlarge] = useState(false)
   const online = useConnection()
   const [copy, setCopy] = useState('')
@@ -406,7 +478,8 @@ export function Info({ item: it, connections, locate, bookmark, saved, system, b
   const theme = micro ? { title: t.micro + ' · ' + t[it.chapter], color: chapters[it.chapter] } : event ? categories[it.category] : kinds[it.kind]
   const parent = space && it.parent ? byId.get(it.parent) : undefined
   const photo = space ? photos[it.id] : undefined
-  const wiki = space ? spaceWiki(it, lang) : undefined
+  const wiki = space && catalogReady('distances') ? spaceWiki(it, lang) : undefined
+  const scene = space && catalogReady('distances') ? modelFor(it) : undefined
   const boundary = event ? periods.find(p => p.end === it.age && p.end) : undefined
   const range = space && orbitRange(it)
   return <>
@@ -431,7 +504,7 @@ export function Info({ item: it, connections, locate, bookmark, saved, system, b
         e.preventDefault()
         void share(link.href)
       }}>
-      <div className="section-name">◆ {theme.title}{event && ' · ' + t[it.topic]}</div>
+      <div className="section-name">◆ {theme.title}{event && ' · ' + topicLabel(it,t)}</div>
       <h2>{it.title}</h2>
       {!online && <small>{t.localReading}</small>}
       <div className="detail-time">{micro ? it.fact : event ? (it.action && it.action !== 'datedEvent' ? t[it.action] + ' · ' : '') + eventTime(it, lang) : (parent ? parent.title + ' · ' : '') + orbit(it, lang)}</div>
@@ -440,7 +513,7 @@ export function Info({ item: it, connections, locate, bookmark, saved, system, b
       {event && boundary && <p>{t.boundary} · {boundary.short} / {periodFor(it.age, lang).short}</p>}
       {event && it.action === 'cityDate' && <p>{t.cityNote}</p>}
       {event && it.location && <button className="place" onClick={place}><MapPin />{it.location} · {t.place}</button>}
-      {first && keyFor(first) !== keyFor(it) && <Comparison a={first} b={it} />}
+      {first && keyFor(first) !== keyFor(it) && <Comparison a={first} b={it} both={()=>both(first,it)} />}
       {micro ? <><p>{it.lead}</p><p>{it.detail}</p><WikiLinks titles={it.wiki} /></> :
         event ? <Reading key={lang + it.id} event={it} /> : <p>{it.description}</p>}
       {space && it.marker === 'comoving' && <p><small>{it.redshift && t.redshiftNote + ' '}{t.cosmologyNote}</small></p>}
@@ -466,11 +539,11 @@ export function Info({ item: it, connections, locate, bookmark, saved, system, b
       </p>}
       {space && it.horizons && <details>
         <summary>{t.probeMethod}</summary>
-        <p>2026-12-29 00:00 TDB · {t.center} · {byId.get('sun')!.title} (500@10)<br/>
+        <p>{probeEpoch} TDB · {t.center} · {byId.get('sun')!.title} (500@10)<br/>
           {t.probeCode} · {it.horizons} · VECTORS 6 · RG ({t.au})</p>
         <a href={'https://ssd.jpl.nasa.gov/api/horizons.api?' + new URLSearchParams({
           format: 'text', COMMAND: String(it.horizons), CENTER: '500@10', EPHEM_TYPE: 'VECTORS',
-          TIME_TYPE: 'TDB', TLIST: "'2026-12-29 00:00'", OUT_UNITS: 'AU-D', VEC_TABLE: '6',
+          TIME_TYPE: 'TDB', TLIST: "'" + probeEpoch + "'", OUT_UNITS: 'AU-D', VEC_TABLE: '6',
         })} target="_blank" rel="noreferrer">{t.request} <ArrowUpRight /></a>
       </details>}
       {space && range && <>
@@ -493,6 +566,7 @@ export function Info({ item: it, connections, locate, bookmark, saved, system, b
         {photo && <a className="credit" href={'https://images.nasa.gov/details/' + photo[0]} target="_blank" rel="noreferrer">{t.photo} · {photo[1]} <ArrowUpRight /></a>}
       </div>
       <div className="panel-actions">
+        {scene && <button className="text-button" onClick={() => explore(scene)}>{t.modelView}</button>}
         {space && hasSatellites.has(it.id) && <button className="text-button" onClick={() => system(it.id)}><Orbit />{t.openSystem}</button>}
         {event && it.endAge !== undefined && <button className="text-button" onClick={() => locate(it, true)}>{t.wholeInterval}</button>}
         <button className="primary" onClick={() => locate(it)}>{micro ? t.inMicro : event ? t.onTimeline : t.onScale} <ArrowRight /></button>
@@ -504,6 +578,8 @@ export function Info({ item: it, connections, locate, bookmark, saved, system, b
         {pair && <button className="text-button" onClick={() => share(pair)}>{t.sharePair}</button>}
       </div>
       {copy && <p className="copy" role="status">{copy}</p>}
+      {event && readingConnections(it.id).map(({id,label}) => <button key={id} className="row" onClick={() => openRelated(id)}>
+        {t[label]} · {eventById.get(id)?.title}</button>)}
       {connections.length > 0 && <>
         <h3>{'chapter' in connections[0] ? t.micro : event ? t.inSpace : t.inHistory}</h3>
         {connections.map(item => <Result key={item.id} item={item} select={locate} />)}
@@ -609,7 +685,7 @@ export function Scales({ estimate, space, view, change, preset, today, parent, p
         <button className="text-button" onClick={periodsMenu}>{t.toPeriod} <ChevronRight /></button>
         <p>{t.interval}</p>
         <div className="scale-grid">{spans.map(([title, span], i) => <button key={title}
-          onClick={() => change({ focus: i === 1 ? human ? -2500 : -158.951 * MA : view.focus, span })}>{title}</button>)}</div>
+          onClick={() => change({ focus: i === 1 && !human ? -158.951 * MA : view.focus, span })}>{title}</button>)}</div>
       </>}
     </>}
   </div>

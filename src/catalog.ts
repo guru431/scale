@@ -7,7 +7,7 @@ import { lateEN } from './data/late.en'
 import { bodies as originalBodies, type SolarKind, type SolarObject } from './data/solar'
 import { translateBody } from './data/solar.en'
 import { additionalBodies } from './data/universe'
-import { fetchIndexes, ready, type Scope } from './data/indexes'
+import { discardUnpublished, fetchIndexes, ready, type Scope } from './data/indexes'
 import { refreshNames } from './data/spaceWiki'
 import { microFor, type MicroTopic } from './data/micro'
 import { LY, horizon, unitName } from './scale'
@@ -36,6 +36,17 @@ export const links: Record<string, string[]> = {
   bennu: ['bennu'], change6: ['moon'], parker: ['sun'], 'blue-ghost': ['moon'],
   artemis2: ['moon'], eclipse: ['moon', 'sun'],
 }
+const readingLinks = [
+  ['Q3335','Q208460','bookAuthor','literaryWork'],
+  ['Q892','Q74287','bookAuthor','literaryWork'],
+  ['Q74287','Q80379','literaryWork','filmAdaptation'],
+] as const
+
+export function readingConnections(id: string) {
+  return readingLinks.flatMap(([a,b,left,right]): {id:string; label:typeof left|typeof right}[] =>
+    id === a ? [{id:b,label:right}] : id === b ? [{id:a,label:left}] : [])
+}
+
 const microLinks: Record<string, string[]> = { eukaryotes: ['cell', 'nucleus'], dna: ['dna', 'nucleotide'] }
 
 export const hasSatellites = new Set(originalBodies.map(b => b.parent).filter(Boolean))
@@ -58,7 +69,7 @@ function createCatalog(lang: Language) {
   const byId = new Map(bodies.map(b => [b.id, b]))
   const micro = microFor(lang)
   const microById = new Map(micro.map(entry => [entry.id, entry]))
-  const allEvents = [...entries, ...humanMilestones(lang), ...additionalEvents(lang, true)]
+  const allEvents = [...entries, ...humanMilestones(lang), ...(ready('humanity') ? additionalEvents(lang, true) : [])]
   const eventById = new Map(allEvents.map(e => [e.id, e]))
   const chronology = (today: number, all = false) => (all ? allEvents : entries)
     .map(e => normalizeDates(e, today)).sort((a, b) => b.age - a.age)
@@ -141,12 +152,24 @@ export function catalogReady(scope: Scope) {
 
 export async function loadCatalog(scope: Scope) {
   if (catalogReady(scope)) return
-  await fetchIndexes(scope)
-  if (catalogReady(scope)) return
-  refreshNames()
-  catalogs.ru = createCatalog('ru')
-  catalogs.en = createCatalog('en')
-  for (const key of ['history','humanity','distances','all'] as const) if (ready(key)) published.add(key)
+  try {
+    await fetchIndexes(scope)
+  } finally {
+    // Publish complete sections even if a different section failed in a global search.
+    const next = (['history','humanity','distances','all'] as const).filter(key => ready(key) && !published.has(key))
+    if (next.length) {
+      try {
+        refreshNames()
+        const ru = createCatalog('ru'), en = createCatalog('en')
+        Object.assign(catalogs, {ru,en})
+        next.forEach(key => published.add(key))
+      } catch (error) {
+        discardUnpublished(published)
+        refreshNames()
+        throw error
+      }
+    }
+  }
 }
 
 export function measure(b: SolarObject) {

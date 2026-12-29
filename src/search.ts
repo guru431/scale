@@ -9,7 +9,7 @@ import { skyNames, wikiTitles } from './data/spaceWiki'
 
 export type Band = { title: string; short: string; start: number; end: number; humanity?: boolean; image?: string; dates?: string }
 export type Table = { type: 'periodicTable' | 'particleTable'; symbol?: string }
-export type Hit = { item?: Item; band?: Band; table?: Table; system?: string; rank: number; extra?: string; title: string; key: string }
+export type Hit = { item?: Item; band?: Band; table?: Table; system?: string; rank: number; group?: 'asTitle' | 'asDate' | 'otherMatches'; extra?: string; title: string; key: string }
 
 const constellation: Record<string,string> = {
   And:'Андромеда', Ant:'Насос', Aps:'Райская Птица', Aqr:'Водолей', Aql:'Орёл', Ara:'Жертвенник', Ari:'Овен', Aur:'Возничий',
@@ -25,7 +25,10 @@ const constellation: Record<string,string> = {
   Vel:'Паруса', Vir:'Дева', Vol:'Летучая Рыба', Vul:'Лисичка',
 }
 const genitive: Record<string,string> = {earth:'Земли', mars:'Марса', jupiter:'Юпитера', saturn:'Сатурна', uranus:'Урана',
-  neptune:'Нептуна', pluto:'Плутона', haumea:'Хаумеа', eris:'Эриды', makemake:'Макемаке', didymos:'Дидима'}
+  neptune:'Нептуна', pluto:'Плутона', haumea:'Хаумеа', eris:'Эриды', makemake:'Макемаке', didymos:'Дидима',
+  quaoar:'Квавара', orcus:'Орка', gonggong:'Гунгуна', sylvia:'Сильвии', eugenia:'Евгении', euphrosyne:'Евфросины',
+  antiope:'Антиопы', camilla:'Камиллы', kleopatra:'Клеопатры', ida:'Иды', patroclus:'Патрокла', hektor:'Гектора',
+  apollo:'Аполлона', salacia:'Салации', varda:'Варды', huya:'Гуйи', chariklo:'Харикло'}
 
 export function tableHits(value: string, lang: Language): Hit[] {
   const q = simplify(value)
@@ -42,7 +45,18 @@ export function tableHits(value: string, lang: Language): Hit[] {
     if ([ru,en,symbol].some(s => simplify(s) === q)) hits.push({key:'particle/'+symbol, rank:0,
       title:symbol+' · '+(lang==='ru'?ru:en), extra:t.particleTable, table:{type:'particleTable',symbol}})
   }
-  return hits
+  for (const hit of hits) if (hit.table?.symbol === value.trim()) hit.rank = -2
+  return hits.sort((a,b) => a.rank-b.rank)
+}
+
+const cellsByKey = {ru:new Map<string,Hit>(), en:new Map<string,Hit>()}
+export function cellByKey(key: string, lang: Language) {
+  if (!/^(element|particle)\//.test(key)) return
+  if (!cellsByKey[lang].has(key)) {
+    const cell = tableHits(key.split('/')[1],lang).find(hit => hit.key === key)
+    if (cell) cellsByKey[lang].set(key,cell)
+  }
+  return cellsByKey[lang].get(key)
 }
 
 const months = ['января january jan','февраля february feb','марта march mar','апреля april apr','мая may',
@@ -67,6 +81,7 @@ export const simplify = (s: string) => s.toLowerCase().replaceAll('ё', 'е')
   .normalize('NFD').replace(/([a-z])\p{M}+/gu, '$1').normalize('NFC').replace(/[ʻ‘’']/g, '').trim()
   .replace(/[₀-₉]/g, c => String(c.charCodeAt(0) - 8320)).replace(/(^|[^\p{L}])[мm]\s*(?=\d)/gu, '$1m')
   .replace(/[\p{Pd} \t]+/gu,' ')
+  .replace(/\b(hip|hd|hr)\s*(?=\d)/g, '$1 ')
   .replace(/s\s*\/\s*(\d{4})\s*([a-z])\s*(\d+)/g, 's/$1 $2 $3')
 
 function rank(name: string, query: string) {
@@ -140,13 +155,15 @@ export function warmSearch(items: Item[], lang: Language) {
   return () => cancel()
 }
 
-export function search(items: Item[], value: string, lang: Language, includeBands = false, humanToday?: number) {
+export function search(items: Item[], value: string, lang: Language, includeBands = false, humanToday?: number, today = humanToday) {
   const query = simplify(value).replace(/^пангея$/, 'панге')
   const { t } = catalogs[lang]
   const other = catalogs[lang === 'ru' ? 'en' : 'ru']
   const rows: Hit[] = []
   const date = queryDate(value)
   const year = /^\d{4}$/.test(query) ? Number(query) : undefined
+  const catalogNumber = /^(hip|hd|hr) (\d+)$/.exec(query)
+  const dayYear = date ? Number(date.slice(0,4)) : 0
   const qid = /^q\d+$/.test(query)
   const numeral = / [ivxlcdm]+$/.test(query)
   const moons = /^(спутники |луны |moons of |satellites of )| moons$/.test(query)
@@ -171,22 +188,36 @@ export function search(items: Item[], value: string, lang: Language, includeBand
       if (item.id.toLowerCase() === query) rows.push({title:item.title,key:keyFor(item),item,rank:0})
       continue
     }
+    if (catalogNumber) {
+      if ('star' in item && item.star) {
+        const col = catalogNumber[1] === 'hip' ? 0 : catalogNumber[1] === 'hd' ? 12 : 13
+        const n = item.star[col]
+        if (n && String(n).startsWith(catalogNumber[2])) rows.push({title:item.title, key:keyFor(item), item,
+          rank:String(n) === catalogNumber[2] ? 0 : 3, extra:catalogNumber[1].toUpperCase()+' '+n})
+      }
+      continue
+    }
     if (date) {
       if (!('age' in item)) continue
-      const exact = item.date && item.date <= date && (item.endDate ?? item.date) >= date
-      const coarse = !item.era && item.year === Number(date.slice(0,4)) && (!item.month || item.month === Number(date.slice(5,7)))
-      if (exact || coarse) rows.push({ title:item.title, key:keyFor(item), item, rank:coarse ? 3 : item.date === date ? 0 : 1,
-        extra:coarse ? t.possibleDates : item.date !== date ? t.ongoing : t.exactDays })
+      const present = item.id === 'today' && Date.parse(date) === today
+      const exact = present || item.date && item.date <= date && (item.endDate ?? item.date) >= date
+      const coarse = !item.era && item.year && item.year <= dayYear && (item.endYear ?? item.year) >= dayYear && (!item.month || item.month === Number(date.slice(5,7)))
+      if (exact || coarse) rows.push({ title:item.title, key:keyFor(item), item, rank:coarse ? 3 : present || item.date === date ? 0 : 1,
+        extra:coarse ? t.possibleDates : !present && item.date !== date ? t.ongoing : t.exactDays })
       continue
     }
-    if (year && 'age' in item && !item.era && (item.year === year || item.endYear === year ||
-      item.date?.startsWith(query) || item.endDate?.startsWith(query))) {
-      rows.push({title:item.title,key:keyFor(item),item,rank:0})
-      continue
-    }
-    if (year && 'age' in item && item.date && item.endDate && item.date < query && item.endDate > query) {
-      rows.push({title:item.title,key:keyFor(item),item,rank:0,extra:t.ongoing})
-      continue
+    if (year && 'age' in item) {
+      const start = item.date ? Number(item.date.slice(0,4)) : item.year
+      const end = item.endDate ? Number(item.endDate.slice(0,4)) : item.endYear ?? start
+      if (item.wiki.some(title => title === query || title.startsWith(query + ' ('))) {
+        rows.push({title:item.title,key:keyFor(item),item,rank:-1,group:'asTitle'})
+        continue
+      }
+      if (!item.era && start && end && start <= year && year <= end) {
+        rows.push({title:item.title,key:keyFor(item),item,rank:0,group:'asDate',
+          extra:start === year ? undefined : item.year ? t.possibleDates : t.ongoing})
+        continue
+      }
     }
     if (moons && 'kind' in item && hasSatellites.has(item.id)) {
       const name = catalogs.en.byId.get(item.id)!.title
@@ -222,7 +253,7 @@ export function search(items: Item[], value: string, lang: Language, includeBand
       order = field ? 3 : 4
       extra = t.mention + ' · ' + (field || ((pos > 32 ? '…' : '') + item.description!.slice(Math.max(0, pos - 32), pos + query.length + 36) + '…'))
     } else if (order === 0) extra = [t.match, extra].filter(Boolean).join(' · ')
-    rows.push({ title: item.title, key: keyFor(item), item, rank: year && 'age' in item ? order + 2 : order, extra })
+    rows.push({ title: item.title, key: keyFor(item), item, rank: year && 'age' in item ? order + 2 : order, group:year && Math.min(local,foreign)<5 ? 'asTitle' : undefined, extra })
   }
   return query ? rows.sort((a, b) => a.rank - b.rank) : rows
 }

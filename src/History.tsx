@@ -7,7 +7,7 @@ import { YEAR, intersects, nearest, calendarMode, eventTime, focusDate, historyD
 import { EventImage } from './Artwork'
 import { keyFor } from './catalog'
 import { useLocale } from './locale'
-import { Arrows, colorVar, Overview, Ruler, Toolbar } from './Controls'
+import { Arrows, colorVar, Overview, Ruler, Toolbar, type PairMarks } from './Controls'
 import type { Bounds } from './map/bounds'
 import { useNavigation } from './navigation'
 import { subdivisions, bandView } from './bands'
@@ -42,6 +42,7 @@ export function arrange(items: HistoryEvent[], f: Frame, width: number, target?:
 }
 
 type HistoryProps = {
+  pair?: PairMarks
   width: number; view: Frame; today: number; change: (view: View) => void
   todayCommand: (view: View) => void
   visit: (view: View, e: HistoryEvent) => void; windowChange: (view: View) => void
@@ -52,7 +53,7 @@ type HistoryProps = {
   clearArea: () => void; missingPlaces: number
 }
 
-export function History({ width, view: f, today, change, activePeriod: period, periods, jump, items, current, conditions, target, filtered, region, blocked, open, saved, detail, clear, clearArea, missingPlaces, visit, todayCommand, windowChange }: HistoryProps) {
+export function History({ pair, width, view: f, today, change, activePeriod: period, periods, jump, items, current, conditions, target, filtered, region, blocked, open, saved, detail, clear, clearArea, missingPlaces, visit, todayCommand, windowChange }: HistoryProps) {
   const { t, lang, categories } = useLocale()
   const domain = period.humanity ? humanDomain : historyDomain
   const now = -f.focus
@@ -100,7 +101,7 @@ export function History({ width, view: f, today, change, activePeriod: period, p
           </button>
         </div>
       </Toolbar>
-      <Ruler divisions={divisions} view={f} change={change} />
+      <Ruler pair={pair} divisions={divisions} view={f} change={change} />
       <div className="periods">
         {subdivisions(f, today, lang, period.humanity ? periods : undefined).map(p => {
           const left = clamp(position(-p.start, f), 0, 1)

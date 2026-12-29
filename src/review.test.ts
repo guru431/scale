@@ -1,5 +1,7 @@
 import { expect, it } from 'vitest'
-import { catalogs, solarDomain } from './catalog'
+import { humanPeriods, humanDomain } from './data/humanity'
+import { subdivisions } from './bands'
+import { catalogs, solarDomain, hasSatellites } from './catalog'
 import { resolveView, validView, type Snapshot } from './library'
 import { queryDate, search, tableHits } from './search'
 import { humanTopics } from './topics'
@@ -59,4 +61,39 @@ it('respects the zoom floor and rejects invalid scene cameras', () => {
   const model = {level:'galaxy' as const,example:'m31',labels:false,camera:{pitch:.31,zoom:2,yaw:-.7}}
   expect(validView({...view,model})).toBe(true)
   expect(validView({...view,model:{...model,camera:{...model.camera,zoom:0}}})).toBe(false)
+})
+
+it('includes both ends of a leap year without admitting either adjacent day', () => {
+  const view = frame(yearView(2000,false,today),humanDomain)
+  for (const [month,day,expected] of [[0,0,false],[0,1,true],[11,31,true],[11,32,false]] as const) {
+    const age = (today - Date.UTC(2000,month,day))/DAY_MS/YEAR
+    expect(intersects({...events[0],age,endAge:undefined},view.start,view.end)).toBe(expected)
+  }
+  const bce = frame(yearView(3000,true,today),humanDomain)
+  expect(subdivisions(bce,today,'en',humanPeriods(today,'en')).some(p => p.title.includes('May'))).toBe(true)
+})
+
+it('searches today and the interior of uncertain ranges without upgrading precision', () => {
+  const items = events.filter(e=>['angkor','today'].includes(e.id))
+  expect(search(items,'1150-06-15','en',false,today)[0]).toMatchObject({key:'history/angkor',rank:3})
+  expect(search(items,'2026-12-29','ru',false,today)[0]?.key).toBe('history/today')
+  expect(search(items,'2026-12-29','ru',false,today+DAY_MS)).toEqual([])
+})
+
+it('distinguishes case-sensitive symbols and recognizes the complete stellar number', () => {
+  expect(tableHits('u','ru')[0].key).toBe('particle/u')
+  expect(tableHits('U','en')[0].key).toBe('element/U')
+  const stars = c.bodies.filter(b=>b.star && [32349,71683].includes(b.star[0]))
+  for (const q of ['HIP 71683','HD 48915','HR 2491']) {
+    const a = search(stars,q,'ru')
+    expect(a[0].rank).toBe(0)
+    expect(search(stars,q.replace(' ',''),'ru')).toEqual(a)
+  }
+  expect(hasSatellites.size).toBe(28)
+  for (const id of hasSatellites) {
+    const b = c.byId.get(id!)!
+    const name = search([b],'Moons of '+catalogs.en.byId.get(id!)!.title,'ru')[0].title
+    expect(search([b],name.replace('Спутники','Луны'),'en')[0]?.system).toBe(id)
+    if (!['haumea','makemake','chariklo'].includes(id!)) expect(name).not.toBe('Спутники '+b.title)
+  }
 })

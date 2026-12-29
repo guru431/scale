@@ -2,6 +2,8 @@ import { moonOrbits } from './moons'
 import { elements } from '../orbits'
 import type { Star, Minor, Deep } from './universe'
 
+export const probeEpoch = '2026-12-29 00:00'
+
 export type SolarKind = 'star' | 'planet' | 'dwarf' | 'moon' | 'asteroid' | 'comet' | 'region' | 'probe'
   | 'nebula' | 'starCluster' | 'galaxy' | 'group' | 'cluster' | 'filament' | 'void' | 'cosmos' | 'quasar' | 'blackHole'
 

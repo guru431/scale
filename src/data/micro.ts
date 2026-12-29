@@ -452,6 +452,14 @@ const pages: Page[] = [
   },
 ]
 
+// Comparable lengths, in nanometres, taken from the topic captions.
+type LengthType = 'lengthDiameter' | 'lengthThickness' | 'lengthSize' | 'lengthBond' | 'bohrRadius' | 'chargeRadius'
+export const lengths: Record<string, [LengthType,number,number?]> = {
+  cell:['lengthDiameter',10000,20000], cytoskeleton:['lengthDiameter',25], mitochondrion:['lengthDiameter',500,1000],
+  membrane:['lengthThickness',5], nucleus:['lengthDiameter',5000], dna:['lengthDiameter',2], ribosome:['lengthSize',30],
+  'covalent-bond':['lengthBond',.074], atom:['bohrRadius',.053], proton:['chargeRadius',.00000084],
+}
+
 export function microFor(lang: Language) {
   return pages.map(({ chapter, id, source, ru, en }, index) => {
     const [title, fact, , lead, detail] = lang === 'ru' ? ru : en

@@ -3,6 +3,7 @@ import { resolve, join } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { strict as assert } from 'node:assert'
 import sharp from 'sharp'
+import { scenes } from './art-set.mjs'
 
 // Exercise the destructive packer only against generated sheets in an isolated tree.
 await mkdir('.tmp', {recursive:true})
@@ -10,13 +11,12 @@ const root = await mkdtemp(resolve('.tmp/art-'))
 const script = resolve('scripts/illustrations.mjs')
 const sample = async (width,height) => sharp({create:{width,height,channels:3,background:'#125678'}}).png().toBuffer()
 const valid = await sample(1536,1024)
-const scenes = await readdir('public/scenes')
 for (const kind of ['small','large','extra','alias','truncated','valid']) {
   const cwd = join(root,kind)
   await mkdir(join(cwd,'public'), {recursive:true})
   await copyFile('public/mark.svg',join(cwd,'public','mark.svg'))
   const tiny = await sample(30,10)
-  for (const scene of scenes) await writeFile(join(cwd,scene.replace('.webp','.png')),tiny)
+  for (const scene of scenes) await writeFile(join(cwd,scene + '.png'),tiny)
   for (let n=1;n<=11;n++) await writeFile(join(cwd,'atlas'+n+'.png'),valid)
   if (kind === 'extra') await writeFile(join(cwd,'atlas12.png'),valid)
   if (kind === 'alias') await writeFile(join(cwd,'atlas01.png'),valid)
@@ -41,7 +41,10 @@ for (const kind of ['small','large','extra','alias','truncated','valid']) {
     assert.deepEqual((await readdir(join(cwd,'public'))).sort(),['events','mark.svg'])
   } else {
     assert.equal(result.status,1,result.stderr)
-    assert.match(result.stderr,/must be 1536|Unexpected or duplicate/)
+    assert.match(result.stderr, {
+      small: /atlas9\.png must be 1536 × 1024/, large: /atlas9\.png must be 1536 × 1024/,
+      extra: /Unexpected or duplicate PNG: atlas12\.png/, alias: /Unexpected or duplicate PNG: atlas01\.png/,
+    }[kind])
     assert.deepEqual(await readdir(join(cwd,'public')),['mark.svg'])
   }
   console.log(kind,'ok')

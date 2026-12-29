@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocale } from './locale'
 
 type Reason = 'network' | 'missing' | 'timeout' | 'quota' | 'format' | 'mismatch' | 'storage'
-type Status = { reason?: Reason; file?: string; state: 'idle' | 'preparing' | 'ready' | 'error' | 'paused'; count: number; total: number; bytes: number; cacheName?: string }
+type Status = { remaining?: number; resumed?: boolean; reason?: Reason; file?: string; state: 'unsupported' | 'idle' | 'preparing' | 'ready' | 'error' | 'paused'; count: number; total: number; bytes: number; cacheName?: string }
 const empty: Status = { state: 'preparing', count: 0, total: 0, bytes: 0 }
 const build = document.querySelector<HTMLMetaElement>('meta[name=build]')?.content
 const size = Number(document.querySelector<HTMLMetaElement>('meta[name=offline-size]')?.content)
@@ -22,7 +22,7 @@ export function useConnection() {
 }
 
 export function useOffline() {
-  const [status, set] = useState<Status>({...empty,state:'idle'})
+  const [status, set] = useState<Status>({...empty,state:build && navigator.serviceWorker ? 'idle' : 'unsupported'})
   const [installing, track] = useState<ServiceWorker>()
   const enabled = useRef(!!navigator.serviceWorker?.controller)
   const stopped = useRef(false)
@@ -110,9 +110,21 @@ export function useOffline() {
       clearTimeout(pending)
       pending = setTimeout(() => { if (navigator.onLine) void check(true) }, 350)
     }
+    const activated = () => {
+      stopped.current = false
+      repairing.current = false
+      registration.current = undefined
+      setFailure(undefined)
+      verify()
+    }
     const progress = ({ data }: MessageEvent<Status>) => {
       if (!data?.cacheName) return
-      if (data.state === 'paused') {
+      if (data.cacheName === build && data.resumed) {
+        stopped.current = false
+        enabled.current = true
+        set(data)
+      }
+      if (data.cacheName === build && data.state === 'paused') {
         stopped.current = true
         set(data)
         return
@@ -131,7 +143,7 @@ export function useOffline() {
       }
     }
     const sw = navigator.serviceWorker
-    sw?.addEventListener('controllerchange', verify)
+    sw?.addEventListener('controllerchange', activated)
     sw?.addEventListener('message', progress)
     window.addEventListener('online', repair)
     window.addEventListener('offline', verify)
@@ -139,7 +151,7 @@ export function useOffline() {
     verify()
     return () => {
       clearTimeout(pending)
-      sw?.removeEventListener('controllerchange', verify)
+      sw?.removeEventListener('controllerchange', activated)
       sw?.removeEventListener('message', progress)
       window.removeEventListener('online', repair)
       window.removeEventListener('offline', verify)
@@ -164,15 +176,27 @@ export function OfflinePanel({ offline }: { offline: ReturnType<typeof useOfflin
   const { t, lang } = useLocale()
   const { status, check, waiting, failure, start, pause } = offline
   const [copied, setCopied] = useState('')
+  const [free, setFree] = useState<number>()
+  const remaining = status.remaining ?? size
+  const mb = (n: number) => (n / 1e6).toLocaleString(lang,{maximumFractionDigits:1}) + ' MB'
+  useEffect(() => {
+    if (!navigator.storage?.estimate) return
+    void navigator.storage.estimate().then(({quota,usage}) => {
+      if (quota != null && usage != null) setFree(Math.max(0,quota-usage))
+    }).catch(() => {})
+  }, [status.state])
   const problem = failure ?? status
   const diagnostic = JSON.stringify({ build, active: status.cacheName, waiting, failed: failure?.cacheName,
-    state: status.state, count: status.count, total: status.total, reason: problem.reason, file: problem.file })
+    state: status.state, count: status.count, total: status.total, reason: status.state === 'unsupported' ? !build ? 'development' : 'serviceWorker' : problem.reason, file: problem.file })
   useEffect(() => { void check() }, [check])
   return <section className="offline" role="status">
-    <strong>{status.state === 'ready' ? t.offline : status.state === 'error' ? t.offlineError :
+    <strong>{status.state === 'unsupported' ? t.offlineUnsupported : status.state === 'ready' ? t.offline : status.state === 'error' ? t.offlineError :
       status.state === 'idle' ? t.offlineChoice : status.state === 'paused' ? t.downloadPaused : t.preparing}</strong>
+    {status.state === 'unsupported' && <p>{t.requireWorker}</p>}
     {(status.state === 'idle' || status.state === 'paused') && <>
-      <small>{t.offlineSize} · {size ? (size/1e6).toFixed(1)+' MB' : '—'}</small>
+      <small>{t.offlineSize} · {mb(size)}</small>
+      {free != null && <small>{t.spaceFree} · {mb(free)}<br/>{t.bytesLeft} · {mb(remaining)}
+        {remaining > free && <strong> · {t.spaceLow}</strong>}</small>}
       <button className="primary download-offline" disabled={!build || !navigator.serviceWorker || !!pause} onClick={start}>
         {status.state === 'paused' ? t.resumeDownload : t.downloadOffline}</button>
     </>}

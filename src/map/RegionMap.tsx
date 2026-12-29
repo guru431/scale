@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { Check, Earth, Hand, MapPin, Minus, Plus, Scan, SquareDashed, X } from 'lucide-react'
 import { box, contains, fit, maxZoom, transform, world, type Bounds, type Position, type View } from './bounds'
-import { Frame, Geography, groupPoints, type MapPoint, type Size } from './Geography'
+import { simplify } from '../search'
+import { Frame, Geography, mapLabels, groupPoints, type MapPoint, type Size } from './Geography'
 import { useLocale } from '../locale'
 import './RegionMap.css'
 
@@ -57,7 +58,7 @@ function pinch(contacts: Map<number, Position>, size: Size) {
 }
 
 export default function RegionMap({ points, value, onApply, onClose, place, spanLabel, detailItem, locate, nearest, totalEvents }: RegionMapProps) {
-  const { t, lang } = useLocale()
+  const { t, lang, eventById } = useLocale()
   const [invalid, setInvalid] = useState(false)
   const [editing, setEditing] = useState(false)
   const coordinateBox = useRef<HTMLDetailsElement>(null)
@@ -71,6 +72,29 @@ export default function RegionMap({ points, value, onApply, onClose, place, span
   const [draft, setDraft] = useState<Bounds | null>(null)
   const [mode, setMode] = useState<Mode>('select')
   const [detail, setDetail] = useState<string | undefined>(place)
+  const [nearby, showNearby] = useState(false)
+  const [query, search] = useState('')
+  const locations = useMemo(() => {
+    const term = simplify(query)
+    if (!term) return []
+    const places = new Map<string,{name:string; lon:number; lat:number; id?:string}>()
+    function add(name:string,lon:number,lat:number,id?:string) {
+      if (!simplify(name).includes(term)) return
+      const key = name+'/'+lon+'/'+lat
+      if (!places.has(key)) places.set(key,{name,lon,lat,id})
+    }
+    for (const p of points) add(eventById.get(p.id)?.location ?? p.title,p.lon,p.lat,p.id)
+    for (const label of mapLabels(lang,t)) add(label.name,label.lon,label.lat)
+    for (const e of eventById.values()) if (e.location && e.lat != null && e.lon != null) add(e.location,e.lon,e.lat)
+    const rank = (s:string) => simplify(s) === term ? 0 : simplify(s).startsWith(term) ? 1 : 2
+    return [...places.values()].sort((a,b)=>rank(a.name)-rank(b.name)).slice(0,12)
+  },[query,points,eventById,lang,t])
+  function centerPlace(p:typeof locations[number]) {
+    setView(transform({lon:p.lon,lat:p.lat,zoom:10},center,center))
+    setDetail(p.id)
+    search('')
+    surface.current?.focus()
+  }
   const [limit, setLimit] = useState(30)
   const [size, setSize] = useState<Size>({ width: 800, height: 400 })
   const surface = useRef<HTMLDivElement>(null)
@@ -86,8 +110,14 @@ export default function RegionMap({ points, value, onApply, onClose, place, span
 
   useLayoutEffect(() => {
     setLimit(30)
+    showNearby(false)
     if (detail && fromMarker.current) list.current?.querySelector('button')?.focus()
   }, [detail])
+
+  const selectedPoints = active?.points.filter(inside) ?? []
+  const outsideCount = (active?.points.length ?? 0) - selectedPoints.length
+  const mixed = selectedPoints.length > 0 && outsideCount > 0
+  const visible = mixed && !nearby ? selectedPoints : active?.points ?? []
 
   function coordinates(pos: Position) {
     const {north, west} = box(view, pos, pos)
@@ -180,7 +210,11 @@ export default function RegionMap({ points, value, onApply, onClose, place, span
       fromMarker.current = null
       if (g.mode === 'corners') mark(pos)
       else if (dx < 5 && dy < 5) setDetail(g.marker)
-      else if (g.mode === 'select' && dx >= 3 && dy >= 3) setSelection(box(g.view, g.start, pos))
+      else if (g.mode === 'select' && dx >= 3 && dy >= 3) {
+        setSelection(box(g.view, g.start, pos))
+        setInvalid(false)
+        setEditing(false)
+      }
     }
     setDraft(null)
     // After a pinch the remaining finger pans, even when area selection is active.
@@ -231,8 +265,14 @@ export default function RegionMap({ points, value, onApply, onClose, place, span
     <div className="region-map">
       <div className="region-map-head">
         <h2>{t.map}</h2>
+        <input type="search" aria-label={t.mapFind} placeholder={t.mapFind} value={query} onChange={e => search(e.target.value)}
+          onKeyDown={e => { if (e.key === 'Enter' && locations.length) centerPlace(locations[0]) }} />
         <button type="button" className="region-map-icon" onClick={onClose} aria-label={t.mapClose}><X size={21} /></button>
       </div>
+      {query && <div className="map-locations">
+        {locations.map((p,i) => <button key={i} onClick={() => centerPlace(p)}>{p.name} · {p.lat}°, {p.lon}°</button>)}
+        {!locations.length && <small>{t.noResults}</small>}
+      </div>}
       <small id="box-note">{t.boxNote}</small>
       <div className="region-map-presets" role="group" aria-label={t.mapPresets}>
         <button type="button" aria-pressed={!bounds} onClick={() => choose(null)}><Earth size={16} />{t.world}</button>
@@ -280,15 +320,18 @@ export default function RegionMap({ points, value, onApply, onClose, place, span
           })}
         </div>
         {active && <div className="region-map-detail" ref={list}>
-          <div key={detail}><strong>{active.points.filter(inside).length} {t.of} {active.points.length}</strong>{active.points.slice(0, limit).map(p => (
+          <div key={detail}><strong>{selectedPoints.length} {t.of} {active.points.length}</strong>
+          {mixed && <button className="neighbors" aria-expanded={nearby} onClick={() => showNearby(!nearby)}>
+            {t.nearbyOutside} · {outsideCount} {nearby ? '−' : '+'}</button>}
+          {visible.slice(0, limit).map(p => (
             <div key={p.id} data-outside={!inside(p)}>
               <button onClick={() => detailItem(p.id)}><MapPin size={14} />{p.title} · {p.caption}{!inside(p) && ' · ' + t.outside}</button>
               <button className="text-button" onClick={() => locate(p.id)}>{t.onTimeline}</button>
               <small>{p.location} <a href={p.source ?? p.reference} target="_blank" rel="noreferrer">{p.source ? t.coordinateSource : t.placeSource}</a></small>
             </div>
           ))}
-          {limit < active.points.length && <button className="text-button more" onClick={() => setLimit(limit + 30)}>
-            {t.more} · {active.points.length - limit}
+          {limit < visible.length && <button className="text-button more" onClick={() => setLimit(limit + 30)}>
+            {t.more} · {visible.length - limit}
           </button>}</div>
           <button type="button" className="region-map-icon" onClick={() => {
             setDetail(undefined)

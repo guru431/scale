@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef } from 'react'
-import { catalogs, orbitRange, hasSatellites, itemByKey, keyFor, type Section } from './catalog'
+import { cellByKey } from './search'
+import { catalogs, catalogReady, orbitRange, hasSatellites, itemByKey, keyFor, type Section } from './catalog'
 import { frame, historyDomain, firstCalendar, intersects, normalizeDates, DAY_MS, YEAR, type View } from './scale'
 import { contains, type Bounds } from './map/bounds'
 import { MAP_LIMIT } from './data/periods'
@@ -24,14 +25,17 @@ export type SavedView = { name: string; view: Snapshot }
 const base = 'scale-bookmarks'
 const views = 'scale-views-v1'
 const key = (name: string) => name ? base + ':' + name : base
-const known = (key: unknown) => typeof key === 'string' && !!itemByKey(key, catalogs.ru.eventById, catalogs.ru.byId, catalogs.ru.microById)
+const knownItem = (key: unknown) => typeof key === 'string' && !!itemByKey(key, catalogs.ru.eventById, catalogs.ru.byId, catalogs.ru.microById)
+const known = (key: string) => knownItem(key) || !!cellByKey(key,'en')
+const pendingKey = (id: string) => id.startsWith('solar/') && !catalogReady('distances') ||
+  id.startsWith('history/') && !catalogReady('humanity')
 const keys = (value: unknown): value is string[] => Array.isArray(value) && value.every(k => typeof k === 'string')
 
 export function validView(v: Snapshot, today = 0) {
-  if (v?.section === 'micro') return v.model === undefined && known(v.target) && v.target.startsWith('micro/')
+  if (v?.section === 'micro') return v.model === undefined && knownItem(v.target) && v.target.startsWith('micro/')
   if (!v || !['history', 'humanity', 'distances'].includes(v.section) || !Number.isFinite(v.focus) ||
     !Number.isFinite(v.span) || v.span <= 0 || !keys(v.filters) || !v.filters.length) return false
-  if (new Set(v.filters).size !== v.filters.length || (v.target !== undefined && !known(v.target))) return false
+  if (new Set(v.filters).size !== v.filters.length || (v.target !== undefined && !knownItem(v.target))) return false
   const catalog = catalogs.en
   const m = v.model
   if (m?.labels !== undefined && typeof m.labels !== 'boolean') return false
@@ -54,7 +58,7 @@ export function validView(v: Snapshot, today = 0) {
     return v.target === undefined || objects.some(b => keyFor(b) === v.target && v.filters.includes(b.kind)
       && b.au <= f.end && (b.toAu ?? b.au) >= f.start)
   }
-  if (v.day !== undefined && (typeof v.day !== 'number' || !Number.isInteger(v.day / DAY_MS)
+  if (v.day !== undefined && (typeof v.day !== 'number' || !Number.isInteger(2 * v.day / DAY_MS)
     || v.day < firstCalendar[v.section] || v.day > today + 2 * DAY_MS)) return false
   const focus = v.day === undefined ? v.focus : Math.min(0, (v.day - today) / DAY_MS / YEAR)
   const human = v.section === 'humanity'
@@ -89,27 +93,28 @@ export function resolveView(v: Snapshot, today: number) {
   }
 }
 
-export function linkFor(view: Snapshot, item: string, lang: string, first?: string) {
+export function linkFor(view: Snapshot, item: string | undefined, lang: string, first?: string) {
   const url = new URL('/', location.origin)
   url.searchParams.set('lang', lang)
   url.searchParams.set('v', '1')
-  url.searchParams.set('view', JSON.stringify(view))
-  url.searchParams.set('item', item)
+  url.searchParams.set('view', JSON.stringify(item || view.section === 'micro' ? view : {...view,target:undefined}))
+  if (item) url.searchParams.set('item', item)
   if (first && first !== item) url.searchParams.set('compare', first)
   url.hash = view.section
   return url.href
 }
 
-export function readLink(today: number): { view: Snapshot; item: string; first?: string } | undefined {
+export function readLink(today: number): { view: Snapshot; item?: string; first?: string } | undefined {
   const params = new URLSearchParams(location.search)
   if (params.get('v') !== '1') return
   const item = params.get('item') ?? ''
-  if (!known(item)) return
+  if (params.has('item') && !knownItem(item)) return
   const first = params.get('compare') ?? ''
   let view
   try { view = resolveView(JSON.parse(params.get('view') ?? 'null'), today) } catch { /* Keep the card. */ }
+  if (!item) return view && view.section === location.hash.slice(1) ? { view } : undefined
   return { view: view ?? { section: 'history', focus: 0, span: 150, filters: Object.keys(catalogs.en.categories) },
-    item, first: first !== item && known(first) ? first : undefined }
+    item, first: first !== item && knownItem(first) ? first : undefined }
 }
 
 type Collection = { name: string; bookmarks: string[] }
@@ -251,13 +256,13 @@ export function useLibrary(today: number) {
       return false
     } finally { setData(readData(today)) }
   }
-  function merge(ids: string[], remove = false, preview = false) {
+  function merge(ids: string[], remove = false, preview = false, destination = name) {
     return commit(({collections}) => {
-      const current = collections.get(name)
+      const current = collections.get(destination)
       if (!current) return 'readError'
-      if (preview && !same(current, saved)) return 'changed'
+      if (preview && !same(current, data.collections.get(destination))) return 'changed'
       const added = preview ? countKeys(ids, current).additions : ids
-      writeBatch([[key(name), remove ? current.filter(k => !ids.includes(k)) : [...new Set([...added, ...current])]]])
+      writeBatch([[key(destination), remove ? current.filter(k => !ids.includes(k)) : [...new Set([...added, ...current])]]])
     })
   }
   function saveView(title: string, view: Snapshot) {
@@ -341,12 +346,13 @@ export function useLibrary(today: number) {
     })
   }
   const unique = [...new Set(saved)]
-  return { ...data, name, setName, saved: unique.filter(known), missing: unique.filter(id => !known(id)),
+  return { ...data, name, setName, saved: unique.filter(known), missing: unique.filter(id => !known(id) && !pendingKey(id)),
+    pending: unique.filter(id => pendingKey(id) && !knownItem(id)),
     raw: saved, readable: !!saved, merge, saveView, deleteView, collection, deleteEmpty, move, restoreBackup, removed, undo,
     error: problem ?? (!saved || !data.all ? 'readError' : undefined), dismiss: () => fail(undefined), today }
 }
 
-type Library = ReturnType<typeof useLibrary>
+export type Library = ReturnType<typeof useLibrary>
 
 export function SaveView({ library, view, done }: { library: Library; view: Snapshot; done: () => void }) {
   const { t } = useLocale()
@@ -387,7 +393,7 @@ export function LibraryTools({ library, restore }: { library: Library; restore: 
 }
 
 function LibraryContents({ library, restore }: { library: Library; restore: (view: Snapshot) => void }) {
-  const { t, byId, eventById, microById } = useLocale()
+  const { t, lang, byId, eventById, microById } = useLocale()
   const { name, collections, setName, saved, readable, merge, snapshots, backup } = library
   const [title, setTitle] = useState('')
   const [file, setFile] = useState<Backup | string[] | null>()
@@ -432,6 +438,7 @@ function LibraryContents({ library, restore }: { library: Library; restore: (vie
     </form>
     {readable && <>
       {name && !library.raw?.length && <button className="text-button" onClick={library.deleteEmpty}>{t.deleteEmpty}</button>}
+      {!!library.pending.length && <p>{t.pendingKeys} · {library.pending.length}</p>}
       {!!library.missing.length && <details open><summary>{t.unknown} · {library.missing.length}</summary>
         {library.missing.map(id => <button className="row" key={id} onClick={() => merge([id], true)}>{t.removeBookmark} · {id} ×</button>)}
       </details>}
@@ -439,7 +446,7 @@ function LibraryContents({ library, restore }: { library: Library; restore: (vie
         <summary>{t.transfer}</summary>
         {saved.map(id => <label key={id}><span><input type="checkbox" checked={ids.includes(id)}
           onChange={e => setIds(e.target.checked ? [...ids, id] : ids.filter(k => k !== id))} />
-          {itemByKey(id, eventById, byId, microById)?.title ?? id}</span></label>)}
+          {itemByKey(id, eventById, byId, microById)?.title ?? cellByKey(id,lang)?.title ?? id}</span></label>)}
         <select value={dest === undefined ? '' : key(dest)} aria-label={t.destination} onChange={e => setDest(e.target.value.slice(base.length + 1))}>
           <option value="" disabled>{t.destination}</option>
           {[...collections.keys()].filter(n => n !== name && collections.get(n)).map(n => <option value={key(n)} key={n}>{label(n)}</option>)}
@@ -458,7 +465,7 @@ function LibraryContents({ library, restore }: { library: Library; restore: (vie
       a.click()
       setTimeout(() => URL.revokeObjectURL(url), 1000)
     }}>{t.backup} · {t.allCollections}</button>}
-    {readable && <label>{t.import} <input type="file" accept=".json,application/json" onChange={async e => {
+    {readable && <label>{t.import} <input type="file" disabled={!catalogReady('all')} accept=".json,application/json" onChange={async e => {
       const input = e.target, source = input.files?.[0]
       input.value = ''
       if (!source) return
@@ -495,7 +502,8 @@ function LibraryContents({ library, restore }: { library: Library; restore: (vie
         if (await library.restoreBackup(file, choices)) { setReport(summary); setFile(undefined) }
       }}>{t.restoreAll}</button>
     </section>}
-    {!!library.unavailable.length && <details><summary>{t.staleViews} · {library.unavailable.length}</summary>
+    {!!library.unavailable.length && !catalogReady('all') && <p>{t.pendingKeys} · {library.unavailable.length}</p>}
+    {!!library.unavailable.length && catalogReady('all') && <details><summary>{t.staleViews} · {library.unavailable.length}</summary>
       {library.unavailable.map(({name,index}) => <button key={index} className="row"
         onClick={() => library.deleteView(name, index)}>{t.removeBookmark} · {name} ×</button>)}
     </details>}

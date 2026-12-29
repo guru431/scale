@@ -1,8 +1,9 @@
 // The build supplies the version and hashes for this exact set of resources.
 const files = Object.keys(hashes)
 const own = name => /^scale-[0-9a-f]{16}$/.test(name)
+let remaining = bytes
 const report = (state, count, problem) => ({
-  state, count, total: files.length, bytes, cacheName,
+  state, count, total: files.length, bytes, remaining, cacheName,
   reason: problem?.name === 'QuotaExceededError' ? 'quota' : problem?.reason,
   file: problem?.file,
 })
@@ -72,6 +73,7 @@ async function fill(cache, missing, sources = []) {
         if (!await problem(file, candidate)) { response = candidate; break }
       }
       await cache.put(file, response ?? await download(file))
+      remaining -= sizes[file]
       count++
       if (count % 10 === 0 || count === files.length) await broadcast(report('preparing', count))
     } catch (error) {
@@ -101,7 +103,8 @@ self.addEventListener('install', event => {
           if (await problem(file, await cache.match(file))) missing.push(file)
         })
       } else missing.push(...files)
-      await broadcast(report('preparing', files.length - missing.length))
+      remaining = missing.reduce((sum,file) => sum + sizes[file],0)
+      await broadcast({ ...report('preparing', files.length - missing.length), resumed:true })
       await fill(cache, missing, sources)
       if (paused) throw { reason: 'paused' }
       await cache.delete('/.incomplete')
@@ -138,6 +141,7 @@ self.addEventListener('message', event => {
         if (reason) failures.push({file, reason})
       })
       if (failures.length && event.data === 'repair') {
+        remaining = failures.reduce((sum,e) => sum + sizes[e.file],0)
         await fill(cache, failures.map(e => e.file))
         failures.length = 0
       }

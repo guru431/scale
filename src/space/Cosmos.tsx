@@ -149,7 +149,7 @@ export function Cosmos({ model, scene, camera, change, blocked, back, detail }: 
     <div className="scene-info">
       <div className="scene-code"><Cuboid />3D <span>{String(index+1).padStart(2,'0')} / 07</span></div>
       <h1>{focus?.title ?? labels3D[index]}</h1>
-      <p>{focus ? (lang === 'ru' ? 'Модель формы по типу галактики' : 'Shape modeled from galaxy type') : notes[level][lang === 'ru' ? 0 : 1]}</p>
+      <p>{focus ? (lang === 'ru' ? 'Модель формы по типу галактики' : 'Shape modeled from galaxy type') + ' · OpenNGC ' + focus.deep?.[10] : notes[level][lang === 'ru' ? 0 : 1]}</p>
       {level==='galaxy' && <div className="variants">
         {examples.map(id=><button key={id} aria-pressed={id===selected} onClick={()=>change({level,example:id})}>{id==='milky-way'?t.milkyWay:id.toUpperCase()}</button>)}
       </div>}

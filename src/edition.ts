@@ -8,7 +8,7 @@ const requests = new Map<string, Promise<Record<string, unknown>>>()
 function load(url: string) {
   let request = requests.get(url)
   if (!request) {
-    request = fetch(url).then(response => {
+    request = fetch(url, { cache: 'no-cache', signal: AbortSignal.timeout(20000) }).then(response => {
       if (!response.ok) throw Error(url)
       return response.json() as Promise<Record<string, unknown>>
     }).catch(error => {
@@ -30,8 +30,13 @@ export function useRecord<T>(resource: Resource, event?: HistoryEvent) {
     if (!id) return
     let current = true
     const block = id.startsWith('Q') ? Number(id.slice(1)) % 64 : 'original'
-    load('/' + folder + '/' + resource + '/' + block + '.json').then(page => {
-      if (current) setRecord((page[id] as T | undefined) ?? null)
+    const url = '/' + folder + '/' + resource + '/' + block + '.json'
+    load(url).then(page => {
+      const row = page?.[id]
+      if (resource !== 'media' && (!Array.isArray(row) || typeof row[0] !== 'string' || !row[0].trim())) {
+        requests.delete(url)
+        if (current) setRecord(null)
+      } else if (current) setRecord((row as T | undefined) ?? null)
     }, () => { if (current) setRecord(null) })
     return () => { current = false }
   }, [id, folder, resource, attempt])

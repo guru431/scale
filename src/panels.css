@@ -90,8 +90,8 @@ dialog .icon.save:hover, dialog .icon.close:hover { background: #384752 }
 .scales form { display: flex; gap: 7px }
 .scales .year-form { margin-top: 10px }
 .event-order { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-block: 6px; font-size: 13px }
-.event-order select, .event-order input[type=number], .year-form select { background: var(--bg); color: inherit; border: 1px solid var(--line); padding: 6px; border-radius: 8px; min-width: 0 }
-.event-order input[type=number] { width: 9em }
+.event-order select, .event-order input[type=text], .year-form select { background: var(--bg); color: inherit; border: 1px solid var(--line); padding: 6px; border-radius: 8px; min-width: 0 }
+.event-order input[type=text] { width: 9em }
 .event-order small { width: 100% }
 .event-order label { display: inline-flex; gap: 4px; align-items: center; margin-inline-start: 5px }
 .keys, .offline { display: flex; gap: 8px; align-items: center; color: var(--muted); font-size: 13px; flex-wrap: wrap }
@@ -156,7 +156,7 @@ dialog .detail-bar .icon { position: static }
 }
 .filters-dialog .pad p { font-size: 13px }
 .quick button[aria-pressed=true], button.text-button[aria-pressed=true] { color: var(--mint); border-color: var(--mint); background: #5ce4c812 }
-.legend, .library { margin-bottom: 10px; font-size: 14px; color: var(--muted); max-height: 40dvh; overflow-y: auto; flex-shrink: 0 }
+.legend, .result-tools, .library { margin-bottom: 10px; font-size: 14px; color: var(--muted); max-height: 40dvh; overflow-y: auto; flex-shrink: 0 }
 .library summary span { white-space: nowrap }
 summary { color: var(--mint); cursor: pointer; padding: 5px 0 }
 .tours { display: grid; gap: 8px; margin: 4px 0 8px }
@@ -182,3 +182,12 @@ summary { color: var(--mint); cursor: pointer; padding: 5px 0 }
 .row small { white-space: normal; text-align: right }
 dialog[open]:has(~ .detail-dialog[open]) { display: none }
 .thumb-type { position: absolute; bottom: 1px; left: 2px; padding: 1px 3px; border-radius: 4px; background: #05111de8; color: white; font-size: 10px }
+
+.hit-row { display:flex; flex-wrap:wrap; align-items:center }
+.hit-row > .result { min-width:0; flex:1 }
+.hit-row > input { margin-inline:5px; width:19px; height:19px; accent-color:var(--mint) }
+.star-link { flex-basis:100%; padding:0 10px 8px; color:var(--muted); font-size:12px }
+.star-link .text-button { font-size:12px; min-height:28px; margin-inline-start:6px }
+.result-tools .quick { align-items:center; margin-bottom:6px }
+.result-tools select { color:inherit; background:var(--bg); max-width:100%; border:1px solid var(--line); border-radius:8px; padding:6px }
+.result-tools button:disabled { opacity:.55 }
