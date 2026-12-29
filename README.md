@@ -54,9 +54,24 @@ The atlas remembers the last collection and offers **View → Continue where you
 - When comparing dates or matching orbits around a common centre, choose **Show both**. Entries with models can open in 3D. Try `HD48915` or `HIP 44248` for stars. Wikipedia link types depend on the language. At the end of a tour, choose **Check answer** or return to an earlier step.
 - In Cell, use the trail above the heading to revisit illustrations. Search for `u` for the up quark or `U` for uranium. Bookmark a symbol in either table to return directly to the cell, or use **Go to topic** for an explanation.
 
+### Six ways to explore
+
+- **Battles of 1812.** Find the Battle of Borodino and use the timeline action. Keep only battles and sieges in the filters. Pick Europe on the map, open **Time on the map**, enter 1812 in both fields and press play. Each step is one event. The current marker is gold and the earlier markers fade.
+- **Who ruled during the Battle of Poltava?** Open **States and rulers** from its card or from **View** on either timeline. Pick countries and a year. Tap a reign or conflict to browse events throughout that interval. The [historical bands](src/data/reigns.ts) cover 1613–1917.
+- **Photographs of galaxies.** Choose **Space → View → Gallery**, then **Galaxies**, **Hubble images** and **RU and EN articles**. Gallery also works with the current window, lists, search results and bookmarks. Long readings have at least 300 characters. Local images are included in a complete offline copy. Selected photographs and historical images from Commons are classified separately.
+- **Sirius to Altair.** Open **Space → View → 3D ruler**. Pick A or B and tap a star or look it up by name, HIP or HD. Change viewpoint and drag to rotate. The [separation](src/space/stellar.ts) accounts for both directions in the sky.
+- **Cell to proton.** In Cell, tap **Cell to proton** below the illustration. Use the wheel, pinch or slider to continuously change the [field width](docs/micro.md#reading-the-pictures). Tap the inset to return to the previous level. Quarks have a schematic view.
+- **Light travel.** Find the first human spaceflight and choose **Light from this event**. Adjust the date or play the expanding sphere. In the other direction, open a nearby star and select **When did the light leave?** to jump to that period in Earth or Humanity.
+
 ## Gallery
 
 Select any screenshot to open the full PNG. [How to reproduce these views](docs/screenshots/README.md#english)
+
+| [Time on the map](docs/screenshots/en/playback.png) | [States and rulers](docs/screenshots/en/parallel.png) | [Galaxy photos](docs/screenshots/en/gallery.png) |
+| --- | --- | --- |
+| [![Third event in the European selection](docs/screenshots/en/playback.png)](docs/screenshots/en/playback.png) | [![Four monarchies and two wars in 1709](docs/screenshots/en/parallel.png)](docs/screenshots/en/parallel.png) | [![Galaxies with images and both article languages](docs/screenshots/en/gallery.png)](docs/screenshots/en/gallery.png) |
+| [3D ruler](docs/screenshots/en/ruler.png) | [Cell to proton](docs/screenshots/en/zoom.png) | [Light travel](docs/screenshots/en/light.png) |
+| [![Line from Sirius to Altair](docs/screenshots/en/ruler.png)](docs/screenshots/en/ruler.png) | [![Nucleosome and nanometre scale bar](docs/screenshots/en/zoom.png)](docs/screenshots/en/zoom.png) | [![Light sphere since Gagarin’s flight](docs/screenshots/en/light.png)](docs/screenshots/en/light.png) |
 
 [![The Humanity timeline with a Miocene forest panorama and early ape fossils](docs/screenshots/en/humanity.png)](docs/screenshots/en/humanity.png)
 
@@ -163,6 +178,7 @@ npm exec -- playwright install chromium --only-shell
 | Layer | Responsibility |
 | --- | --- |
 | [App](src/App.tsx) · [Panels](src/Panels.tsx) · [Search](src/search.ts) · [Collections](src/library.tsx) · [Offline](src/offline.tsx) | React manages navigation, filters, search, details and saved entries. [Language](src/language.ts) switches labels and the PWA manifest. |
+| [Gallery](src/Gallery.tsx) · [Historical bands](src/Parallel.tsx) · [Zoom](src/MicroZoom.tsx) · [Star tools](src/space/StarLab.tsx) | [Vite](vite.config.ts) builds a separate index for remote images and reading lengths by language. The gallery loads it on demand. Restart the dev server after editing the data blocks. |
 | [Earth and Humanity](src/History.tsx) · [Space](src/Solar.tsx) | These views use [scale calculations](src/scale.ts) and [input handling](src/navigation.ts). The [vector map](src/map) loads on demand. |
 | [Cell](src/Micro.tsx) · [Tables](src/MicroTables.tsx) | Eight chapters with 45 [topics and sources](src/data/micro.ts). Stable `micro/` keys preserve the topic in bookmarks and links. |
 | [Catalogue](src/catalog.ts) · [Index loading](src/data/indexes.ts) · [Data](src/data) | TypeScript joins translations, dates, orbital data and cross-links by stable IDs. |

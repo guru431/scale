@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
-import { Check, Earth, Hand, MapPin, Minus, Plus, Scan, SquareDashed, X } from 'lucide-react'
-import { box, contains, fit, maxZoom, transform, world, type Bounds, type Position, type View } from './bounds'
+import { Check, Earth, Hand, MapPin, Minus, Plus, Scan, SquareDashed, X, Play, Pause, SkipBack, SkipForward, Clock3 } from 'lucide-react'
+import { box, contains, fit, maxZoom, project, transform, world, type Bounds, type Position, type View } from './bounds'
+import type { HistoryEvent } from '../data/history'
+import { intersects, yearView } from '../scale'
 import { simplify } from '../search'
 import { Frame, Geography, mapLabels, groupPoints, type MapPoint, type Size } from './Geography'
 import { useLocale } from '../locale'
@@ -9,7 +11,8 @@ import './RegionMap.css'
 export { contains, type Bounds } from './bounds'
 
 interface RegionMapProps {
-  points: MapPoint[]
+  points: (MapPoint & {event:HistoryEvent})[]
+  today: number
   value: Bounds | null
   place?: string
   spanLabel?: string
@@ -57,7 +60,7 @@ function pinch(contacts: Map<number, Position>, size: Size) {
   }
 }
 
-export default function RegionMap({ points, value, onApply, onClose, place, spanLabel, detailItem, locate, nearest, totalEvents }: RegionMapProps) {
+export default function RegionMap({ points, today, value, onApply, onClose, place, spanLabel, detailItem, locate, nearest, totalEvents }: RegionMapProps) {
   const { t, lang, eventById } = useLocale()
   const [invalid, setInvalid] = useState(false)
   const [editing, setEditing] = useState(false)
@@ -102,10 +105,49 @@ export default function RegionMap({ points, value, onApply, onClose, place, span
   const gesture = useRef<Gesture | null>(null)
   const bounds = draft ?? selection
   const inside = (p: MapPoint) => !bounds || contains(bounds, p.lat, p.lon)
+  const [playback, setPlayback] = useState(false)
+  const [playing, play] = useState(false)
+  const [speed, setSpeed] = useState(1)
+  const [step, seek] = useState(0)
+  const [exact, onlyExact] = useState(false)
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
+  const validYear = (s:string) => !s || Number.isInteger(+s) && +s !== 0 && +s >= -9999 && +s <= new Date(today).getUTCFullYear()
+  const invalidYears = !validYear(from) || !validYear(to) || !!from && !!to && +from > +to
+  const track = useMemo(() => {
+    if (!playback || invalidYears) return []
+    const first = yearView(Math.abs(+from),+from<0,today)
+    const last = yearView(Math.abs(+to),+to<0,today)
+    // The catalogue is chronological, including the earliest bound of uncertain dates.
+    return points.filter(p => (!selection || contains(selection,p.lat,p.lon)) && (!exact || p.event.date && !p.event.uncertain)
+      && intersects(p.event,from ? first.focus-first.span/2 : -Infinity,to ? last.focus+last.span/2 : 0))
+  },[playback,points,selection,exact,from,to,invalidYears,today])
+  const index = Math.min(step,track.length-1)
+  const current = track[index]
+  function moveTo(i:number) {
+    play(false)
+    setDetail(undefined)
+    seek(i)
+  }
+  useEffect(() => { if (playback) moveTo(0) }, [selection,exact,from,to,playback])
+  useEffect(() => {
+    if (!playing) return
+    if (index < 0 || index === track.length-1 || detail) { play(false); return }
+    const timer = setTimeout(() => seek(index+1), 1400/speed)
+    return () => clearTimeout(timer)
+  },[playing,speed,index,track.length,detail])
+  useEffect(() => {
+    if (!current) return
+    setView(v => {
+      const {x,y} = project(v,current.lon,current.lat)
+      return x<.03 || y<.05 || x>.97 || y>.95 ? transform({...v,lon:current.lon,lat:current.lat},center,center) : v
+    })
+  }, [current?.id])
   const groups = useMemo(() => {
+    if (playback) return groupPoints(view,size,track.slice(Math.max(0,index-18),index+1).reverse())
     const ordered = pin ? [pin, ...points.filter(p => p !== pin)] : points
     return groupPoints(view, size, bounds ? [...ordered.filter(inside), ...ordered.filter(p => !inside(p))] : ordered)
-  }, [view, size, points, bounds, pin])
+  }, [view, size, points, bounds, pin, playback, track, index])
   const active = groups.find(group => group.points.some(p => p.id === detail))
 
   useLayoutEffect(() => {
@@ -169,6 +211,7 @@ export default function RegionMap({ points, value, onApply, onClose, place, span
   }
 
   function pointerDown(event: PointerEvent<HTMLDivElement>) {
+    play(false)
     if (event.button !== 0 || contacts.current.size >= 2) return
     const start = position(event.currentTarget, event)
     event.currentTarget.setPointerCapture(event.pointerId)
@@ -293,6 +336,11 @@ export default function RegionMap({ points, value, onApply, onClose, place, span
           <button type="button" onClick={() => { changeMode('select'); setView(world); setDetail(undefined) }} aria-label={t.mapReset} title={t.mapReset}><Scan size={18} /></button>
         </div>
       </div>
+      {points.length > 0 && <button className="map-play-toggle" aria-expanded={playback} onClick={()=>{
+        changeMode(playback ? 'select' : 'move')
+        moveTo(0)
+        setPlayback(!playback)
+      }}><Clock3 />{t.mapPlayback} {playback ? '−' : '+'}</button>}
       <div className="region-map-stage">
         <div ref={surface} className="region-map-surface" data-mode={mode} tabIndex={0} role="group"
           aria-label={mode === 'corners' ? t.corners : t.mapKeys} aria-describedby={mode === 'corners' ? 'map-instructions' : undefined}
@@ -307,13 +355,14 @@ export default function RegionMap({ points, value, onApply, onClose, place, span
             const total = group.points.length
             const id = group.points[0].id
             return (
-              <button type="button" className="region-map-point" data-marker={id} key={id}
+              <button type="button" className="region-map-point" data-marker={id} key={id} data-now={current?.id===id}
                 data-outside={!count} aria-expanded={active === group}
                 aria-label={count + ' ' + t.of + ' ' + total + ' · ' + group.points.slice(0, 3).map(p => p.title).join(', ') + (total > 3 ? '…' : '')}
                 onClick={event => {
                   if (!event.detail) { fromMarker.current = event.currentTarget; setDetail(id) }
                 }}
-                style={{ left: 100 * group.x + '%', top: 100 * group.y + '%' }}>
+                style={{ left: 100 * group.x + '%', top: 100 * group.y + '%',
+                  opacity: playback ? Math.max(.22, 1-(index-track.findIndex(p=>p.id===id))*.055) : 1 }}>
                 <span>{total > 1 ? count || total : null}</span>
               </button>
             )
@@ -341,6 +390,37 @@ export default function RegionMap({ points, value, onApply, onClose, place, span
           }} aria-label={t.hideNames}><X size={17} /></button>
         </div>}
       </div>
+      {playback && <section className="map-player" aria-label={t.mapPlayback}>
+        {current ? <>
+          <div className="map-track-controls">
+            <button disabled={!index} aria-label={t.previousEvent} onClick={()=>moveTo(index-1)}><SkipBack/></button>
+            <button disabled={track.length<2} aria-label={playing?t.pauseEvents:t.playEvents} onClick={()=>{
+              if (!playing && index===track.length-1) seek(0)
+              setDetail(undefined)
+              play(!playing)
+            }}>{playing ? <Pause/> : <Play/>}</button>
+            <button disabled={index>=track.length-1} aria-label={t.nextEvent} onClick={()=>moveTo(index+1)}><SkipForward/></button>
+            <input aria-label={t.mapTrack} type="range" min="0" max={track.length-1} value={index} aria-valuetext={current.caption+' · '+current.title}
+              onChange={e=>moveTo(+e.target.value)}/>
+            <select aria-label={t.playSpeed} value={speed} onChange={e=>setSpeed(+e.target.value)}>
+              {[.5,1,2,4,8].map(n=><option key={n} value={n}>{n}×</option>)}
+            </select>
+          </div>
+          <div className="map-current">
+            <button onClick={()=>{play(false);detailItem(current.id)}}>
+              <small>{index+1} / {track.length} · {current.event.action==='startEvent' && t.startEvent+' · '}{current.caption}</small>
+              <b>{current.title}</b>
+            </button>
+            <button onClick={()=>{play(false);centerPlace({name:current.title,...current})}}>{t.mapCenter}</button>
+          </div>
+        </> : <strong role="status">{invalidYears ? t.mapYearInvalid : t.noResults}</strong>}
+        <div className="map-years">
+          <label>{t.mapSince}<input type="number" value={from} aria-invalid={invalidYears} onChange={e=>setFrom(e.target.value)}/></label>
+          <label>{t.mapUntil}<input type="number" value={to} aria-invalid={invalidYears} onChange={e=>setTo(e.target.value)}/></label>
+          <label><input type="checkbox" checked={exact} onChange={e=>onlyExact(e.target.checked)}/>{t.dayOnly}</label>
+        </div>
+        <small>{t.playStep} {t.mapYearHint}</small>
+      </section>}
       <div className="region-map-note">
         <span aria-live="polite" id="map-instructions">
           {mode === 'corners' ? <>

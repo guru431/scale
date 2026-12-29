@@ -41,6 +41,7 @@ function centreActive(strip: HTMLDivElement | null) {
 
 export type MicroDialog = 'art' | 'allTopics'
 type Props = {
+  zoom:()=>void
   dialog?: MicroDialog
   show: (dialog?: MicroDialog) => void
   topic: MicroTopic
@@ -53,7 +54,7 @@ type Props = {
   openTable: (table: Table) => void
 }
 
-export function Micro({ dialog, show, topic, blocked, change, detail, bookmark, saved, readable, openTable }: Props) {
+export function Micro({ dialog, show, zoom, topic, blocked, change, detail, bookmark, saved, readable, openTable }: Props) {
   const { t, lang, micro, microById } = useLocale()
   const { id, chapter, index } = topic
   const [trail, setTrail] = useState<string[]>([])
@@ -141,6 +142,7 @@ export function Micro({ dialog, show, topic, blocked, change, detail, bookmark, 
           })}
         </div>
         <IconButton label={t.enlargeArt} className="micro-expand" action={() => show('art')}><Maximize2 /></IconButton>
+        <button className="optics-launch" onClick={zoom}><Focus />{t.microZoom}</button>
         <figcaption>{table && <button onClick={() => openTable({type:table})}><Grid3X3 />{t[table]}</button>}{t.microArt}</figcaption>
       </figure>
     </section>

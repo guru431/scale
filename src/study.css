@@ -1,0 +1,111 @@
+.study-dialog, .gallery-dialog, dialog:has(.catalog .gallery) { width:min(96vw,940px); max-height:96dvh }
+.study-dialog .inside>.close { position:sticky; float:right; margin-bottom:-36px; margin-right:12px; top:12px; right:12px }
+.study :is(input,select), .gallery :is(input,select), .stellar-tools button, .study-tools button {
+  min-height:36px; color:#e4eff4; border:1px solid var(--line); background:#09141d;
+  border-radius:10px; padding:6px 10px; font:inherit; font-size:14px; max-width:100%;
+}
+.study :is(input,select):focus-visible, .gallery :is(input,select):focus-visible { outline:2px solid var(--mint) }
+.study small, .gallery small { font-size:13px; color:#b0c1ce; line-height:1.45 }
+.study .row { height:auto; min-height:42px; padding:8px; overflow-wrap:anywhere }
+.study-tools { display:flex; flex-wrap:wrap; align-items:center; gap:7px; margin:10px 0 }
+.study-tools button, .stellar-tools button, .quick.study-launch button, .gallery-toggle {
+  background:#132b35; color:#8ef3df; font-weight:550; font-size:13px;
+}
+.study-tools button:disabled { opacity:.4 }
+.study-tools button:hover:not(:disabled), .stellar-tools button:hover, .study-launch button:hover, .gallery-toggle:hover { background:#204958 }
+.study-tools button[aria-pressed=true], .star-pair button[aria-pressed=true] { border-color:var(--mint); background:#134040 }
+.quick.study-launch { margin:12px 0; gap:6px }
+.quick.study-launch:empty { display:none }
+.quick.study-launch button { min-height:36px; padding:6px 11px }
+.study input[type=range] { width:100%; min-width:85px; flex:1; padding:0; accent-color:var(--mint); cursor:pointer }
+.study .quick button,.gallery .quick button { min-height:33px }
+.study-tools input[type=number] { width:86px; text-align:center; font-variant-numeric:tabular-nums }
+.study-tools input:not([type]) { min-width:125px; flex:1 }
+
+.reign-chart { position:relative; margin-bottom:10px; background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),#ffffff0d calc(10% - 1px) 10%) }
+.reign-cursor { position:absolute; top:26px; bottom:0; width:2px; background:#ffdf89; box-shadow:0 0 7px #ffcf6a88; pointer-events:none; z-index:1 }
+.reign-ticks { display:flex; justify-content:space-between; color:var(--muted); font-size:14px; height:26px }
+.reign-ticks b { color:#ffdf89; font-size:18px }
+.reign-lane { padding:5px 0; border-top:1px solid var(--line) }
+.reign-caption { color:var(--tone); display:flex; flex-wrap:wrap; align-items:baseline; gap:3px 14px; margin-bottom:5px; font-size:13px; background:var(--panel); position:relative; z-index:2 }
+.reign-caption a { color:#d5e0eb; font-size:12px }
+.reign-track { position:relative; background:#080f1566 }
+.reign-track button { position:absolute; height:23px; display:block; font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  border-radius:5px; background:color-mix(in srgb,var(--tone) 19%,#08141e); color:var(--tone); border:1px solid #0e171c }
+.reign-track button[data-current=true] { color:#101a21; background:var(--tone); font-weight:650 }
+.reign-track button:hover, .reign-track button[aria-pressed=true] { border-color:white; box-shadow:inset 0 0 0 1px white }
+.event-bars { display:flex; align-items:end; height:39px; gap:1px }
+.event-bars button { flex:1; background:#449890 }
+.event-bars button[data-current=true], .event-bars button:hover { background:#ffdf89 }
+.parallel-entry { display:grid; grid-template-columns: minmax(85px,23%) 1fr; gap:8px; border-bottom:1px solid var(--line) }
+.parallel-entry button { overflow-wrap:anywhere; min-width:0; text-align:left; justify-content:start; padding:9px 2px; min-height:40px }
+.parallel-entry button:first-child { color:#ffd189; font-size:13px }
+
+.gallery-toggle { min-height:30px; border-radius:8px; margin:3px 0 6px; flex:none }
+.catalog:has(.gallery) { max-height:94dvh }
+.gallery .study-tools select { min-width:0; flex:1 1 190px }
+.gallery .study-tools strong { font-size:14px; margin-right:auto }
+.gallery .study-tools input { width:65px }
+.gallery-grid { display:grid; gap:12px; grid-template-columns:repeat(auto-fill,minmax(min(100%,165px),1fr)) }
+.gallery-grid>button { display:flex; align-items:start; justify-content:start; flex-direction:column; text-align:left; border:1px solid var(--line); border-radius:14px;
+  overflow:hidden; min-width:0; gap:5px; padding-bottom:10px; background:#0b141f }
+.gallery-grid>button:hover { border-color:var(--mint) }
+.gallery-grid>button>b,.gallery-grid>button>small { padding:0 10px; overflow-wrap:anywhere; max-width:100% }
+.gallery-grid>button>b { font-size:14px; font-weight:550 }
+.gallery-preview { width:100%; aspect-ratio:1.4; margin-bottom:4px; background:radial-gradient(ellipse at center,#1d3143,#050b11) }
+.gallery-preview.body-thumb>img:not(.globe) { position:absolute; inset:0; object-fit:contain }
+.gallery-preview.body-thumb .globe { width:52%; height:auto; aspect-ratio:1 }
+.gallery-preview .event-emblem :is(b,span) { display:none }
+
+.stellar-canvas,.optical-stage { position:relative; background:radial-gradient(ellipse at 48% 46%,#142844,#050b15 70%); overflow:hidden; border-radius:17px; border:1px solid var(--line) }
+.stellar-canvas canvas, .optical-stage svg { display:block; width:100%; touch-action:none; cursor:grab }
+.stellar-canvas canvas { height:clamp(265px,46dvh,465px) }
+.stellar-canvas canvas:active, .optical-stage svg:active { cursor:grabbing }
+.stellar-tools { position:absolute; right:6px; bottom:6px; display:flex; gap:3px }
+.stellar-tools button { background:#081520ba; padding:5px }
+.star-pair,.wave-readout { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px }
+.star-pair>*,.wave-readout>* { display:flex; flex-direction:column; align-items:start; text-align:left; justify-content:center;
+  gap:4px; border:1px solid var(--line); border-radius:12px; padding:9px 12px; background:#0a141e; overflow-wrap:anywhere; font-size:14px }
+.star-pair b { color:var(--mint) }
+.star-pair button:nth-child(2) b { color:#ffad90 }
+.star-pair strong,.wave-readout strong { color:#ffcf80; font-size:clamp(16px,2.4vw,25px); font-weight:600 }
+.stellar-search { position:relative; margin:9px 0 }
+.stellar-search input { width:100% }
+.stellar-search>div { position:absolute; z-index:2; width:100%; padding:6px; background:#0b161f; border:1px solid var(--line); border-radius:9px; max-height:30dvh; overflow:auto }
+.stellar-search button,.wave-near button { color:var(--mint); text-align:left; justify-content:start; min-height:34px; display:flex; padding:4px 8px; border-radius:6px; width:100% }
+.stellar-search button:hover,.wave-near button:hover { background:#ffffff0d }
+.wave-near { display:flex; flex-wrap:wrap; margin-bottom:10px }
+.wave-near button { flex:1 1 240px; font-size:13px }
+
+.optics-launch { margin-top:5px; min-height:36px; padding:7px 12px; font-size:13px; background:#081623ed; color:var(--mint); border:1px solid var(--line); border-radius:12px }
+.optical-stage { background:radial-gradient(ellipse,#111c2c,#030912); user-select:none }
+.optical-stage svg { aspect-ratio:640/340 }
+.optic-ruler,.optic-power { font-size:13px; pointer-events:none; position:absolute; color:#fff; font-variant-numeric:tabular-nums; text-shadow:0 1px 5px #000 }
+.optic-ruler { left:5%; bottom:6%; border-bottom:2px solid white; white-space:nowrap; padding-bottom:5px }
+.optic-ruler::before,.optic-ruler::after { position:absolute; content:""; bottom:0; height:5px; width:2px; background:white }
+.optic-ruler::before { left:0 }
+.optic-ruler::after { right:0 }
+.optic-power { left:4%; top:6% }
+.optic-overview { position:absolute; width:19%; right:3%; top:5%; aspect-ratio:1.5; border:1px solid #ffffff64; border-radius:8px; overflow:hidden }
+.optic-overview img { width:100%; height:100%; object-fit:cover; opacity:.72 }
+.optic-overview i { position:absolute; border:1px solid #ffcf6a; aspect-ratio:640/340; box-shadow:0 0 7px #ffc754 }
+@media (max-width:560px) {
+  .gallery-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px }
+  .gallery-grid>button>b { font-size:13px }
+  .gallery-grid>button>small { font-size:11px }
+  .star-pair,.wave-readout { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .star-pair>div,.wave-readout>div:last-child { grid-column:1/-1; flex-direction:row; align-items:center; flex-wrap:wrap; gap:6px }
+  .study-tools strong { font-size:13px }
+  .study-tools button,.study-tools input,.study-tools select { font-size:12px; padding:6px }
+  .study-tools input[type=number] { width:66px }
+  .reign-track button { font-size:10px }
+  .event-bars { gap:0 }
+  .optics-launch { font-size:11px; gap:5px; padding:4px 7px }
+  .wave-controls input[type=date] { flex:1 1 130px; min-width:116px }
+  .study-dialog .pad,.gallery-dialog .pad { padding:18px 13px }
+  .study-tools { gap:4px }
+}
+@media (forced-colors:active) {
+  .reign-cursor,.event-bars button { background:Highlight }
+  .reign-track button[data-current=true] { border:2px solid Highlight }
+}

@@ -62,6 +62,23 @@
 .region-map-tools > div:last-child button { padding: 0; width: 37px; }
 
 .region-map-stage { position: relative; }
+.region-map .map-play-toggle { color: #ffce84; min-height: 34px; margin: 0 0 5px }
+.region-map .region-map-point[data-now=true] > span {
+  color:#251400; background:#ffcb71; min-width:17px; min-height:17px;
+  box-shadow:0 0 0 4px #aa5a0ecc, 0 0 0 9px #ffcd6845,0 0 26px #ffcc69;
+}
+.map-player { margin-top:10px; padding:10px; border-radius:14px; border:1px solid var(--map-line); background:#080f17 }
+.map-track-controls,.map-current,.map-years,.map-years label { display:flex; align-items:center; gap:7px }
+.map-track-controls input { flex:1; min-width:36px; width:100%; accent-color:#ffcb71; height:36px }
+.map-track-controls button { width:32px; height:36px; color:var(--mint); flex-shrink:0 }
+.map-player select,.map-years input[type=number] { background:var(--panel); border:1px solid var(--line); padding:5px; font:inherit; border-radius:6px; color:white }
+.region-map .map-current button:first-child { display:grid; white-space:normal; overflow-wrap:anywhere; text-align:left; justify-content:start; gap:3px; flex:1; min-width:0 }
+.map-current { min-height:60px; padding:5px; color:#ffcb71 }
+.map-current b { color:#fff }
+.map-years { flex-wrap:wrap; margin-block:8px; font-size:12px; gap:10px }
+.map-years input[type=number] { width:74px }
+.map-years input[aria-invalid=true] { border-color:#ff8974 }
+.map-player > small { color:#afc2d0 }
 .region-map-surface {
   position: relative;
   aspect-ratio: 2;

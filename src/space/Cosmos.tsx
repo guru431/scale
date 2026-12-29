@@ -32,8 +32,8 @@ export function initialCamera({level, example}: Model): Camera {
   return {yaw,pitch: example === 'm104' ? .17 : example === 'm31' ? .31 : pitch,zoom}
 }
 
-type Props = { model: Model; scene: Scene; camera: RefObject<Camera>; change: (m: Model) => void; blocked: boolean; back: () => void; detail: (b: SolarObject) => void }
-export function Cosmos({ model, scene, camera, change, blocked, back, detail }: Props) {
+type Props = { model: Model; scene: Scene; camera: RefObject<Camera>; change: (m: Model) => void; blocked: boolean; back: () => void; detail: (b: SolarObject) => void; measure:()=>void }
+export function Cosmos({ model, scene, camera, change, blocked, back, detail, measure }: Props) {
   const { t, lang, byId } = useLocale()
   const { level, cut = false, labels = true, example: selected = 'milky-way' } = model
   const [spin, setSpin] = useState(false)
@@ -149,6 +149,7 @@ export function Cosmos({ model, scene, camera, change, blocked, back, detail }: 
     <div className="scene-info">
       <div className="scene-code"><Cuboid />3D <span>{String(index+1).padStart(2,'0')} / 07</span></div>
       <h1>{focus?.title ?? labels3D[index]}</h1>
+      {level==='stars' && <div className="variants"><button onClick={measure}>{t.starRuler}</button></div>}
       <p>{focus ? (lang === 'ru' ? 'Модель формы по типу галактики' : 'Shape modeled from galaxy type') + ' · OpenNGC ' + focus.deep?.[10] : notes[level][lang === 'ru' ? 0 : 1]}</p>
       {level==='galaxy' && <div className="variants">
         {examples.map(id=><button key={id} aria-pressed={id===selected} onClick={()=>change({level,example:id})}>{id==='milky-way'?t.milkyWay:id.toUpperCase()}</button>)}

@@ -14,7 +14,7 @@ import { Globe, photoGlobe } from './Solar'
 import type { Topic } from './topics'
 
 type Picture = [path: string, author: string, license: string, terms: string, local?: string]
-const media: Record<string, Picture> = JSON.parse(files)
+export const media: Record<string, Picture> = JSON.parse(files)
 const icons: Partial<Record<Topic, typeof Leaf>> = {
   astronomy: Telescope, impacts: Orbit, missions: Rocket, people: Rocket, satellites: Satellite,
   eclipses: Eclipse, flora: Leaf, fish: Fish, mammals: PawPrint, reptiles: Bird, invertebrates: Shell,

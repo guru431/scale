@@ -2,6 +2,9 @@ import { useState, useRef, useEffect, useLayoutEffect, useMemo, type ReactNode }
 import { ArrowRight, ArrowUpRight, Bookmark, Check, ChevronRight, Download, Globe2, MapPin, Minus, Orbit, Search, X } from 'lucide-react'
 import { probeEpoch } from './data/solar'
 import { modelFor, type Model } from './space/scene'
+import { measurable, separation } from './space/stellar'
+import { eventYear, reignStart, reignEnd } from './data/reigns'
+import type { Study } from './App'
 import { catalogReady, readingConnections, measure, orbitRange, solarDomain, distance, scaleDistance, hasSatellites, keyFor, lightTime, orbit, type Item, type Timeline } from './catalog'
 import { useLocale } from './locale'
 import { Globe } from './Solar'
@@ -12,6 +15,7 @@ import type { HistoryCategory, HistoryEvent } from './data/history'
 import { expandTopics, packTopics, parentOf, sections, humanTopic, inHumanity, type Topic } from './topics'
 import type { Library } from './library'
 import { ResultTools } from './ResultTools'
+import { Gallery } from './Gallery'
 import { cellByKey, queryDate, search, tableHits, type Table, type Hit, type Band } from './search'
 import { Artwork, EventImage, ThumbnailLabel } from './Artwork'
 import { chapters, lengths } from './data/micro'
@@ -216,6 +220,7 @@ export function Results({ library, items, select, title, mode, jump, context, sy
   const [count, setCount] = useState(50)
   const [group, setGroup] = useState<Hit['group']>()
   const [multi, toggle] = useState(false)
+  const [gallery, showGallery] = useState(false)
   const [checked, check] = useState<string[]>([])
   const [copiedName, copyName] = useState('')
   const savedName = mode === 'saved' ? library.name : undefined
@@ -264,7 +269,7 @@ export function Results({ library, items, select, title, mode, jump, context, sy
   useLayoutEffect(() => {
     const id = previous.current
     previous.current = returning
-    if (returning) return
+    if (returning || gallery) return
     const index = id ? found.findIndex(hit => hit.key === id) : focusRow.current
     if (index == null || index < 0) return
     if (index >= count || index < start) {
@@ -293,7 +298,7 @@ export function Results({ library, items, select, title, mode, jump, context, sy
         onChange={e => set(e.target.value)} onKeyDown={e => {
           if (e.key !== 'Enter' || e.nativeEvent.isComposing) return
           e.preventDefault()
-          if (!ambiguous && found[0] && found[0].extra !== t.similarName) choose(found[0])
+          if (!gallery && !ambiguous && found[0] && found[0].extra !== t.similarName) choose(found[0])
         }} />
     </label>}
     {(mode === 'search' || system) && <div className="quick" role="group" aria-label={t.scope}>
@@ -323,9 +328,14 @@ export function Results({ library, items, select, title, mode, jump, context, sy
       <div className="quick">{themes.map(([k, theme]) => <button key={k} style={{color: theme.color}} onClick={() => filter(k)}>{t.only} · {theme.title}</button>)}
         <button onClick={() => filter()}>{t.clearFilters}</button></div>
     </details>}
-    {mode !== 'saved' && !first && (mode === 'list' || !!value) && found.some(h=>h.item) &&
+    {!first && !multi && (gallery || found.some(h=>h.item)) &&
+      <button className="gallery-toggle" aria-pressed={gallery} onClick={()=>{showGallery(!gallery);rows.current!.scrollTop=0}}>
+        {gallery ? t.showRows : t.gallery}</button>}
+    {!gallery && mode !== 'saved' && !first && (mode === 'list' || !!value) && found.some(h=>h.item) &&
       <ResultTools hits={found} context={mode === 'list' || scope === 'window' ? context : undefined} library={library} checked={checked} today={today} toggle={open => { toggle(open); if (!open) check([]) }} />}
     <div className="results" ref={rows}>
+      {gallery ? <Gallery key={JSON.stringify([value,scope,savedName,group])} items={found.flatMap(h=>h.item?[h.item]:[])} returning={returning}
+        select={(item,keys)=>select(item,keys,scope==='humanity'||scope==='history'?scope:undefined)} /> : <>
       {mode === 'search' && !value && scope === 'everywhere' && <div className="tours">
         <strong>{t.routes}</strong>
         <button onClick={() => tour(0)}>{lang === 'ru' ? 'Галилей → луны Юпитера → JUICE' : 'Galileo → Jupiter’s moons → JUICE'}</button>
@@ -361,6 +371,7 @@ export function Results({ library, items, select, title, mode, jump, context, sy
       {!found.length && <div className="nothing">{mode === 'saved' && !library.saved.length
         ? <><Bookmark /><p>{t.noBookmarks}</p></>
         : value ? t.noResults : t.noItems}</div>}
+      </>}
     </div>
   </div>
 }
@@ -443,7 +454,8 @@ function Comparison({ a, b, both }: { a: Item; b: Item; both: () => void }) {
     compatible = true
     const gap = Math.abs(a.au-b.au)
     text = t.distanceDifference + ' ≈ ' + (Math.max(a.au,b.au) >= 4*LY ?
-      (gap/LY).toLocaleString(lang,{maximumSignificantDigits:4})+' '+t.ly : distance(gap,false,lang)) + '. ' + t.distanceGap
+      (gap/LY).toLocaleString(lang,{maximumSignificantDigits:4})+' '+t.ly : distance(gap,false,lang)) + '. ' +
+      (measurable(a) && measurable(b) ? t.starChord+' ≈ '+number(separation(a,b),4,lang)+' '+t.ly : t.distanceGap)
   } else if ('kind' in a && 'kind' in b && measure(a) === measure(b) && a.parent === b.parent &&
     ['axis', 'barycenter'].includes(measure(a))) {
     compatible = true
@@ -458,7 +470,8 @@ function Comparison({ a, b, both }: { a: Item; b: Item; both: () => void }) {
   </section>
 }
 
-export function Info({ explore, both, openRelated, item: it, connections, locate, bookmark, saved, system, back, close, place, compare, first, link, pair, collection, readable, page, spread, toggle }: {
+export function Info({ study, explore, both, openRelated, item: it, connections, locate, bookmark, saved, system, back, close, place, compare, first, link, pair, collection, readable, page, spread, toggle }: {
+  study: (tool:Study)=>void
   explore: (m:Model) => void; both: (a:Item,b:Item) => void; openRelated: (id:string) => void
   item: Item; connections: Item[]; locate: (item: Item, whole?: boolean) => void; bookmark: () => void; saved: boolean; system: (id: string) => void
   back?: () => void; close: () => void; place: () => void; compare: () => void; first?: Item; link: string; collection: string
@@ -480,6 +493,7 @@ export function Info({ explore, both, openRelated, item: it, connections, locate
   const photo = space ? photos[it.id] : undefined
   const wiki = space && catalogReady('distances') ? spaceWiki(it, lang) : undefined
   const scene = space && catalogReady('distances') ? modelFor(it) : undefined
+  const year = event && eventYear(it)
   const boundary = event ? periods.find(p => p.end === it.age && p.end) : undefined
   const range = space && orbitRange(it)
   return <>
@@ -514,6 +528,15 @@ export function Info({ explore, both, openRelated, item: it, connections, locate
       {event && it.action === 'cityDate' && <p>{t.cityNote}</p>}
       {event && it.location && <button className="place" onClick={place}><MapPin />{it.location} · {t.place}</button>}
       {first && keyFor(first) !== keyFor(it) && <Comparison a={first} b={it} both={()=>both(first,it)} />}
+      <div className="quick study-launch">
+        {year && year>=reignStart && year<=reignEnd && <button onClick={()=>study('parallel')}>{t.parallel} · {year}</button>}
+        {event && <button onClick={()=>study('lightSphere')}>{t.waveAction}</button>}
+        {space && measurable(it) && <>
+          <button onClick={()=>study('starRuler')}>{t.starRuler}</button>
+          {it.id!=='sun' && <button onClick={()=>study('lightSphere')}>{t.starLight}</button>}
+        </>}
+        {micro && <button onClick={()=>study('microZoom')}>{t.microZoom}</button>}
+      </div>
       {micro ? <><p>{it.lead}</p><p>{it.detail}</p><WikiLinks titles={it.wiki} /></> :
         event ? <Reading key={lang + it.id} event={it} /> : <p>{it.description}</p>}
       {space && it.marker === 'comoving' && <p><small>{it.redshift && t.redshiftNote + ' '}{t.cosmologyNote}</small></p>}

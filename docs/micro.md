@@ -8,13 +8,19 @@
 
 В последних главах вместо размера часто приводятся заряд и спин. Цвета, светящиеся точки и волны помогают различать объекты. Они не передают буквальный вид частиц, их размер или траектории. Для формул и чисел используйте текст и научные источники. Схемы молекул упрощены.
 
+В режиме **От клетки до протона** ползунок меняет ширину поля по логарифмической шкале. Увеличение дано относительно начального поля 44 мкм. [Векторные схемы](../src/MicroZoom.tsx) показывают девять примеров, включая хроматиду во время деления и отдельную молекулу воды. Объекты иллюстрируют разные масштабы и состояния вещества. Рамка на предыдущем рисунке показывает относительный охват с минимальной видимой шириной два процента. Условные цвета кварков и пунктирные линии передают идею взаимодействия. Для этого уровня числовая линейка скрыта.
+
 ## Reading the pictures
 
 The route starts with a typical animal cell and follows its components, their functions and related phenomena. Each measurement applies to the object named beside it. One micrometre equals a thousand nanometres, a nanometre equals a thousand picometres and a picometre equals a thousand femtometres.
 
 The final chapters often give charge and spin in place of size. Colours, lights and waves help distinguish objects. They do not show what particles look like, how big they are or the paths they travel. Molecular structures are simplified. Refer to the text and linked sources for formulas and measurements.
 
+In **Cell to proton**, a logarithmic slider changes the field width. Magnification is relative to the initial 44 µm field. The [vector diagrams](../src/MicroZoom.tsx) show nine examples at different scales and stages, including a condensed chromatid and an individual water molecule. The inset indicates relative coverage with a minimum visible frame width of two percent. Quark colours and lines of interaction are symbolic and the scale bar is hidden at that level.
+
 ## Источники · Sources
+
+- [Ширина хроматиды / Chromatid width](https://opengenetics.pressbooks.tru.ca/chapter/cytogenetic-map/) · [Диаметр нуклеосомы / Nucleosome core diameter](https://pmc.ncbi.nlm.nih.gov/articles/PMC3899872/) · [Молекула воды / Water molecule](https://www.cmu.edu/biolphys/smsl/teaching/IntroBiolPhys/graphics/graphics%20ch%201-2.pdf#page=16)
 
 - [Cell structure / NCBI Bookshelf](https://www.ncbi.nlm.nih.gov/books/NBK9841/) · [RNA / NHGRI](https://www.genome.gov/about-genomics/educational-resources/fact-sheets/ribonucleic-acid-fact-sheet)
 - [Chemical bonds / OpenStax](https://openstax.org/books/chemistry-2e/pages/7-2-covalent-bonding) · [Periodic table / IUPAC](https://iupac.org/what-we-do/periodic-table-of-elements/) · [118 elements](../src/data/elements.ts)

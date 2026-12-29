@@ -6,7 +6,14 @@ import { applyLanguage, initialLanguage, languageKey, type Language } from './la
 import { LanguageContext } from './locale'
 import { MAP_LIMIT, MA } from './data/periods'
 import { humanDomain, humanPeriods, startHumanity } from './data/humanity'
-import { yearView, focusDate, frame, historyDomain, startHistory, limit, type View, DAY_MS, YEAR, calendarMode, intersects, nearest, eventTime } from './scale'
+import { yearView, focusDate, frame, historyDomain, startHistory, limit, type View, DAY_MS, YEAR, calendarMode, intersects, nearest, eventTime, absoluteTime } from './scale'
+import { Gallery } from './Gallery'
+import { MicroZoom } from './MicroZoom'
+import { Parallel } from './Parallel'
+import { eventYear, reignEnd, reignStart } from './data/reigns'
+import { StarLab } from './space/StarLab'
+import { measurable } from './space/stellar'
+import './study.css'
 import { History, arrange } from './History'
 import { bandView, subdivisions } from './bands'
 import { Solar, visibleBodies } from './Solar'
@@ -27,7 +34,9 @@ import { warmSearch, type Band, type Table } from './search'
 import { catalogReady, loadCatalog } from './catalog'
 import type { Scope } from './data/indexes'
 
-type Panel = 'search' | 'list' | 'filters' | 'saved' | 'period' | 'periods' | 'map' | 'system' | 'scale' | 'go' | 'help' | 'view' | 'offlinePanel'
+type Panel = 'search' | 'list' | 'filters' | 'saved' | 'period' | 'periods' | 'map' | 'system' | 'scale' | 'go' | 'help' | 'view' | 'offlinePanel' | 'gallery'
+export type Study = 'parallel' | 'microZoom' | 'starRuler' | 'lightSphere'
+const studyScope: Record<Study,Scope> = { parallel:'humanity', microZoom:'micro', starRuler:'distances', lightSphere:'all' }
 type InstallEvent = Event & { prompt: () => Promise<unknown> }
 const allKinds = Object.keys(catalogs.ru.kinds)
 const tours = [
@@ -120,6 +129,7 @@ export function App() {
   const [previousSun, rememberSun] = useState({ view: startSolar, types: allKinds })
   const [types, setTypes] = useState(initial?.section === 'distances' ? initial.filters : allKinds)
   const [panel, show] = useState<Panel | null>(null)
+  const [study, setStudy] = useState<Study>()
   const [selection, select] = useState(link?.item)
   const [searchTimeline, setSearchTimeline] = useState<Timeline>()
   const [solarTarget, pinSpace] = useState(initial?.section === 'distances' ? initial.target : undefined)
@@ -142,7 +152,7 @@ export function App() {
   const { saved } = library
   const isSolar = section === 'distances'
   const isMicro = section === 'micro'
-  const blocked = !!panel || !!selection || !!table || !!microDialog
+  const blocked = !!panel || !!selection || !!table || !!microDialog || !!study
   const initiator = useRef<HTMLElement | null>(null)
   const returnToScale = useRef(false)
   const nested = useRef(false)
@@ -210,6 +220,12 @@ export function App() {
     window.history.pushState({dialog}, '', location.href)
     setMicroDialog(dialog)
   }
+  function studyView(key:Study) {
+    if (!blocked) initiator.current=document.activeElement as HTMLElement
+    window.history.pushState({study:key},'',location.href)
+    setStudy(key)
+    ensure(studyScope[key])
+  }
   function openTable(table: Table) {
     window.history.pushState({table}, '', location.href)
     showTable(table)
@@ -271,6 +287,17 @@ export function App() {
     const state = window.history.state
     // A manually edited fragment can change section while a nested viewer is open.
     const samePage = sectionFromHash() === section && (!isMicro || microFromHash() === microId)
+    if (samePage && state?.study) {
+      setStudy(state.study)
+      ensure(studyScope[state.study as Study])
+      return
+    }
+    if (study) {
+      setStudy(undefined)
+      request.current++
+      setLoader(undefined)
+      if (samePage) return
+    }
     if (!samePage) {
       setMicroDialog(undefined)
       showTable(undefined)
@@ -356,10 +383,11 @@ export function App() {
     if (blocked) returnToScale.current = true
     setSection(s)
     const url = simpleURL(s, id)
-    if (table || microDialog || spot || (nested.current && model && !scene)) {
+    if (study || table || microDialog || spot || (nested.current && model && !scene)) {
       window.history.replaceState(model && s === 'distances' && !scene ? {captureRuler:true} : null, '', url)
       showTable(undefined)
       setMicroDialog(undefined)
+      setStudy(undefined)
       nested.current = false
     } else if (location.href !== url.href && (s !== section || !nested.current)) {
       if (nested.current) window.history.replaceState(null, '', url)
@@ -593,6 +621,20 @@ export function App() {
   const dates = useMemo(() => new Map(events.map(item => [item.id, item])), [events])
   const getItem = (key: string) => itemByKey(key, dates, byId, microById)
   const item = getItem(selection ?? '')
+  const firstItem = first ? getItem(first) : undefined
+  const selectedYear = item && 'age' in item ? eventYear(item) :
+    study==='parallel' ? new Date(absoluteTime(-clock.focus,today)).getUTCFullYear() : undefined
+  function jumpToTime(age:number,human:boolean) {
+    const key = human ? 'humanity' : 'history'
+    updateTime({filters:defaults[key], region:null, target:undefined, previous:undefined},key)
+    changeTime({focus:-age,span:Math.max(3,age*.03)},null,undefined,true,key)
+    navigate(key)
+  }
+  function visitFromStudy(i:Item) {
+    locate(i)
+    select(keyFor(i))
+    setSequence([])
+  }
   const position = sequence.indexOf(selection ?? '')
   const browse = (i: number) => {
     const id = sequence[i]
@@ -668,12 +710,13 @@ export function App() {
     && e.lat !== undefined && intersects(e,nearby.start,nearby.end))
     : panel === 'map' && clock.span <= MAP_LIMIT ? mapped.filter(inRange) : []
   const mapProps = {
+    today,
     spanLabel: focusDate(-nearby.start, nearby.span, today, lang, placeKey === 'humanity') + ' – ' + focusDate(-nearby.end, nearby.span, today, lang, placeKey === 'humanity'),
     points: places.map(e => ({
       location: [e.location, t[e.placeType!], e.lat + '°, ' + e.lon + '°',
         e.coordinateStep ? t.roundedCoordinates + ' ' + e.coordinateStep.toLocaleString(lang) + '°' : t.approximatePlace].filter(Boolean).join(' · '),
       source: e.coordinateSource, reference: e.source,
-      id: e.id, title: e.title, lat: e.lat!, lon: e.lon!, caption: eventTime(e, lang) + ' · ' + categories[e.category].title,
+      event:e, id: e.id, title: e.title, lat: e.lat!, lon: e.lon!, caption: eventTime(e, lang) + ' · ' + categories[e.category].title,
     })),
     value: region, onClose: close, onApply: (value: Bounds | null) => {
       if (place) {
@@ -728,7 +771,7 @@ export function App() {
         <button className="icon menu" aria-label={t.view} title={t.view} onClick={() => open('view')}><Menu /><span>{t.view}</span></button>
       </div>
     </header>
-    {loader && !results && <div className="chips" role={loader.failed ? 'alert' : 'status'}>
+    {loader && !results && !study && <div className="chips" role={loader.failed ? 'alert' : 'status'}>
       {loader.failed ? <><span>{t.catalogFailure}</span><button onClick={loader.retry}>{t.retry}</button></> :
         <><progress /><span>{t.loadingCatalog}</span></>}
       <button onClick={() => {
@@ -751,7 +794,7 @@ export function App() {
       }}>{hiddenSpread ? t.hiddenFilter+' · '+kinds[spreadBody.kind].title+' · '+t.restoreBody : t.beyondWindow+' · '+t.fitSpread}</button>}
       {isSolar && !model && activeSpread && <button onClick={() => setSpread(undefined)}>{t.spread} · {byId.get(activeSpread)?.title} ×</button>}
     </div>}
-    {!catalogReady(section) ? null : isMicro ? <Micro dialog={microDialog} show={showMicro} topic={topic} change={id => navigate('micro', undefined, id)} blocked={blocked} detail={() => detail(topic)} openTable={openTable}
+    {!catalogReady(section) ? null : isMicro ? <Micro dialog={microDialog} show={showMicro} zoom={()=>studyView('microZoom')} topic={topic} change={id => navigate('micro', undefined, id)} blocked={blocked} detail={() => detail(topic)} openTable={openTable}
       saved={saved.includes(keyFor(topic))} readable={library.readable}
       bookmark={() => library.merge([keyFor(topic)], saved.includes(keyFor(topic)))} />
     : !isSolar ?
@@ -761,7 +804,7 @@ export function App() {
         items={eraEvents} current={inWindow} filtered={narrowed} blocked={blocked} saved={saved} clear={clearHistory} target={target}
         clearArea={() => updateTime({region:null})} missingPlaces={region && !inWindow.length ? themed.filter(e => inRange(e) && e.lat == null).length : 0}
         detail={detail} conditions={conditions} open={open} />
-      : model && scene ? <Cosmos key={model.level} model={model} scene={scene} camera={camera} change={enterScene} blocked={blocked} back={exitScene} detail={detail} />
+      : model && scene ? <Cosmos key={model.level} model={model} scene={scene} camera={camera} change={enterScene} blocked={blocked} back={exitScene} detail={detail} measure={()=>studyView('starRuler')} />
       : <Solar pair={pairVisible ? paired : undefined} key={parent ?? 'sun'} view={solar} domain={spaceSystem.domain} parent={parent} change={changeSpace} explore={() => enterScene({level:initialScene(solar)})}
         preset={preset} exit={() => preset(previousSun.view)} reset={() => changeSpace(spaceSystem.initial)}
         objects={filtered} filtered={narrowed} clear={() => setTypes(allKinds)} conditions={conditions} target={target}
@@ -773,6 +816,12 @@ export function App() {
       {!item && error}
       {panel === 'view' && <div className="pad">
         <h2>{t.view}</h2>
+        <div className="quick study-launch">
+          <button onClick={()=>open('gallery')}>{t.gallery}</button>
+          {isMicro ? <button onClick={()=>studyView('microZoom')}>{t.microZoom}</button> :
+            <><button onClick={()=>studyView(isSolar?'starRuler':'parallel')}>{isSolar?t.starRuler:t.parallel}</button>
+              <button onClick={()=>studyView('lightSphere')}>{t.lightSphere}</button></>}
+        </div>
         {!isSolar && !isMicro && clock.start >= humanDomain.min && <button className="row" onClick={transferDate}>
           {t.sameDate} · {isHuman ? t.history : t.humanity}</button>}
         <button className="row" onClick={async () => {
@@ -800,6 +849,10 @@ export function App() {
           <small>{offline.status.state === 'unsupported' ? t.offlineUnsupported : offline.waiting ? t.updateReady : offline.status.state === 'ready' ? t.offline : offline.status.state === 'error' ? t.offlineError :
             offline.status.state === 'idle' ? t.offlineChoice : offline.status.state === 'paused' ? t.downloadPaused : t.preparing}</small></button>
         <SaveView library={library} view={snapshot} done={() => { notify(t.localSaved); open('saved') }} />
+      </div>}
+      {panel==='gallery' && <div className="pad">
+        <h2>{t.gallery} · {t[section]}</h2>
+        <Gallery items={isSolar?bodies:isMicro?micro:history} windowItems={current} select={detail} returning={selection}/>
       </div>}
       {panel === 'offlinePanel' && <div className="pad"><h2>{t.offlinePanel}</h2><OfflinePanel offline={offline} /></div>}
       {panel === 'filters' && <Filters history={section === 'history'} options={choices} counts={counts} active={active}
@@ -863,8 +916,8 @@ export function App() {
         {tour.step === 2 && <details><summary>{t.revealAnswer}</summary>{answer(tour.index)}</details>}
         {tour.step < 2 && <button className="text-button" onClick={() => step(tour.index, tour.step + 1)}>{t.next} →</button>}
       </div>}
-      <Info explore={exploreFromCard} both={showPair} openRelated={id=>detail(dates.get(id)!)} item={item} connections={related(item, timelines.history)} locate={locate} close={close} collection={library.name || '★ ' + t.defaultCollection + ' · ' + t.builtin} readable={library.readable}
-        page={results && position >= 0 ? { position, count: sequence.length, browse } : undefined}
+      <Info study={studyView} explore={exploreFromCard} both={showPair} openRelated={id=>detail(dates.get(id)!)} item={item} connections={related(item, timelines.history)} locate={locate} close={close} collection={library.name || '★ ' + t.defaultCollection + ' · ' + t.builtin} readable={library.readable}
+        page={(results || panel==='gallery') && position >= 0 ? { position, count: sequence.length, browse } : undefined}
         back={panel && !tour ? () => window.history.back() : undefined}
         bookmark={() => library.merge([selection!], saved.includes(selection!))} saved={saved.includes(selection!)} system={openSystem}
         place={() => openPlace(item.id)}
@@ -879,6 +932,23 @@ export function App() {
     {spot && <Modal label={t.place} close={() => window.history.back()} variant="map-dialog">
       <MapPanel {...mapProps} place={spot} value={null} onClose={() => window.history.back()}
         detailItem={id => { if (id === spot) window.history.back(); else { setSpot(undefined); detail(dates.get(id)!, [], placeKey) } }} />
+    </Modal>}
+    {study && <Modal label={t[study]} variant="study-dialog" close={()=>window.history.back()}>
+      {loader && <div className="pad">
+        {loader?.failed ? <p role="alert">{t.catalogFailure} <button className="text-button" onClick={loader.retry}>{t.retry}</button></p> : t.loadingCatalog}
+      </div>}
+      {!catalogReady(studyScope[study]) ? null : study==='parallel' ? <Parallel events={timelines.humanity}
+        selected={item && 'age' in item ? item : undefined}
+        initial={selectedYear && selectedYear>=reignStart && selectedYear<=reignEnd ? selectedYear : undefined}
+        visit={visitFromStudy} openYear={year=>{
+          const v=yearView(year,false,today)
+          updateTime({...v,filters:defaults.humanity,region:null,target:undefined,previous:undefined},'humanity')
+          navigate('humanity')
+        }}/> :
+        study==='microZoom' ? <MicroZoom id={item && 'chapter' in item?item.id:microId} visit={id=>navigate('micro',undefined,id)}/> :
+        <StarLab initial={item && 'kind' in item && measurable(item)?item:undefined}
+          second={firstItem && 'kind' in firstItem?firstItem:undefined} event={item && 'age' in item?item:undefined}
+          light={study==='lightSphere'} events={events} today={today} jump={jumpToTime} open={visitFromStudy} withHistory={done=>ensure('all',done)}/>}
     </Modal>}
   </LanguageContext>
 }
