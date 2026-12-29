@@ -1,3 +1,4 @@
+import { install } from './install'
 import { test, expect, type Page } from '@playwright/test'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -146,6 +147,7 @@ test('реальные проекции планет, дальние облас�
 })
 
 test('манифест, перезапуск, карта и обе шкалы при отключённой сети', async ({ page, context }) => {
+  await install(page)
   const manifest = await page.evaluate(async () => {
     await navigator.serviceWorker.ready
     return (await fetch('/manifest.webmanifest')).json()

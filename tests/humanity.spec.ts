@@ -1,3 +1,4 @@
+import { install } from './install'
 import { expect, test, type Page } from '@playwright/test'
 
 const tab = (page: Page, name: string) => page.locator('.sections').getByRole('button', { name, exact: true })
@@ -13,7 +14,7 @@ test('Earth and Humanity keep independent periods, filters, map and search targe
   await tab(page, 'Человек').click()
   await expect(page).toHaveURL(/#humanity$/)
   await expect(page.locator('.hero h1')).toHaveText('Ранние человекообразные')
-  await expect(page.locator('.list-tool')).toHaveAttribute('aria-description', 'Всего 50000')
+  await expect(page.locator('.list-tool')).toHaveAttribute('aria-description', 'Всего 50010')
   await page.locator('.hero .eyebrow').click()
   await expect(page.locator('.periods-dialog .result')).toHaveCount(12)
   await page.locator('.periods-dialog .result').filter({ hasText: 'Средние века' }).click()
@@ -49,7 +50,7 @@ test('humanity article, bookmark, shared view and bilingual search work offline 
   await context.grantPermissions(['clipboard-write','clipboard-read'])
   await page.setViewportSize({width: 360, height: 760})
   await page.goto('/?lang=en#humanity')
-  await page.waitForFunction(() => !!navigator.serviceWorker.controller)
+  await install(page)
   await context.setOffline(true)
   await page.reload()
   await button(page, 'Search').click()

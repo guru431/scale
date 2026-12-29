@@ -88,6 +88,12 @@ dialog .icon.save:hover, dialog .icon.close:hover { background: #384752 }
 .scale-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
 .scale-grid button, .scales input { background: #ffffff05; border-radius: 10px; border: 1px solid var(--line); padding-inline: 12px; min-height: 40px }
 .scales form { display: flex; gap: 7px }
+.scales .year-form { margin-top: 10px }
+.event-order { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-block: 6px; font-size: 13px }
+.event-order select, .event-order input[type=number], .year-form select { background: var(--bg); color: inherit; border: 1px solid var(--line); padding: 6px; border-radius: 8px; min-width: 0 }
+.event-order input[type=number] { width: 9em }
+.event-order small { width: 100% }
+.event-order label { display: inline-flex; gap: 4px; align-items: center; margin-inline-start: 5px }
 .keys, .offline { display: flex; gap: 8px; align-items: center; color: var(--muted); font-size: 13px; flex-wrap: wrap }
 .offline { color: var(--mint); font-size: 14px }
 kbd { font: 14px inherit; padding: 4px 8px; color: #fff; background: #ffffff0a; border: 1px solid var(--line); border-radius: 6px }
@@ -136,6 +142,10 @@ dialog .detail-bar .icon { position: static }
 .subtopics i { display: none }
 .filters-dialog .panel-actions { position: sticky; bottom: 0; background: var(--panel); padding: 10px 0; border-top: 1px solid var(--line) }
 .filters-dialog .pad { padding-bottom: 8px }
+.coverage { display: flex; flex-wrap: wrap; flex-basis: 100%; gap: 4px 10px; align-items: baseline; font-size: 14px }
+.coverage button { width: 100%; text-align: left; justify-content: flex-start; font-size: 13px; overflow-wrap: anywhere }
+.filters-dialog .check-list { scroll-margin-block-end: 155px }
+.filters-dialog .check-list button { scroll-margin-block-end: 155px }
 .filters-dialog .primary { margin-left: auto }
 .filters-dialog .check-list .only { min-width: 46px; justify-content: center }
 @media (max-width: 400px) {
@@ -146,7 +156,8 @@ dialog .detail-bar .icon { position: static }
 }
 .filters-dialog .pad p { font-size: 13px }
 .quick button[aria-pressed=true], button.text-button[aria-pressed=true] { color: var(--mint); border-color: var(--mint); background: #5ce4c812 }
-.legend, .library { margin-bottom: 10px; font-size: 14px; color: var(--muted); max-height: 40dvh; overflow-y: auto }
+.legend, .library { margin-bottom: 10px; font-size: 14px; color: var(--muted); max-height: 40dvh; overflow-y: auto; flex-shrink: 0 }
+.library summary span { white-space: nowrap }
 summary { color: var(--mint); cursor: pointer; padding: 5px 0 }
 .tours { display: grid; gap: 8px; margin: 4px 0 8px }
 .tours strong { font-size: 13px; color: var(--muted) }
@@ -157,6 +168,12 @@ summary { color: var(--mint); cursor: pointer; padding: 5px 0 }
 .library form input, .save-view input { flex: 1 }
 .library label { display: grid; gap: 6px; margin-block: 8px }
 .library select { width: 100% }
+.system-match { display: flex; gap: 8px; border-bottom: 1px solid var(--line) }
+.system-match > .text-button { font-size: 13px; max-width: 90px }
+.detail[data-network] a[href^="https:"]::after { content: " ↗"; font-size: .85em; color: var(--muted) }
+:lang(ru) .detail[data-network] a[href^="https:"]::after { content: " · нужна сеть" }
+:lang(en) .detail[data-network] a[href^="https:"]::after { content: " · online only" }
+.library .export-file { display: flex; align-items: center; min-height: 44px; margin-block: 4px; text-align: left; border-bottom: 1px solid var(--line) }
 .save-view { border-top: 1px solid var(--line); padding-top: 14px }
 .offline { flex-direction: column; align-items: stretch }
 .offline progress { width: 100%; accent-color: var(--mint) }

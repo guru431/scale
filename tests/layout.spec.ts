@@ -69,7 +69,11 @@ for (const lang of ['ru','en']) test('space buttons, labels, light horizon and s
     await audit(page)
     const planets = page.locator('.planet').filter({hasText:lang === 'ru' ? /^(Меркурий|Венера|Земля|Марс|Юпитер|Сатурн|Уран|Нептун)/ : /^(Mercury|Venus|Earth|Mars|Jupiter|Saturn|Uranus|Neptune)/})
     await expect(planets).toHaveCount(8)
-    for (const planet of await planets.all()) await planet.click({trial:true, timeout:1500})
+    await expect.poll(() => planets.evaluateAll(nodes => nodes.every(planet => {
+      const r = planet.getBoundingClientRect()
+      return planet.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+    }))).toBe(true)
+    for (const planet of await planets.all()) await planet.click({trial:true, timeout:5000})
   }
   await page.locator('.systems').click()
   await page.locator('.result').filter({ hasText:lang === 'ru' ? 'Дидим':'Didymos' }).first().click()

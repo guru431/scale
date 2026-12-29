@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { elements } from './data/elements'
+import { families } from './data/particles'
 import { useLocale } from './locale'
 import { WikiLinks } from './Reading'
 import { simplify } from './search'
@@ -23,17 +24,26 @@ function ShellDiagram({ element }: { element: typeof elements[number] }) {
   </svg>
 }
 
-export function PeriodicTable() {
+export function PeriodicTable({ symbol }: { symbol?: string }) {
   const { t, lang } = useLocale()
-  const [picked, pick] = useState(elements[5])
+  const [picked, pick] = useState(elements.find(el => el.symbol === symbol) ?? elements[5])
   const [query, setQuery] = useState('')
   const q = simplify(query)
   const matches = elements.filter(el => !q || String(el.z) === q || [el.symbol, el.ru, el.en].some(s => simplify(s).startsWith(q)))
   const selected = q ? matches.find(el => simplify(el.symbol) === q) ?? matches[0] : picked
   const grid = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
-    const active = grid.current?.querySelector<HTMLButtonElement>('[aria-pressed=true]')
-    if (active && grid.current) grid.current.scrollLeft = active.offsetLeft + (active.offsetWidth - grid.current.clientWidth) / 2
+    const node = grid.current!
+    const active = node.querySelector<HTMLButtonElement>('[aria-pressed=true]')
+    if (!active) return
+    function center() {
+      node.scrollLeft = active!.offsetLeft + (active!.offsetWidth - node.clientWidth) / 2
+      node.scrollTop = active!.offsetTop + (active!.offsetHeight - node.clientHeight) / 2
+    }
+    center()
+    const observer = new ResizeObserver(center)
+    observer.observe(node)
+    return () => observer.disconnect()
   }, [selected])
   return <div className="pad">
     <h2>{t.periodicTable}</h2>
@@ -71,27 +81,9 @@ export function PeriodicTable() {
   </div>
 }
 
-// The chart groups the two W charges and all eight gluon colour states.
-// https://home.cern/science/physics/standard-model/
-type Particle = [symbol: string, charge: string, ru: string, en: string]
-const families: {name: 'quarkGroup' | 'leptons' | 'bosons'; color: string; particles: Particle[]}[] = [
-  { name: 'quarkGroup', color: '#b99bff', particles: [
-    ['u', '+⅔', 'Верхний кварк', 'Up quark'], ['c', '+⅔', 'Очарованный кварк', 'Charm quark'], ['t', '+⅔', 'Истинный кварк', 'Top quark'],
-    ['d', '−⅓', 'Нижний кварк', 'Down quark'], ['s', '−⅓', 'Странный кварк', 'Strange quark'], ['b', '−⅓', 'Прелестный кварк', 'Bottom quark'],
-  ] },
-  { name: 'leptons', color: '#65e6cf', particles: [
-    ['e', '−1', 'Электрон', 'Electron'], ['μ', '−1', 'Мюон', 'Muon'], ['τ', '−1', 'Тау-лептон', 'Tau'],
-    ['νₑ', '0', 'Электронное нейтрино', 'Electron neutrino'], ['νμ', '0', 'Мюонное нейтрино', 'Muon neutrino'], ['ντ', '0', 'Тау-нейтрино', 'Tau neutrino'],
-  ] },
-  { name: 'bosons', color: '#ffb56f', particles: [
-    ['γ', '0', 'Фотон', 'Photon'], ['g', '0', 'Глюон', 'Gluon'], ['H', '0', 'Бозон Хиггса', 'Higgs boson'],
-    ['W', '±1', 'W-бозон', 'W boson'], ['Z', '0', 'Z-бозон', 'Z boson'],
-  ] },
-]
-
-export function ParticleTable() {
+export function ParticleTable({ initial }: { initial?: string }) {
   const { t, lang } = useLocale()
-  const [particle, pick] = useState(families[0].particles[0])
+  const [particle, pick] = useState(families.flatMap(f => f.particles).find(p => p[0] === initial) ?? families[0].particles[0])
   const name = lang === 'ru' ? 2 : 3
   const spin = particle[0] === 'H' ? '0' : families[2].particles.includes(particle) ? '1' : '½'
   const [symbol, , ru, en] = particle

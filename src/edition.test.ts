@@ -26,12 +26,30 @@ it('covers every event in both editions with direct links and local readings', (
       const page = event.humanOnly ? human[block] : pages.get(event.action ? String(block) : 'original')
       const [text, revision] = page[event.id] ?? []
       const facts = event.humanOnly && revision === undefined && event.source === 'https://www.wikidata.org/wiki/' + event.id
-      if (!text?.trim() || !facts && (!Number.isInteger(revision) || revision <= 0) ||
+      if (!text?.trim() || /\[\[|\]\]|\{\{|\}\}|\|s=|\|Германии/.test(text) || !facts && (!Number.isInteger(revision) || revision <= 0) ||
           url.origin !== 'https://' + lang + '.wikipedia.org' || !url.pathname.startsWith('/wiki/') ||
           !event.wiki.every(v => !!v.trim()) || url.search || event.action && urls.has(url.href)) missing.push(event.id)
       urls.add(url.href)
     }
     expect(missing).toEqual([])
+  }
+})
+
+it('checks single-year election titles and reviewed dates against both readings', () => {
+  const reviewed: Record<string,string> = { Q11730:'1881', Q44061:'1905', Q49344:'1940', Q3586576:'1993', Q2115098:'2011',
+    Q58391:'1996', Q627617:'2005', Q110157843:'2016', Q685916:'1601' }
+  for (const e of all) {
+    const year = e.date?.slice(0,4) ?? String(e.year)
+    if (e.topic === 'politics' && /выбор/i.test(e.wiki[0])) {
+      const years = new Set(e.wiki.join(' ').match(/\b[12]\d{3}\b/g))
+      if (years.size === 1 && !e.endDate && !e.endYear) expect(years.has(year), e.id).toBe(true)
+    }
+    if (!reviewed[e.id]) continue
+    expect(year).toBe(reviewed[e.id])
+    for (const lang of ['ru','en']) {
+      const text = read('public/humanity/' + lang + '/' + Number(e.id.slice(1))%64 + '.json')[e.id][0]
+      expect(text, e.id).toContain(year)
+    }
   }
 })
 

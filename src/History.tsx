@@ -49,9 +49,10 @@ type HistoryProps = {
   items: HistoryEvent[]; current: HistoryEvent[]; filtered: boolean; region: Bounds | null; blocked: boolean; saved: string[]
   open: (id: 'filters' | 'map' | 'list' | 'period' | 'periods' | 'scale' | 'go') => void
   detail: (event: HistoryEvent) => void; clear: () => void
+  clearArea: () => void; missingPlaces: number
 }
 
-export function History({ width, view: f, today, change, activePeriod: period, periods, jump, items, current, conditions, target, filtered, region, blocked, open, saved, detail, clear, visit, todayCommand, windowChange }: HistoryProps) {
+export function History({ width, view: f, today, change, activePeriod: period, periods, jump, items, current, conditions, target, filtered, region, blocked, open, saved, detail, clear, clearArea, missingPlaces, visit, todayCommand, windowChange }: HistoryProps) {
   const { t, lang, categories } = useLocale()
   const domain = period.humanity ? humanDomain : historyDomain
   const now = -f.focus
@@ -60,8 +61,9 @@ export function History({ width, view: f, today, change, activePeriod: period, p
   const selected = periods.indexOf(period)
   const divisions = ruler(f, width, today, undefined, lang, period.humanity)
   const { cards, gap } = arrange(current, f, width, target)
-  const anchored = target ? current.find(e => keyFor(e) === target && intersects(e, f.focus, f.focus)) : undefined
-  const focus = anchored?.year ? eventTime(anchored, lang) : focusDate(now, f.span, today, lang, period.humanity)
+  const anchored = target ? current.find(e => keyFor(e) === target && intersects(e, f.focus - .5/YEAR, f.focus + .5/YEAR)) : undefined
+  const focus = anchored && !anchored.date && (anchored.year || !anchored.endAge) ? eventTime(anchored, lang) :
+    (now >= MA && f.span < 1 && !Number.isInteger(now) ? t.pointer + ' · ' : '') + focusDate(now, f.span, today, lang, period.humanity)
   divisions.unit = calendarMode(f, today, period.humanity) ? t.calendar : divisions.unit + ' ' + t.ago
   const scene = period.humanity ? period.image : sceneFor(now)
   const goTo = (i: number) => periods[i] ? () => jump(periods[i]) : undefined
@@ -90,7 +92,7 @@ export function History({ width, view: f, today, change, activePeriod: period, p
       <Toolbar view={f} domain={domain} change={change} reset={() => change(period.humanity ? startHumanity : startHistory)}
         showFilters={() => open('filters')} filtered={filtered} showList={() => open('list')}
         conditions={conditions} go={() => open('go')} count={current.length}
-        focus={focus} scaleLabel={scaleLabel} showScale={() => open('scale')}>
+        focus={focus} description={now >= MA && f.span < 1 ? t.datingLimit : undefined} scaleLabel={scaleLabel} showScale={() => open('scale')}>
         <div className="map-wrapper" title={mapTitle}>
           <button className={'tool map ' + (region ? 'selected' : '')} aria-pressed={!!region}
             aria-label={region ? t[region.label] : t.world} aria-description={mapTitle} onClick={() => open('map')}>
@@ -137,8 +139,9 @@ export function History({ width, view: f, today, change, activePeriod: period, p
           </div>
         })}
         {!cards.length && <div className="empty-band">
-          <p>{t.noEvents}</p>
-          {filtered || region ? <button className="text-button" onClick={clear}>{t.clearFilters}</button> :
+          <p>{t.noEvents}{region && missingPlaces > 0 && ' · ' + t.noLocation + ' ' + missingPlaces}</p>
+          {region ? <button className="text-button" onClick={clearArea}>{t.clearArea}</button> :
+            filtered ? <button className="text-button" onClick={clear}>{t.clearFilters}</button> :
             <button className="text-button" onClick={() => {
               const closest = nearest(items, f.focus)
               visit({ focus: closest.at, span: f.span }, closest.item)

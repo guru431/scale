@@ -3,9 +3,7 @@ import { LY, PC } from '../scale'
 import type { SolarKind, SolarObject } from './solar'
 import { skyNames, wikiTitles } from './spaceWiki'
 import { comoving, landmarks } from './landmarks'
-import stars from './stars.json?raw'
-import rocks from './asteroids.json?raw'
-import deep from './deep.json?raw'
+import { indexRows, ready } from './indexes'
 import credits from './hubble.json'
 
 // Shared rows, parsed once for both languages. See docs/solar.md for units, cuts and attribution.
@@ -17,9 +15,6 @@ export type Minor = [mpc: number, name: string, orbitClass: string, axis: number
 export type Deep = [catalogue: string, messier: number, ly: number | null, type: string, con: string, ra: number, dec: number,
   major: number | null, minor: number | null, pa: number | null, morphology: string, v: number | null, b: number | null, z: number | null]
 
-const starRows: Star[] = JSON.parse(stars)
-const minorRows: Minor[] = JSON.parse(rocks)
-const deepRows: Deep[] = JSON.parse(deep)
 export const hubble: Record<number, string> = credits
 export const hyg = 'https://github.com/astronexus/HYG-Database/blob/main/hyg/README.md'
 export const openNGC = 'https://github.com/mattiaverga/OpenNGC'
@@ -189,6 +184,10 @@ class CatalogMinor implements SolarObject {
 }
 
 export function additionalBodies(lang: Language): SolarObject[] {
+  if (!ready('distances')) return []
+  const starRows = indexRows<Star>('stars')
+  const minorRows = indexRows<Minor>('asteroids')
+  const deepRows = indexRows<Deep>('deep')
   const i = lang === 'ru' ? 0 : 1
   return [...landmarks(lang), ...deepRows.map(row => deepBody(row,i)),
     ...starRows.map(row => new CatalogStar(row,i)), ...minorRows.map(row => new CatalogMinor(row,i))]

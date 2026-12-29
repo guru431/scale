@@ -21,8 +21,11 @@ async function problem(file, response) {
   if (Array.from(digest, n => n.toString(16).padStart(2, '0')).join('') !== hashes[file]) return 'mismatch'
 }
 
-async function download(file) {
+const transfers = new Set()
+let paused = false
+async function download(file, refresh = false) {
   const controller = new AbortController()
+  transfers.add(controller)
   let timer
   const touch = () => {
     clearTimeout(timer)
@@ -30,16 +33,20 @@ async function download(file) {
   }
   touch()
   try {
-    const response = await fetch(file, { cache: 'reload', signal: controller.signal })
-    if (!response.ok || response.redirected) throw { reason: 'missing' }
+    const response = await fetch(file, { cache: refresh ? 'reload' : 'force-cache', signal: controller.signal })
+    if (!response.ok || response.redirected) {
+      if (!refresh) return download(file, true)
+      throw { reason: 'missing' }
+    }
     const reader = response.clone().body.getReader()
     while (!(await reader.read()).done) touch()
     const reason = await problem(file, response)
+    if (reason && !refresh) return download(file, true)
     if (reason) throw { reason }
     return response
   } catch (e) {
     throw { file, reason: controller.signal.aborted ? 'timeout' : e.reason ?? 'network' }
-  } finally { clearTimeout(timer) }
+  } finally { clearTimeout(timer); transfers.delete(controller) }
 }
 
 async function broadcast(message) {
@@ -58,6 +65,7 @@ async function fill(cache, missing, sources = []) {
   let count = files.length - missing.length
   await batches(missing, async file => {
     try {
+      if (paused) throw { reason: 'paused' }
       let response
       for (const previous of sources) {
         const candidate = await previous.match(file)
@@ -76,12 +84,29 @@ self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const names = (await caches.keys()).filter(own)
     try {
-      const sources = await Promise.all(names.map(n => caches.open(n)))
-      await fill(await caches.open(cacheName), files, sources)
+      // Only a successful install can serve this version. Keep its verified
+      // entries after a failure, separate from the active worker's cache.
+      const cache = await caches.open(cacheName)
+      const sources = []
+      for (const name of names) {
+        if (name === cacheName) continue
+        const old = await caches.open(name)
+        if (await old.match('/.incomplete')) await caches.delete(name)
+        else sources.push(old)
+      }
+      await cache.put('/.incomplete', new Response('1'))
+      const missing = []
+      if (names.includes(cacheName)) {
+        await batches(files, async file => {
+          if (await problem(file, await cache.match(file))) missing.push(file)
+        })
+      } else missing.push(...files)
+      await broadcast(report('preparing', files.length - missing.length))
+      await fill(cache, missing, sources)
+      if (paused) throw { reason: 'paused' }
+      await cache.delete('/.incomplete')
     } catch (e) {
-      // Only remove this attempt, once all writes in the failed batch have settled.
-      if (!names.includes(cacheName)) await caches.delete(cacheName)
-      await broadcast(report('error', e.count ?? 0, e))
+      await broadcast(report(paused ? 'paused' : 'error', e.count ?? 0, paused ? undefined : e))
       throw e
     }
   })())
@@ -96,6 +121,11 @@ self.addEventListener('activate', event => {
 })
 
 self.addEventListener('message', event => {
+  if (event.data === 'pause') {
+    paused = true
+    for (const controller of transfers) controller.abort()
+    return
+  }
   if (event.data === 'version') { event.ports[0].postMessage(cacheName); return }
   if (event.data !== 'check' && event.data !== 'repair') return
   event.waitUntil((async () => {

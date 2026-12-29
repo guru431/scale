@@ -114,6 +114,36 @@ test('whole library round trip, conflict choices, rename, move and delete empty'
   await expect(select).toHaveValue('')
 })
 
+test('default restore, missing keys, invalid views, separate undo and last collection', async ({page}) => {
+  await open(page,'#micro')
+  await library(page)
+  await upload(page, {version:2,collections:[{name:'',bookmarks:['solar/mars','history/old','solar/mars']},
+    {name:'DNA',bookmarks:['micro/dna']}],views:[
+    ...['A','B'].map(name=>({name,view:{section:'micro',target:'micro/cell'}})),
+    {name:'invalid',view:{section:'wrong'}},
+  ]})
+  const status = page.locator('.library [role=status]')
+  await expect(status).toContainText('Новые 2')
+  await expect(status).toContainText('Повторы 1')
+  await expect(status).toContainText('Неизвестные 1')
+  await expect(page.locator('.library [role=alert]')).toContainText('invalid')
+  await button(page,'Импортировать библиотеку').click()
+  await expect(status).toContainText('Импорт завершён')
+  await expect(page.locator('.result b')).toHaveText('Марс')
+  await expect(page.locator('.library > summary')).toContainText('1 / 2')
+  await expect(page.locator('.library')).toContainText('history/old')
+  for (const name of ['A','B']) await button(page,'Удалить из закладок · '+name).click()
+  const undo = button(page,'Отменить удаление')
+  await expect(undo).toHaveCount(2)
+  await undo.last().click()
+  await undo.first().click()
+  await expect.poll(() => views(page)).toHaveLength(2)
+  await page.getByLabel('Подборки и виды',{exact:true}).selectOption('DNA')
+  await page.reload()
+  await library(page)
+  await expect(page.locator('.result b')).toHaveText('ДНК')
+})
+
 test('queued write stays with its original collection after switching', async ({context,page}) => {
   const other = await context.newPage()
   await Promise.all([open(page), open(other)])

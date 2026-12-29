@@ -34,6 +34,11 @@ export function validView(v: Snapshot, today = 0) {
   if (new Set(v.filters).size !== v.filters.length || (v.target !== undefined && !known(v.target))) return false
   const catalog = catalogs.en
   const m = v.model
+  if (m?.labels !== undefined && typeof m.labels !== 'boolean') return false
+  if (m?.camera !== undefined) {
+    const c = m.camera
+    if (!c || ![c.yaw,c.pitch,c.zoom].every(Number.isFinite) || Math.abs(c.pitch) > 1.55 || c.zoom < .35 || c.zoom > 5) return false
+  }
   if (m !== undefined && (!m || v.section !== 'distances' || v.parent || !levels.includes(m.level) ||
     (m.example !== undefined && (m.level !== 'galaxy' || !examples.includes(m.example))) ||
     (m.cut !== undefined && (typeof m.cut !== 'boolean' || !['oort','web'].includes(m.level))))) return false
@@ -50,8 +55,8 @@ export function validView(v: Snapshot, today = 0) {
       && b.au <= f.end && (b.toAu ?? b.au) >= f.start)
   }
   if (v.day !== undefined && (typeof v.day !== 'number' || !Number.isInteger(v.day / DAY_MS)
-    || v.day < firstCalendar[v.section] || v.day > today)) return false
-  const focus = v.day === undefined ? v.focus : (v.day - today) / DAY_MS / YEAR
+    || v.day < firstCalendar[v.section] || v.day > today + 2 * DAY_MS)) return false
+  const focus = v.day === undefined ? v.focus : Math.min(0, (v.day - today) / DAY_MS / YEAR)
   const human = v.section === 'humanity'
   const f = frame({focus, span:v.span}, human ? humanDomain : historyDomain)
   if (human && (v.span !== f.span || !v.filters.every(k => Object.hasOwn(catalog.humanFilters, k)))) return false
@@ -70,6 +75,20 @@ export function validView(v: Snapshot, today = 0) {
       && !(r.west === 180 && r.east === -180)))
 }
 
+// A fixed window can outlive a highlight tied to the device's current date.
+export function resolveView(v: Snapshot, today: number) {
+  if (validView(v, today)) return v
+  if ((v?.section === 'history' || v?.section === 'humanity') && typeof v.target === 'string' && v.target.startsWith('history/')) {
+    const item = catalogs.en.eventById.get(v.target.slice(8))
+    const clean = { ...v, target: undefined }
+    if (item && validView(clean, today)) {
+      const focus = v.day === undefined ? v.focus : (v.day - today) / DAY_MS / YEAR
+      const f = frame({focus,span:v.span},v.section==='humanity' ? humanDomain : historyDomain)
+      if (!intersects(normalizeDates(item,today),f.start,f.end)) return clean
+    }
+  }
+}
+
 export function linkFor(view: Snapshot, item: string, lang: string, first?: string) {
   const url = new URL('/', location.origin)
   url.searchParams.set('lang', lang)
@@ -84,18 +103,33 @@ export function linkFor(view: Snapshot, item: string, lang: string, first?: stri
 export function readLink(today: number): { view: Snapshot; item: string; first?: string } | undefined {
   const params = new URLSearchParams(location.search)
   if (params.get('v') !== '1') return
-  try {
-    const view = JSON.parse(params.get('view') ?? 'null')
-    const item = params.get('item') ?? ''
-    const first = params.get('compare') ?? ''
-    if (known(item) && validView(view, today)) return { view, item, first: first !== item && known(first) ? first : undefined }
-  } catch { /* Invalid links open the default section. */ }
+  const item = params.get('item') ?? ''
+  if (!known(item)) return
+  const first = params.get('compare') ?? ''
+  let view
+  try { view = resolveView(JSON.parse(params.get('view') ?? 'null'), today) } catch { /* Keep the card. */ }
+  return { view: view ?? { section: 'history', focus: 0, span: 150, filters: Object.keys(catalogs.en.categories) },
+    item, first: first !== item && known(first) ? first : undefined }
 }
 
 type Collection = { name: string; bookmarks: string[] }
-type Backup = { version: 2; collections: Collection[]; views: SavedView[] }
+type Backup = { version: 2; collections: Collection[]; views: SavedView[]; unavailable: string[] }
 const validName = (n: unknown): n is string => typeof n === 'string' && !!n.trim() && n.length <= 70
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+
+function partitionViews(all: unknown[], today: number) {
+  const snapshots: SavedView[] = []
+  const unavailable: { name: string; index: number }[] = []
+  const titles = new Set<string>()
+  all.forEach((raw, index) => {
+    const s = raw as SavedView | null
+    const view = s && resolveView(s.view, today)
+    if (s && validName(s.name) && !titles.has(s.name) && view) snapshots.push({ name:s.name, view })
+    else unavailable.push({name: validName(s?.name) ? s.name : '—', index})
+    if (validName(s?.name)) titles.add(s.name)
+  })
+  return { snapshots, unavailable, titles }
+}
 
 function readData(today: number) {
   const collections = new Map<string, string[] | null>()
@@ -113,19 +147,10 @@ function readData(today: number) {
     const data = JSON.parse(localStorage.getItem(views) ?? '[]')
     if (Array.isArray(data)) all = data
   } catch { /* Other collections are still accessible. */ }
-  const snapshots: SavedView[] = []
-  const unavailable: string[] = []
-  const titles = new Set<string>()
-  for (const raw of all ?? []) {
-    const s = raw as SavedView | null
-    if (s && validName(s.name) && !titles.has(s.name) && validView(s.view, today)) snapshots.push(s)
-    else unavailable.push(validName(s?.name) ? s.name : '—')
-    if (validName(s?.name)) titles.add(s.name)
-  }
-  const backup: Backup | undefined = all && !unavailable.length && ![...collections.values()].includes(null)
-    ? { version: 2, collections: Array.from(collections, ([name, bookmarks]) => ({ name, bookmarks: bookmarks! })), views: snapshots }
+  const backup = all && ![...collections.values()].includes(null)
+    ? { version: 2, collections: Array.from(collections, ([name, bookmarks]) => ({ name, bookmarks: bookmarks! })), views: all }
     : undefined
-  return { collections, all, snapshots, titles, unavailable, backup }
+  return { collections, all, ...partitionViews(all ?? [], today), backup }
 }
 
 function parseImport(text: string, today: number): string[] | Backup {
@@ -134,9 +159,9 @@ function parseImport(text: string, today: number): string[] | Backup {
     const { collections, views } = data as Backup
     if (!Array.isArray(collections) || !Array.isArray(views)
       || !collections.every(c => c && (c.name === '' || validName(c.name)) && keys(c.bookmarks))
-      || !views.every(s => s && validName(s.name) && validView(s.view, today))
-      || [collections, views].some(list => new Set(list.map(s => s.name)).size !== list.length)) throw Error()
-    return { version: 2, collections, views }
+      || new Set(collections.map(s => s.name)).size !== collections.length) throw Error()
+    const { snapshots, unavailable } = partitionViews(views, today)
+    return { version: 2, collections, views: snapshots, unavailable: unavailable.map(v => v.name) }
   }
   const values = Array.isArray(data) ? data : data?.version === 1 && data.bookmarks
   if (!keys(values)) throw Error()
@@ -148,9 +173,10 @@ function countKeys(values: string[], current: string[]) {
   const additions: string[] = []
   let duplicates = 0, unknown = 0
   for (const id of values) {
-    if (!known(id)) unknown++
-    else if (seen.has(id)) duplicates++
-    else { additions.push(id); seen.add(id) }
+    if (seen.has(id)) duplicates++
+    else if (!known(id)) unknown++
+    else additions.push(id)
+    seen.add(id)
   }
   return { additions, duplicates, unknown }
 }
@@ -180,14 +206,19 @@ function writeBatch(changes: [string, unknown][]) {
   }
 }
 
+const lastCollection = 'scale-active-collection'
+type Removed = { name: string; raw: unknown; id: number }
 type Data = ReturnType<typeof readData>
 type Problem = 'duplicateName' | 'readError' | 'changed' | 'storageError'
 
 export function useLibrary(today: number) {
-  const [selected, setName] = useState('')
+  const [selected, setName] = useState(() => {
+    try { return localStorage.getItem(lastCollection) ?? '' } catch { return '' }
+  })
   const [data, setData] = useState(() => readData(today))
   const [problem, fail] = useState<Problem>()
-  const [removed, setRemoved] = useState<SavedView>()
+  const [removed, setRemoved] = useState<Removed[]>([])
+  const serial = useRef(0)
   const active = useRef(selected)
   const name = data.collections.has(selected) ? selected : ''
   active.current = name
@@ -196,10 +227,8 @@ export function useLibrary(today: number) {
     if (name !== selected) setName(name)
   }, [name, selected])
   useEffect(() => {
-    if (!removed) return
-    const timer = setTimeout(() => setRemoved(undefined), 15000)
-    return () => clearTimeout(timer)
-  }, [removed])
+    try { localStorage.setItem(lastCollection, name) } catch { /* Session only. */ }
+  }, [name])
   useEffect(() => {
     const sync = () => setData(readData(today))
     sync()
@@ -209,7 +238,7 @@ export function useLibrary(today: number) {
       window.removeEventListener('storage', sync)
       window.removeEventListener('pageshow', sync)
     }
-  }, [today])
+  }, [today, catalogs.en])
 
   async function commit(write: (latest: Data) => Problem | void, next?: string) {
     try {
@@ -239,14 +268,25 @@ export function useLibrary(today: number) {
       writeBatch([[views, [{name: title, view}, ...all]]])
     })
   }
-  function deleteView(view: SavedView) {
+  function forget(id: number) {
+    setRemoved(list => list.filter(x => x.id !== id))
+  }
+  function deleteView(name: string, index = data.all?.findIndex(s => (s as SavedView)?.name === name)) {
     return commit(({all}) => {
-      if (!all) return 'readError'
-      const index = all.findIndex(s => same(s, view))
-      if (index < 0) return 'changed'
+      if (!all || !data.all) return 'readError'
+      if (!same(all, data.all) || index == null || index < 0) return 'changed'
       writeBatch([[views, all.filter((_, i) => i !== index)]])
-      setRemoved(view)
+      const id = ++serial.current
+      setRemoved(list => [...list, { id, name, raw: all[index] }])
+      setTimeout(() => forget(id), 15000)
     })
+  }
+  async function undo(entry: Removed) {
+    if (await commit(({all, titles}) => {
+      if (!all) return 'readError'
+      if (titles.has(entry.name)) return 'duplicateName'
+      writeBatch([[views, [entry.raw, ...all]]])
+    })) forget(entry.id)
   }
   function collection(title: string, rename = false) {
     return commit(({collections}) => {
@@ -270,10 +310,10 @@ export function useLibrary(today: number) {
     })
   }
   function restoreBackup(file: Backup, choices: Record<string, string>) {
-    return commit(({backup}) => {
+    return commit(({backup, titles: currentTitles}) => {
       if (!backup || !same(backup, data.backup)) return 'changed'
       const changes: [string, unknown][] = []
-      const titles = new Set([...backup.views, ...file.views].map(s => s.name))
+      const titles = new Set([...currentTitles, ...file.views.map(s => s.name)])
       const names = new Set([...backup.collections, ...file.collections].map(c => c.name))
       function copyName(name: string, used: Set<string>) {
         let i = 2, next
@@ -283,8 +323,8 @@ export function useLibrary(today: number) {
       }
       for (const c of file.collections) {
         const existing = backup.collections.find(x => x.name === c.name)
-        const choice = choices['c/' + c.name]
-        if (existing && (!choice || choice === 'skip')) continue
+        const choice = choices['c/' + c.name] ?? (existing?.bookmarks.length ? 'skip' : 'merge')
+        if (existing && choice === 'skip') continue
         const copy = existing && choice === 'both'
         const dest = copy ? copyName(c.name || 'Default', names) : c.name
         const current = copy ? [] : existing?.bookmarks ?? []
@@ -292,7 +332,7 @@ export function useLibrary(today: number) {
       }
       const next = [...backup.views]
       for (const s of file.views) {
-        const conflict = backup.views.some(x => x.name === s.name)
+        const conflict = currentTitles.has(s.name)
         if (conflict && choices['v/' + s.name] !== 'both') continue
         next.push({name: conflict ? copyName(s.name, titles) : s.name, view: s.view})
       }
@@ -300,10 +340,10 @@ export function useLibrary(today: number) {
       writeBatch(changes)
     })
   }
-  return { ...data, name, setName, saved: saved ?? [], readable: !!saved, merge, saveView, deleteView,
-    collection, deleteEmpty, move, restoreBackup, removed, undo: async () => {
-      if (removed && await saveView(removed.name, removed.view)) setRemoved(undefined)
-    }, error: problem ?? (!saved || !data.all ? 'readError' : undefined), dismiss: () => fail(undefined), today }
+  const unique = [...new Set(saved)]
+  return { ...data, name, setName, saved: unique.filter(known), missing: unique.filter(id => !known(id)),
+    raw: saved, readable: !!saved, merge, saveView, deleteView, collection, deleteEmpty, move, restoreBackup, removed, undo,
+    error: problem ?? (!saved || !data.all ? 'readError' : undefined), dismiss: () => fail(undefined), today }
 }
 
 type Library = ReturnType<typeof useLibrary>
@@ -335,10 +375,15 @@ function download(data: unknown) {
 export function LibraryTools({ library, restore }: { library: Library; restore: (view: Snapshot) => void }) {
   const { t } = useLocale()
   const { name, saved, readable, snapshots } = library
-  return <details className="library">
-    <summary>{t.collections} · {name || '★ ' + t.defaultCollection + ' · ' + t.builtin} · {readable ? saved.length : '—'}{snapshots.length > 0 && ' · ' + t.view + ' × ' + snapshots.length}</summary>
+  const counts = Array.from(library.collections, ([name, ids]) => ({ name, count: new Set(ids?.filter(known)).size }))
+  const total = counts.reduce((n, c) => n + c.count, 0)
+  return <>
+    {!saved.length && total > 0 && <div className="quick">{counts.filter(c => c.count).map(c =>
+      <button key={c.name} onClick={() => library.setName(c.name)}>{c.name || t.defaultCollection} · {c.count}</button>)}</div>}
+    <details className="library">
+    <summary>{t.collections} · {name || '★ ' + t.defaultCollection + ' · ' + t.builtin} · <span>{readable ? saved.length : '—'} / {total}</span>{snapshots.length > 0 && ' · ' + t.view + ' × ' + snapshots.length}</summary>
     <LibraryContents key={name} library={library} restore={restore} />
-  </details>
+  </details></>
 }
 
 function LibraryContents({ library, restore }: { library: Library; restore: (view: Snapshot) => void }) {
@@ -347,11 +392,31 @@ function LibraryContents({ library, restore }: { library: Library; restore: (vie
   const [title, setTitle] = useState('')
   const [file, setFile] = useState<Backup | string[] | null>()
   const [choices, setChoices] = useState<Record<string, string>>({})
+  const [report, setReport] = useState('')
   const [ids, setIds] = useState<string[]>([])
   const [dest, setDest] = useState<string>()
   const label = (n: string) => n || '★ ' + t.defaultCollection + ' · ' + t.builtin
   const option = (n: string) => <option value={n} key={n}>{label(n)}</option>
   const preview = Array.isArray(file) && countKeys(file, saved)
+  const choice = (id: string) => choices[id] ?? (id.startsWith('c/') && !collections.get(id.slice(2))?.length ? 'merge' : 'skip')
+  const totals = { added: 0, skipped: 0, duplicates: 0, unknown: 0, views: 0 }
+  if (file && !Array.isArray(file)) {
+    for (const c of file.collections) {
+      const current = collections.get(c.name)
+      const action = choice('c/' + c.name)
+      const counts = countKeys(c.bookmarks, action === 'merge' && current || [])
+      totals.duplicates += counts.duplicates
+      totals.unknown += counts.unknown
+      if (current && action === 'skip') totals.skipped += c.bookmarks.length
+      else {
+        totals.added += counts.additions.length
+        totals.skipped += counts.duplicates
+      }
+    }
+    totals.views = file.views.filter(s => !library.titles.has(s.name) || choice('v/' + s.name) === 'both').length
+  }
+  const summary = [t.newCount + ' ' + totals.added, t.skipped + ' ' + totals.skipped, t.duplicates + ' ' + totals.duplicates,
+    t.unknown + ' ' + totals.unknown, t.view + ' × ' + totals.views].join(' · ')
   const conflicts = file && !Array.isArray(file) ? [
     ...file.collections.filter(c => collections.has(c.name)).map(c => ['c/' + c.name, label(c.name)]),
     ...file.views.filter(v => library.titles.has(v.name)).map(v => ['v/' + v.name, v.name]),
@@ -366,7 +431,10 @@ function LibraryContents({ library, restore }: { library: Library; restore: (vie
       {name && readable && <button type="button" className="text-button" disabled={!title.trim()} onClick={() => library.collection(title.trim(), true)}>{t.rename}</button>}
     </form>
     {readable && <>
-      {name && !saved.length && <button className="text-button" onClick={library.deleteEmpty}>{t.deleteEmpty}</button>}
+      {name && !library.raw?.length && <button className="text-button" onClick={library.deleteEmpty}>{t.deleteEmpty}</button>}
+      {!!library.missing.length && <details open><summary>{t.unknown} · {library.missing.length}</summary>
+        {library.missing.map(id => <button className="row" key={id} onClick={() => merge([id], true)}>{t.removeBookmark} · {id} ×</button>)}
+      </details>}
       {!!saved.length && collections.size > 1 && <details>
         <summary>{t.transfer}</summary>
         {saved.map(id => <label key={id}><span><input type="checkbox" checked={ids.includes(id)}
@@ -380,26 +448,28 @@ function LibraryContents({ library, restore }: { library: Library; restore: (vie
           if (await library.move(ids, dest!)) setIds([])
         }}>{t.transfer}</button>
       </details>}
-      <a download="world-scale.json" href={download({version: 1, name, bookmarks: saved})}>{t.export}</a>
+      <a className="export-file" download="world-scale.json" href={download({version: 1, name, bookmarks: library.raw})}>{t.export} · {t.onlyCollection}</a>
     </>}
-    {backup && <button className="text-button" onClick={() => {
+    {backup && <button aria-label={t.backup} className="text-button export-file" onClick={() => {
       const a = document.createElement('a')
       const url = URL.createObjectURL(new Blob([JSON.stringify(backup)], {type:'application/json'}))
       a.href = url
       a.download = 'world-scale-library.json'
       a.click()
       setTimeout(() => URL.revokeObjectURL(url), 1000)
-    }}>{t.backup}</button>}
+    }}>{t.backup} · {t.allCollections}</button>}
     {readable && <label>{t.import} <input type="file" accept=".json,application/json" onChange={async e => {
       const input = e.target, source = input.files?.[0]
       input.value = ''
       if (!source) return
       setChoices({})
+      setReport('')
       try {
         if (source.size > 12_000_000) throw Error()
         setFile(parseImport(await source.text(), library.today))
       } catch { setFile(null) }
     }} /></label>}
+    {report && <p role="status">{t.restored} · {report}</p>}
     {file === null && <p role="alert">{t.invalid}</p>}
     {Array.isArray(file) && preview && <p role="status">{t.newCount} {preview.additions.length} · {t.duplicates} {preview.duplicates} · {t.unknown} {preview.unknown}
       <button className="text-button" disabled={!preview.additions.length || !readable} onClick={async () => {
@@ -407,11 +477,14 @@ function LibraryContents({ library, restore }: { library: Library; restore: (vie
       }}>{t.merge}</button></p>}
     {file && !Array.isArray(file) && <section>
       <strong>{t.newCount} · {t.collections}</strong>
-      {file.collections.filter(c => !collections.has(c.name)).map(c => <p key={c.name}>{label(c.name)} · {c.bookmarks.length}</p>)}
+      <p role="status">{summary}</p>
+      {!!totals.unknown && <p>{t.unknownKept}</p>}
+      {!!file.unavailable.length && <p role="alert">{t.staleViews} · {t.skipped} · {file.unavailable.join(', ')}</p>}
+      {file.collections.filter(c => !collections.has(c.name)).map(c => <p key={c.name}>{label(c.name)} · {countKeys(c.bookmarks, []).additions.length}</p>)}
       {file.views.filter(s => !library.titles.has(s.name)).map(s => <p key={s.name}>{t.view} · {s.name}</p>)}
       <p>{t.conflicts} · {conflicts.length}</p>
       {conflicts.map(([id, n]) => <label key={id}>{id.startsWith('v/') ? t.view : t.collectionName} · {n}
-        <select value={choices[id] ?? 'skip'} onChange={e => setChoices({...choices, [id]:e.target.value})}>
+        <select value={choice(id)} onChange={e => setChoices({...choices, [id]:e.target.value})}>
           <option value="skip">{t.skip}</option>
           {id.startsWith('c/') && <option value="merge">{t.merge}</option>}
           <option value="both">{t.both}</option>
@@ -419,14 +492,18 @@ function LibraryContents({ library, restore }: { library: Library; restore: (vie
       </label>)}
       {!backup && <p role="alert">{t.readError}</p>}
       <button className="text-button" disabled={!backup} onClick={async () => {
-        if (await library.restoreBackup(file, choices)) setFile(undefined)
+        if (await library.restoreBackup(file, choices)) { setReport(summary); setFile(undefined) }
       }}>{t.restoreAll}</button>
     </section>}
-    {!!library.unavailable.length && <p role="alert">{t.staleViews} · {library.unavailable.join(', ')}</p>}
-    {library.removed && <button className="text-button" onClick={library.undo}>{t.undo}</button>}
+    {!!library.unavailable.length && <details><summary>{t.staleViews} · {library.unavailable.length}</summary>
+      {library.unavailable.map(({name,index}) => <button key={index} className="row"
+        onClick={() => library.deleteView(name, index)}>{t.removeBookmark} · {name} ×</button>)}
+    </details>}
+    {library.removed.map(entry => <div key={entry.id}>{entry.name}
+      <button className="text-button" onClick={() => library.undo(entry)}>{t.undo}</button></div>)}
     {snapshots.map(s => <div key={s.name}>
       <button className="text-button" onClick={() => restore(s.view)}>{s.name}</button>
-      <button aria-label={t.removeBookmark + ' · ' + s.name} onClick={() => library.deleteView(s)}>×</button>
+      <button aria-label={t.removeBookmark + ' · ' + s.name} onClick={() => library.deleteView(s.name)}>×</button>
     </div>)}
   </>
 }

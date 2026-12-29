@@ -6,11 +6,11 @@ import { LY } from '../scale'
 export const levels = ['planets', 'oort', 'stars', 'galaxy', 'group', 'cluster', 'web'] as const
 export type Level = typeof levels[number]
 export const examples = ['milky-way','m31','m87','m104']
-export type Model = { level: Level; example?: string; cut?: boolean }
+export type Model = { level: Level; example?: string; cut?: boolean; labels?: boolean; camera?: Camera }
 type Dot = { p: Point; color: string; size: number; alpha: number }
 type Line = { path: Point[]; color: string }
 type Label = { p: Point; id: string; diameter?: number }
-export type Scene = { dots: Dot[]; lines: Line[]; labels: Label[] }
+export type Scene = { dots: Dot[]; lines: Line[]; labels: Label[]; members: Set<string> }
 export type Camera = { yaw: number; pitch: number; zoom: number }
 export const tau = 2 * Math.PI
 const rad = Math.PI / 180
@@ -61,7 +61,11 @@ export function sceneFor(level: Level, bodies: SolarObject[], cut = false, focus
   const pick = (palette: string[]) => palette[Math.floor(rnd() * palette.length)]
   const normal = () => (rnd() + rnd() + rnd() + rnd() - 2) * 1.73
   const dot = (p: Point, color: string, size: number, alpha: number) => dots.push({p,color,size,alpha})
-  const mark = (p: Point, id: string, diameter?: number) => labels.push({ p, id, diameter })
+  const members = new Set<string>()
+  const mark = (p: Point, id: string, diameter?: number) => {
+    members.add(id)
+    labels.push({ p, id, diameter })
+  }
   const zero: Point = [0,0,0]
   function circle(r: number, color: string, tilt = 0) {
     lines.push({ color, path: Array.from({length: 181}, (_,j) => {
@@ -115,6 +119,7 @@ export function sceneFor(level: Level, bodies: SolarObject[], cut = false, focus
         mark(orbitPoint(radius,el),body.id,size[body.id])
       }
       if (body.minor && body.au >= 2.1 && body.au < 3.35 && rnd() < .36) {
+        members.add(body.id)
         const [, , ,a,e,i, , , , , ,node,w,m] = body.minor
         dot(orbitPoint((a / 31) ** .425,[e,i,node + w + m,node + w,node]), pick(warm),rnd()*1.7+.5,rnd()*.46+.22)
       }
@@ -146,6 +151,7 @@ export function sceneFor(level: Level, bodies: SolarObject[], cut = false, focus
     mark(skyPoint(217.44,-62.68,.17),'proxima',12)
     for (const b of bodies) {
       if (!b.star || b.au > LY * 25) continue
+      members.add(b.id)
       const p = skyPoint(b.star[3], b.star[4], b.au / LY / 25)
       const size = Math.max(4, 16 - b.star[6])
       dot(p,tint(b),size*2,.68)
@@ -157,6 +163,7 @@ export function sceneFor(level: Level, bodies: SolarObject[], cut = false, focus
     }
     for (let i=1;i<=5;i++) circle(.2*i,'#8dcff337')
   } else if (level === 'galaxy') {
+    members.add(focus?.id ?? 'milky-way')
     const code = focus?.deep?.[10] ?? ''
     galaxy(zero,1,0,0,19500,focus ? morphology(code) : 'barred')
     if (!focus) {
@@ -230,5 +237,5 @@ export function sceneFor(level: Level, bodies: SolarObject[], cut = false, focus
     mark([-.43,-.46,.17],'sloan-wall')
     mark([.6,-.41,.2],'laniakea')
   }
-  return {dots,lines,labels}
+  return {dots,lines,labels,members}
 }

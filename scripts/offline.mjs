@@ -1,4 +1,4 @@
-import { readdir, readFile, writeFile } from 'node:fs/promises'
+import { readdir, readFile, writeFile, stat } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 
 const notices = await Promise.all(['react', 'react-dom', 'scheduler', 'lucide-react', '@fontsource-variable/onest'].map(async name =>
@@ -36,8 +36,9 @@ const cache = 'scale-' + version.update(script).digest('hex').slice(0, 16)
 const mapAssets = files.filter(f => /^\/assets\/RegionMap-.*\.(js|css)$/.test(f))
 if (mapAssets.length !== 2) throw Error('Expected separate map JS and CSS assets')
 const html = await readFile('dist/index.html', 'utf8')
+const estimated = (await Promise.all(files.map(f => stat('dist'+f)))).reduce((n,f) => n + f.size, 0)
 await writeFile('dist/index.html', html.replace('</head>',
-  '<meta name="build" content="' + cache + '"><meta name="map-assets" content="' + mapAssets.join(' ') + '"></head>'))
+  '<meta name="offline-size" content="' + estimated + '"><meta name="build" content="' + cache + '"><meta name="map-assets" content="' + mapAssets.join(' ') + '"></head>'))
 const hashes = {}
 let bytes = 0
 for (const file of files) {

@@ -1,3 +1,4 @@
+import { install } from './install'
 import { test, expect, type Page } from '@playwright/test'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
@@ -185,7 +186,7 @@ test('bookmarked view, share link, orbit comparison and tours', async ({page,con
   await expect(client.locator('.detail h2')).toHaveText('Ганимед')
   await expect(client.locator('.facts a').first()).toHaveAttribute('href',/joviansatfact/)
   await client.close()
-  await page.waitForFunction(() => !!navigator.serviceWorker.controller)
+  await install(page)
   await context.setOffline(true)
   await page.keyboard.press('/')
   await page.locator('.tours button').first().click()

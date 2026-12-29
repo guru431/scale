@@ -58,7 +58,7 @@ export function Toolbar({ view, domain, change, reset, showFilters, showList, sh
       <div className="zoom">
         <IconButton label={t.zoomOut} action={() => change(zoom(view, domain, 2))} disabled={view.span >= domain.max - domain.min}><Minus /></IconButton>
         <button className="step-label" title={t.tickSpacing} onClick={showScale}>{scaleLabel} <ChevronDown /></button>
-        <IconButton label={t.zoomIn} action={() => change(zoom(view, domain, 0.5))} disabled={view.span <= domain.minSpan}><Plus /></IconButton>
+        <IconButton label={t.zoomIn} action={() => change(zoom(view, domain, 0.5))} disabled={zoom(view, domain, .5).span >= view.span}><Plus /></IconButton>
       </div>
       <IconButton label={t.resetView} action={reset} className="reset"><RotateCcw /></IconButton>
     </div>
@@ -67,7 +67,17 @@ export function Toolbar({ view, domain, change, reset, showFilters, showList, sh
 
 export function Ruler({ view, divisions, change }: { view: Frame; divisions: Ticks; change: (view: View) => void }) {
   const marker = position(view.focus, view)
+  const labels = new Set<number>()
   let last = 0
+  for (const tick of divisions.ticks) {
+    if (!tick.label) continue
+    const x = position(tick.at, view)
+    const half = (tick.label.length * (window.innerWidth < 700 ? 4 : 5) + 6) / window.innerWidth
+    if (x > last + half && x < 1 - half && Math.abs(x - marker) > half) {
+      labels.add(tick.at)
+      last = x + half
+    }
+  }
   return <div className="ruler" onClick={e => {
     const rect = e.currentTarget.getBoundingClientRect()
     change({ span: view.span, focus: view.start + view.span * (e.clientX - rect.left) / rect.width })
@@ -75,13 +85,13 @@ export function Ruler({ view, divisions, change }: { view: Frame; divisions: Tic
     <span className="axis-unit">{divisions.unit}</span>
     {divisions.ticks.map(tick => {
       const x = position(tick.at, view)
-      const half = ((tick.label?.length || 0) * 5 + 6) / window.innerWidth
-      const label = x > last + half && x < 1 - half && Math.abs(x - marker) > half && tick.label
-      if (label) last = x + half
+      const label = labels.has(tick.at) && tick.label
       return <div key={tick.at} className={'tick ' + (tick.label ? 'major' : tick.middle ? 'middle' : '')} style={{ left: x * 100 + '%' }}>
         {label && <span>{label}</span>}
       </div>
     })}
+    {!labels.size && divisions.edges.map((label,i) => <div key={'edge'+i} className="tick major edge-label"
+      style={{ left: i ? 'calc(100% - 1px)' : 0 }}><span style={{transform: i ? 'translateX(calc(-100% - 5px))' : 'translateX(5px)'}}>{label}</span></div>)}
     <div className="cursor" style={{ left: marker * 100 + '%' }} />
   </div>
 }
@@ -112,7 +122,7 @@ export function Overview({ period, periods, view, domain: full, change, onStart,
   const max = Math.max(1, ...counts)
   const points = useMemo(() => items.filter(e => intersects(e, domain.min, domain.max, mode === 'period')).map(item => ({
     item, at: clamp(item.year ? -(item.age + item.endAge!) / 2 : -item.age, domain.min, domain.max),
-  })), [items, mode, domain.min, domain.max])
+  })).sort((a,b) => a.at - b.at), [items, mode, domain.min, domain.max])
   const index = target ? points.findIndex(p => keyFor(p.item) === target) : -1
   let before = index - 1
   if (index < 0) {

@@ -9,6 +9,7 @@ export interface HistoryEvent {
   age: number
   endAge?: number
   uncertain?: boolean
+  datingSource?: string
   era?: 'BCE'
   approximate?: boolean
   year?: number

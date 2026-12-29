@@ -188,7 +188,7 @@
 .region-map-detail > div { flex: 1; min-width: 0 }
 .region-map-detail button { white-space: normal; min-width: 0; overflow-wrap: anywhere }
 .region-map-detail .text-button { max-width: 76px }
-.region-map-point > span { white-space: nowrap; padding-inline: 2px }
+.region-map-point > span { white-space: nowrap; padding-inline: 4px; min-width: max(22px, 100%); width: max-content; flex-shrink: 0; border-radius: 14px }
 .crosshair { pointer-events: none; position: absolute; transform: translate(-50%,-50%); font-size: 26px; z-index: 3; color: white; text-shadow: 1px 1px 3px black }
 
 .region-map-detail { position: static; max-width: 100%; margin-top: 8px }

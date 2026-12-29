@@ -1,4 +1,6 @@
-import { catalogs, keyFor, type Item } from './catalog'
+import { catalogs, hasSatellites, keyFor, type Item } from './catalog'
+import { families } from './data/particles'
+import { elements } from './data/elements'
 import { namedBands } from './bands'
 import { humanPeriods } from './data/humanity'
 import type { Language } from './language'
@@ -6,10 +8,65 @@ import { periodDates } from './scale'
 import { skyNames, wikiTitles } from './data/spaceWiki'
 
 export type Band = { title: string; short: string; start: number; end: number; humanity?: boolean; image?: string; dates?: string }
-export type Hit = { item?: Item; band?: Band; rank: number; extra?: string; title: string; key: string }
+export type Table = { type: 'periodicTable' | 'particleTable'; symbol?: string }
+export type Hit = { item?: Item; band?: Band; table?: Table; system?: string; rank: number; extra?: string; title: string; key: string }
+
+const constellation: Record<string,string> = {
+  And:'Андромеда', Ant:'Насос', Aps:'Райская Птица', Aqr:'Водолей', Aql:'Орёл', Ara:'Жертвенник', Ari:'Овен', Aur:'Возничий',
+  Boo:'Волопас', Cae:'Резец', Cam:'Жираф', Cnc:'Рак', CVn:'Гончие Псы', CMa:'Большой Пёс', CMi:'Малый Пёс', Cap:'Козерог',
+  Car:'Киль', Cas:'Кассиопея', Cen:'Центавр', Cep:'Цефей', Cet:'Кит', Cha:'Хамелеон', Cir:'Циркуль', Col:'Голубь', Com:'Волосы Вероники',
+  CrA:'Южная Корона', CrB:'Северная Корона', Crv:'Ворон', Crt:'Чаша', Cru:'Южный Крест', Cyg:'Лебедь', Del:'Дельфин', Dor:'Золотая Рыба',
+  Dra:'Дракон', Equ:'Малый Конь', Eri:'Эридан', For:'Печь', Gem:'Близнецы', Gru:'Журавль', Her:'Геркулес', Hor:'Часы', Hya:'Гидра',
+  Hyi:'Южная Гидра', Ind:'Индеец', Lac:'Ящерица', Leo:'Лев', LMi:'Малый Лев', Lep:'Заяц', Lib:'Весы', Lup:'Волк', Lyn:'Рысь', Lyr:'Лира',
+  Men:'Столовая Гора', Mic:'Микроскоп', Mon:'Единорог', Mus:'Муха', Nor:'Наугольник', Oct:'Октант', Oph:'Змееносец', Ori:'Орион',
+  Pav:'Павлин', Peg:'Пегас', Per:'Персей', Phe:'Феникс', Pic:'Живописец', Psc:'Рыбы', PsA:'Южная Рыба', Pup:'Корма', Pyx:'Компас',
+  Ret:'Сетка', Sge:'Стрела', Sgr:'Стрелец', Sco:'Скорпион', Scl:'Скульптор', Sct:'Щит', Ser:'Змея', Sex:'Секстант', Tau:'Телец',
+  Tel:'Телескоп', Tri:'Треугольник', TrA:'Южный Треугольник', Tuc:'Тукан', UMa:'Большая Медведица', UMi:'Малая Медведица',
+  Vel:'Паруса', Vir:'Дева', Vol:'Летучая Рыба', Vul:'Лисичка',
+}
+const genitive: Record<string,string> = {earth:'Земли', mars:'Марса', jupiter:'Юпитера', saturn:'Сатурна', uranus:'Урана',
+  neptune:'Нептуна', pluto:'Плутона', haumea:'Хаумеа', eris:'Эриды', makemake:'Макемаке', didymos:'Дидима'}
+
+export function tableHits(value: string, lang: Language): Hit[] {
+  const q = simplify(value)
+  if (!q) return []
+  const { t } = catalogs[lang]
+  const hits: Hit[] = []
+  for (const e of elements) {
+    const n = Math.min(rank(e.ru,q),rank(e.en,q))
+    if (n <= 1 || simplify(e.symbol) === q || String(e.z) === q)
+      hits.push({key:'element/'+e.symbol, title:e.symbol+' · '+e[lang], rank:n === 1 && simplify(e.symbol) !== q ? 2 : 0,
+        extra:t.periodicTable+' · '+e.z, table:{type:'periodicTable', symbol:e.symbol}})
+  }
+  for (const f of families) for (const [symbol,,ru,en] of f.particles) {
+    if ([ru,en,symbol].some(s => simplify(s) === q)) hits.push({key:'particle/'+symbol, rank:0,
+      title:symbol+' · '+(lang==='ru'?ru:en), extra:t.particleTable, table:{type:'particleTable',symbol}})
+  }
+  return hits
+}
+
+const months = ['января january jan','февраля february feb','марта march mar','апреля april apr','мая may',
+  'июня june jun','июля july jul','августа august aug','сентября september sep sept','октября october oct',
+  'ноября november nov','декабря december dec'].map(x => x.split(' '))
+
+export function queryDate(value: string) {
+  const raw = value.trim().toLowerCase().replace(/,| г\.?$/g,'').replace(/\s+/g,' ')
+  const iso = /^(\d{4})-(\d\d)-(\d\d)$/.exec(raw)
+  const day = /^(\d{1,2})[. ](\d{1,2}|[a-zа-я]+)\.?[. ](\d{4})$/.exec(raw)
+  const month = /^([a-z]+)\.? (\d{1,2}) (\d{4})$/.exec(raw)
+  if (!iso && !day && !month) return
+  const m = iso?.[2] ?? day?.[2] ?? month![1]
+  const d = iso?.[3] ?? day?.[1] ?? month![2]
+  const y = iso?.[1] ?? day?.[3] ?? month![3]
+  const num = Number(m) || months.findIndex(row => row.includes(m)) + 1
+  const date = y + '-' + String(num).padStart(2,'0') + '-' + d.padStart(2,'0')
+  if (Number(y) && Number.isFinite(Date.parse(date)) && new Date(date).toISOString().startsWith(date)) return date
+}
 
 export const simplify = (s: string) => s.toLowerCase().replaceAll('ё', 'е')
   .normalize('NFD').replace(/([a-z])\p{M}+/gu, '$1').normalize('NFC').replace(/[ʻ‘’']/g, '').trim()
+  .replace(/[₀-₉]/g, c => String(c.charCodeAt(0) - 8320)).replace(/(^|[^\p{L}])[мm]\s*(?=\d)/gu, '$1m')
+  .replace(/[\p{Pd} \t]+/gu,' ')
   .replace(/s\s*\/\s*(\d{4})\s*([a-z])\s*(\d+)/g, 's/$1 $2 $3')
 
 function rank(name: string, query: string) {
@@ -39,13 +96,19 @@ function index(item: Item, lang: Language) {
   if ('kind' in item) {
     const { star, deep, minor } = item
     const con = star?.[2] ?? deep?.[4]
-    if (con) values.push(...skyNames[con])
+    if (con) values.push(...skyNames[con], constellation[con])
     if (star) values.push(star[0] > 0 && 'HIP ' + star[0], star[12] && 'HD ' + star[12], star[13] && 'HR ' + star[13], star[8], star[14])
     if (deep) values.push(deep[0], deep[0].replace(' ', ''), deep[1] && 'M' + deep[1], deep[1] && 'M ' + deep[1])
     if (minor) values.push(minor[1], minor[2])
     if (wikiTitles[item.id]) values.push(...wikiTitles[item.id])
   }
-  const fields = [...values, item.id].filter(Boolean).join('\n')
+  if (e && item.action === 'birth') {
+    const [surname, given] = item.wiki[0].split(', ')
+    if (given) values.push(given.split(' ')[0] + ' ' + surname)
+    const name = item.wiki[1].split(' ')
+    if (name.length > 2) values.push(name[0] + ' ' + name.at(-1))
+  }
+  const fields = [...values, !/^Q\d+$/.test(item.id) && item.id].filter(Boolean).join('\n')
   const entry = { local: simplify(item.title), foreign: simplify(alias), alias, fields,
     terms: simplify(fields), description: 'kind' in item && (item.star || item.minor) ? '' : simplify(item.description ?? '') }
   cache[lang].set(item, entry)
@@ -82,6 +145,11 @@ export function search(items: Item[], value: string, lang: Language, includeBand
   const { t } = catalogs[lang]
   const other = catalogs[lang === 'ru' ? 'en' : 'ru']
   const rows: Hit[] = []
+  const date = queryDate(value)
+  const year = /^\d{4}$/.test(query) ? Number(query) : undefined
+  const qid = /^q\d+$/.test(query)
+  const numeral = / [ivxlcdm]+$/.test(query)
+  const moons = /^(спутники |луны |moons of |satellites of )| moons$/.test(query)
   if ((includeBands || humanToday !== undefined) && query) {
     const bands = (code: Language) => [
       ...(includeBands ? [...catalogs[code].periods, ...namedBands(code)] : []),
@@ -99,7 +167,51 @@ export function search(items: Item[], value: string, lang: Language, includeBand
   }
   for (const item of items) {
     if (!query) { rows.push({ title: item.title, key: keyFor(item), item, rank: 1 }); continue }
+    if (qid) {
+      if (item.id.toLowerCase() === query) rows.push({title:item.title,key:keyFor(item),item,rank:0})
+      continue
+    }
+    if (date) {
+      if (!('age' in item)) continue
+      const exact = item.date && item.date <= date && (item.endDate ?? item.date) >= date
+      const coarse = !item.era && item.year === Number(date.slice(0,4)) && (!item.month || item.month === Number(date.slice(5,7)))
+      if (exact || coarse) rows.push({ title:item.title, key:keyFor(item), item, rank:coarse ? 3 : item.date === date ? 0 : 1,
+        extra:coarse ? t.possibleDates : item.date !== date ? t.ongoing : t.exactDays })
+      continue
+    }
+    if (year && 'age' in item && !item.era && (item.year === year || item.endYear === year ||
+      item.date?.startsWith(query) || item.endDate?.startsWith(query))) {
+      rows.push({title:item.title,key:keyFor(item),item,rank:0})
+      continue
+    }
+    if (year && 'age' in item && item.date && item.endDate && item.date < query && item.endDate > query) {
+      rows.push({title:item.title,key:keyFor(item),item,rank:0,extra:t.ongoing})
+      continue
+    }
+    if (moons && 'kind' in item && hasSatellites.has(item.id)) {
+      const name = catalogs.en.byId.get(item.id)!.title
+      const parent = genitive[item.id] ?? catalogs.ru.byId.get(item.id)!.title
+      if (['спутники '+parent,'луны '+parent,'moons of '+name,'satellites of '+name,name+' moons',name+'’s moons'].some(s => simplify(s) === query)) {
+        const n = catalogs[lang].satellites(item.id).filter(b => b.kind === 'moon').length
+        rows.push({key:'system/'+item.id, system:item.id, title:lang === 'ru' ? 'Спутники '+parent : 'Moons of '+name,
+          rank:0.5, extra:t.moon+' · '+n+' · '+t.openSystem})
+      }
+    }
     const entry = index(item, lang)
+    if (item.id === 'galileo' && ['спутники юпитера','jupiters moons'].includes(query)) {
+      rows.push({title:item.title,key:keyFor(item),item,rank:0})
+      continue
+    }
+    if (numeral && ![entry.local,entry.foreign].some(s => s === query || s.startsWith(query+' '))) continue
+    if (numeral && ![entry.local,entry.foreign].includes(query)) {
+      rows.push({title:item.title,key:keyFor(item),item,rank:2,extra:t.similarName})
+      continue
+    }
+    if ((item.id === 'm31' && ['андромеда','андромеды','andromeda','м31','m31'].includes(query) ||
+      item.id === 'water' && 'chapter' in item && query === 'h2o') && !('age' in item)) {
+      rows.push({title:item.title,key:keyFor(item),item,rank:-1})
+      continue
+    }
     const local = score(entry.local, query), foreign = score(entry.foreign, query)
     let order = Math.min(local, foreign)
     let extra = foreign < local ? entry.alias : undefined
@@ -110,7 +222,7 @@ export function search(items: Item[], value: string, lang: Language, includeBand
       order = field ? 3 : 4
       extra = t.mention + ' · ' + (field || ((pos > 32 ? '…' : '') + item.description!.slice(Math.max(0, pos - 32), pos + query.length + 36) + '…'))
     } else if (order === 0) extra = [t.match, extra].filter(Boolean).join(' · ')
-    rows.push({ title: item.title, key: keyFor(item), item, rank: order, extra })
+    rows.push({ title: item.title, key: keyFor(item), item, rank: year && 'age' in item ? order + 2 : order, extra })
   }
   return query ? rows.sort((a, b) => a.rank - b.rank) : rows
 }

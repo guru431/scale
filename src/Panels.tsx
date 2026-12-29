@@ -8,16 +8,16 @@ import { MA, ORIGIN, chart, periodFor, type Period } from './data/periods'
 import { DAY_MS, YEAR, eventTime, number, periodDates, years, absoluteTime, focusDate, frame, intersects, ruler, wholeSystem, type Domain, type Frame, type View } from './scale'
 import type { HistoryCategory, HistoryEvent } from './data/history'
 import { expandTopics, packTopics, parentOf, sections, humanTopic, inHumanity, type Topic } from './topics'
-import { search, type Hit, type Band } from './search'
+import { queryDate, search, tableHits, type Table, type Hit, type Band } from './search'
 import { Artwork, EventImage, ThumbnailLabel } from './Artwork'
 import { chapters } from './data/micro'
 import { Reading, WikiLinks } from './Reading'
-import { OfflinePanel, type useOffline } from './offline'
+import { OfflinePanel, useConnection, type useOffline } from './offline'
 import { photos } from './data/photos'
 import { spaceWiki } from './data/spaceWiki'
 import { hubble, hyg, openNGC } from './data/universe'
 import { SpaceFacts } from './SpaceFacts'
-import { distanceUnit, unitName } from './scale'
+import { distanceUnit, unitName, yearView, LY } from './scale'
 
 export function Modal({ label, close, children, variant = '' }: { label: string; close: () => void; children: ReactNode; variant?: string }) {
   const { t } = useLocale()
@@ -38,8 +38,9 @@ export function Modal({ label, close, children, variant = '' }: { label: string;
   </dialog>
 }
 
-export function Filters({ history, options, active, apply, counts }: {
+export function Filters({ history, options, active, apply, counts, timeline, focus, jump }: {
   history: boolean
+  timeline?: HistoryEvent[]; focus: number; jump: (event: HistoryEvent, values: string[]) => void
   options: Record<string, { title: string; color: string }>; counts: Record<string, number>; active: string[]; apply: (next: string[]) => void
 }) {
   const { t, lang } = useLocale()
@@ -56,6 +57,14 @@ export function Filters({ history, options, active, apply, counts }: {
     events ? (plural === 'one' ? 'событие' : plural === 'few' ? 'события' : 'событий') :
       (plural === 'one' ? 'объект' : plural === 'few' ? 'объекта' : 'объектов')
   const alternative = names.find(k => counts[k])
+  const coverage = useMemo(() => {
+    if (!timeline || values.length !== 1) return
+    const rows = timeline.filter(e => (history ? e.topic : humanTopic(e)) === values[0])
+    if (!rows.length) return
+    const target = rows.reduce((a,b) => Math.abs(b.age+focus)<Math.abs(a.age+focus) ? b : a)
+    return {start:rows[0],end:rows.at(-1)!,target}
+  }, [values, timeline, history, focus])
+  const selection = history ? packTopics(values) : values
   function option(id: string, title: string, keys: readonly string[], color: string, parent = false) {
     const checked = keys.every(k => values.includes(k))
     const partial = !checked && keys.some(k => values.includes(k))
@@ -97,8 +106,13 @@ export function Filters({ history, options, active, apply, counts }: {
     {!total && <p>{alternative ? t.show + ' · ' + options[alternative].title : t.noItems}</p>}
     <p>{t.legend}</p>
     <div className="panel-actions">
+      {coverage && <section className="coverage">
+        <strong>{t[values[0] as Topic]}</strong>
+        <small>{eventTime(coverage.start,lang)} – {eventTime(coverage.end,lang)}</small>
+        <button className="text-button" onClick={() => jump(coverage.target,selection)}>{t.nearest} · {coverage.target.title}</button>
+      </section>}
       <button className="text-button" onClick={() => set(leaves)}>{t.reset}</button>
-      <button className="primary" onClick={() => apply(history ? packTopics(values) : values)} disabled={!values.length} aria-description={t.apply}>{t.show} {total} {noun}</button>
+      <button className="primary" onClick={() => apply(selection)} disabled={!values.length} aria-description={t.apply}>{t.show} {total} {noun}</button>
     </div>
   </div>
 }
@@ -126,17 +140,64 @@ export function Result({ item, select, context, extra }: {
   </button>
 }
 
-export function Results({ items, select, title, mode, jump, context, system, current, shown, children, tour, filter, returning, humanity, today }: {
+function useEventOrder(items: HistoryEvent[], today: number, clock?: Frame) {
+  const { t } = useLocale()
+  const [sort, order] = useState('default')
+  const [year, setYear] = useState('')
+  const [exact, onlyExact] = useState(false)
+  const date = Number(year)
+  const narrow = clock && clock.span < 1
+  const uncertain = (e: HistoryEvent) => !!(e.year || e.uncertain || e.approximate || !e.date && e.age > 0 && !e.endAge)
+  const possible = narrow ? items.filter(uncertain).length : 0
+  const ongoing = narrow ? items.filter(e => !uncertain(e) && -e.age < clock.start).length : 0
+  const ordered = useMemo(() => {
+    let rows = exact && narrow ? items.filter(e => !uncertain(e)) : items
+    if (date && Number.isInteger(date) && Math.abs(date) <= 9999) {
+      const {focus,span} = yearView(Math.abs(date),date < 0,today)
+      rows = rows.filter(e => intersects(e,focus-span/2,focus+span/2))
+    }
+    if (sort === 'new') return rows.slice().sort((a,b) => a.age-b.age)
+    if (clock && sort === 'near') {
+      const gap = (e: HistoryEvent) => Math.max(0, -e.age-clock.focus, clock.focus+(e.endAge ?? e.age))
+      return rows.slice().sort((a,b) => gap(a)-gap(b))
+    }
+    return rows
+  }, [items,sort,date,today,exact,narrow,clock?.focus])
+  const controls = clock && items.length > 0 && <div className="event-order">
+    {items.length > 10 && <>
+      <select aria-label={t.orderBy} value={sort} onChange={e => order(e.target.value)}>
+        <option value="default">{narrow ? t.exactDays : t.oldestFirst}</option>
+        <option value="new">{t.newestFirst}</option>
+        <option value="near">{t.nearPointer}</option>
+      </select>
+      <input type="number" min="-9999" max={new Date(today).getUTCFullYear()} placeholder={t.yearInput}
+        aria-label={t.calendarYear} value={year} onChange={e => setYear(e.target.value)} />
+    </>}
+    {narrow && <small>{t.exactDays} · {items.length-possible-ongoing} · {t.ongoing} · {ongoing}
+      {!!possible && <label><input type="checkbox" checked={!exact} onChange={e => onlyExact(!e.target.checked)} />{t.possibleDates} · {possible}</label>}</small>}
+  </div>
+  return {ordered, controls}
+}
+
+function comparisonHint(item: Item) {
+  return 'kind' in item ? 'compareSpace' : 'age' in item ? 'compareDates' : 'compareCell'
+}
+
+export function Results({ items, select, title, mode, jump, context, system, current, shown, children, tour, filter, returning, humanity, today, clock, openTable, openSystem, wholeList, goDate, first }: {
   items: Item[]; select: (item: Item, order: string[], scope?: Timeline) => void; returning?: string; title: string; mode: 'search' | 'list' | 'saved'; jump: (period: Band) => void
   humanity: boolean; today: number
+  clock?: Frame; first?: Item; openTable: (table: Table) => void; openSystem: (id: string, list?: boolean) => void; wholeList: boolean
+  goDate: (day: number, key: Timeline) => void
   context?: Context; system?: Item[]; current: Item[]; shown?: number; children?: ReactNode; tour: (index: number) => void
   filter: (key?: string) => void
 }) {
   const { lang, t, kinds, categories, humanFilters } = useLocale()
   const terms = lang === 'ru' ? ['Пангея', 'Люси', 'Пирамиды', 'Юпитер', 'Оорта', 'ДНК'] : ['Pangaea', 'Lucy', 'Pyramids', 'Jupiter', 'Oort', 'DNA']
   const [value, set] = useState('')
-  const [scope, setScope] = useState('everywhere')
+  const [scope, setScope] = useState(system && wholeList ? 'inSystem' : 'everywhere')
   const [count, setCount] = useState(50)
+  const {ordered,controls} = useEventOrder(items as HistoryEvent[],today,clock)
+  const queryDay = queryDate(value)
   const input = useRef<HTMLInputElement>(null)
   const previous = useRef<string>(undefined)
   const focusRow = useRef<number>(undefined)
@@ -144,37 +205,46 @@ export function Results({ items, select, title, mode, jump, context, system, cur
   useLayoutEffect(() => {
     rows.current!.scrollTop = 0
     setCount(50)
-  }, [value, scope])
+  }, [value, scope, clock && ordered])
   const source = useMemo(() => scope === 'window' ? current : scope === 'inSystem' ? system! :
-    scope === 'everywhere' ? items : items.filter(item => 'chapter' in item ? scope === 'micro' : 'age' in item ?
+    scope === 'everywhere' ? clock ? ordered : items : items.filter(item => 'chapter' in item ? scope === 'micro' : 'age' in item ?
       scope === 'history' ? !item.humanOnly : scope === 'humanity' && inHumanity(item) : scope === 'distances'),
-  [scope, items, current, system])
-  const found = useMemo(() => search(source, value, lang, mode === 'search' && ['history', 'everywhere'].includes(scope),
-    mode === 'search' && ['humanity', 'everywhere'].includes(scope) ? today : undefined),
-    [source, value, lang, mode, scope, today])
+  [scope, items, current, system, ordered, !!clock])
+  const found = useMemo(() => {
+    const hits = search(source, value, lang, mode === 'search' && ['history', 'everywhere'].includes(scope),
+      mode === 'search' && ['humanity', 'everywhere'].includes(scope) ? today : undefined)
+    if (mode === 'search' && ['everywhere','micro'].includes(scope) && !first) {
+      const cells = tableHits(value, lang)
+      if (cells.length) return [...cells,...hits].sort((a,b) => a.rank-b.rank)
+    }
+    return hits
+  }, [source, value, lang, mode, scope, today, first])
+  const start = Math.max(0,count-100)
   useLayoutEffect(() => {
     const id = previous.current
     previous.current = returning
     if (returning) return
     const index = id ? found.findIndex(hit => hit.key === id) : focusRow.current
     if (index == null || index < 0) return
-    if (index >= count) {
+    if (index >= count || index < start) {
       focusRow.current = index
-      setCount(index + 1)
+      setCount(Math.ceil((index+1)/50)*50)
       return
     }
     focusRow.current = undefined
-    const row = rows.current?.querySelectorAll<HTMLButtonElement>('.result')[index]
+    const row = rows.current?.querySelectorAll<HTMLButtonElement>('.result')[index-start]
     row?.focus({preventScroll: true})
     row?.scrollIntoView({block: 'nearest'})
   }, [returning, count])
   const openRow = (item: Item) => select(item, found.flatMap(hit => hit.item ? [hit.key] : []),
     scope === 'humanity' || scope === 'history' ? scope : undefined)
-  const choose = (hit: Hit) => hit.item ? openRow(hit.item) : jump(hit.band!)
+  const choose = (hit: Hit) => hit.item ? openRow(hit.item) : hit.table ? openTable(hit.table) :
+    hit.system ? openSystem(hit.system) : jump(hit.band!)
   const groups = useMemo(() => new Set<string>(mode === 'list' ? source.map(i => 'chapter' in i ? i.chapter : 'age' in i ? humanity ? humanTopic(i) : i.category : i.kind) : []), [source, mode, humanity])
   const themes = Object.entries(humanity ? humanFilters : {...kinds, ...categories}).filter(([key]) => groups.has(key))
   return <div className="pad catalog">
     <h2>{title}</h2>
+    {first && <small>{first.title} · {t[comparisonHint(first)]} {t.compareText}</small>}
     {children}
     {(mode === 'search' || items.length > 10 || system || value) && <label className="search-field">
       <Search /><input ref={input} type="search" aria-label={mode === 'search' ? t.search + ' · ' + t.brand : t.findInList + ' · ' + title}
@@ -182,7 +252,7 @@ export function Results({ items, select, title, mode, jump, context, system, cur
         onChange={e => set(e.target.value)} onKeyDown={e => {
           if (e.key !== 'Enter' || e.nativeEvent.isComposing) return
           e.preventDefault()
-          if (found[0]) choose(found[0])
+          if (found[0] && found[0].extra !== t.similarName) choose(found[0])
         }} />
     </label>}
     {(mode === 'search' || system) && <div className="quick" role="group" aria-label={t.scope}>
@@ -193,9 +263,13 @@ export function Results({ items, select, title, mode, jump, context, system, cur
     {mode === 'search' && !value && <div className="quick">
       {terms.map(term => <button key={term} onClick={() => { set(term); input.current?.focus() }}>{term}</button>)}
     </div>}
+    {controls}
+    {mode === 'search' && queryDay && Date.parse(queryDay)<=today && ['everywhere','history','humanity'].includes(scope) &&
+      <button className="text-button" onClick={() => goDate(Date.parse(queryDay),scope === 'humanity' || scope === 'everywhere' && humanity ? 'humanity':'history')}>
+        {t.toDate} · {queryDay} · {t.possibleDates} {found.filter(x=>x.rank===3).length}</button>}
     {mode === 'search' && <small role="status">{t.total} · {found.length}{!found.length && ' · ' + t.noResults}</small>}
     {mode === 'list' && <details className="legend">
-      <summary>{shown != null && !value && scope !== 'inSystem' ? t.showing + ' ' + shown + ' ' + t.of : t.total} {found.length}</summary>
+      <summary>{shown != null && !value && ordered.length===items.length && scope !== 'inSystem' ? t.showing + ' ' + shown + ' ' + t.of : t.total} {found.length}</summary>
       <p>{t.legend}</p>
       <div className="quick">{themes.map(([k, theme]) => <button key={k} style={{color: theme.color}} onClick={() => filter(k)}>{t.only} · {theme.title}</button>)}
         <button onClick={() => filter()}>{t.clearFilters}</button></div>
@@ -206,10 +280,19 @@ export function Results({ items, select, title, mode, jump, context, system, cur
         <button onClick={() => tour(0)}>{lang === 'ru' ? 'Галилей → луны Юпитера → JUICE' : 'Galileo → Jupiter’s moons → JUICE'}</button>
         <button onClick={() => tour(1)}>{lang === 'ru' ? '«Вояджер-1» → гелиопауза → аппарат' : 'Voyager 1 → heliopause → spacecraft'}</button>
       </div>}
-      {found.slice(0, count).map(hit => hit.item ?
-        <Result key={hit.key} item={hit.item} select={openRow} context={mode === 'list' || scope === 'window' ? context : undefined} extra={hit.extra} /> :
-        <button className="result" key={hit.key} onClick={() => choose(hit)}>
-          <img className="thumb" src={'/scenes/' + (hit.band!.image ?? periodFor(hit.band!.start).image) + '.webp'} alt="" />
+      {start>0 && <button className="text-button" onClick={() => { focusRow.current = start-1; setCount(count-50) }}>← {t.previousResult} · {start}</button>}
+      {found.slice(start, count).map(hit => hit.item ?
+        <Result key={hit.key} item={hit.item} select={openRow} context={mode === 'list' || scope === 'window' ? context : undefined}
+          extra={hit.extra ?? (clock && 'age' in hit.item ? hit.item.year || hit.item.uncertain ? clock.span < 1 ? t.possibleDates : undefined :
+            -hit.item.age < clock.start && hit.item.endAge !== undefined ? t.ongoing : undefined : undefined)} /> :
+        hit.system ? <div key={hit.key} className="system-match">
+          <button className="result" onClick={() => choose(hit)}>
+            <Orbit /><span><b>{hit.title}</b><small>{hit.extra}</small></span><ChevronRight />
+          </button>
+          <button className="text-button" onClick={() => openSystem(hit.system!,true)}>{t.asList}</button>
+        </div> : <button className="result" key={hit.key} onClick={() => choose(hit)}>
+          {hit.band ? <img className="thumb" src={'/scenes/' + (hit.band.image ?? periodFor(hit.band.start).image) + '.webp'} alt="" /> :
+            <span className="thumb body-thumb">{hit.table?.symbol}</span>}
           <span><b>{hit.title}</b><small>{hit.extra}</small></span><ChevronRight />
         </button>)}
       {found.length > count && <button className="text-button more" onClick={() => { focusRow.current = count; setCount(count + 50) }}>{t.more} · {found.length - count}</button>}
@@ -234,10 +317,16 @@ export function PeriodList({ current, jump, bands, periods }: { current: Period;
   </div>
 }
 
-export function PeriodInfo({ period, history, select }: { period: Period; history: HistoryEvent[]; select: (item: Item) => void }) {
+export function PeriodInfo({ period, history, filtered, clock, today, select }: {
+  period: Period; history: HistoryEvent[]; filtered: HistoryEvent[]; clock: Frame; today: number; select: (item: Item) => void
+}) {
   const { t, lang } = useLocale()
-  const [count, setCount] = useState(50)
-  const items = history.filter(e => intersects(e, -period.start, -period.end, true))
+  const [start, setStart] = useState(0)
+  const [mine, setMine] = useState(false)
+  const all = useMemo(() => history.filter(e => intersects(e, -period.start, -period.end, true)), [history,period])
+  const active = useMemo(() => filtered.filter(e => intersects(e, -period.start, -period.end, true)), [filtered,period])
+  const {ordered:items, controls} = useEventOrder(mine ? active : all,today,{...clock,span:period.start-period.end})
+  useLayoutEffect(() => setStart(0),[items])
   return <>
     <img className="scene-top" alt="" src={'/scenes/' + period.image + '.webp'} />
     <div className="pad detail">
@@ -247,10 +336,25 @@ export function PeriodInfo({ period, history, select }: { period: Period; histor
       <p>{period.story}</p>
       {period.humanity ? <small>{t.humanHelp}</small> : <a href={chart} target="_blank" rel="noreferrer">{t.chart} <ArrowUpRight /></a>}
       <h3>{t.periodEvents} · {items.length}</h3>
-      {items.slice(0, count).map(e => <Result key={e.id} item={e} select={select} extra={e.age > period.start ? t.earlier : undefined} />)}
-      {count < items.length && <button className="text-button more" onClick={() => setCount(count + 50)}>{t.more} · {items.length - count}</button>}
+      <div className="quick">
+        <button aria-pressed={!mine} onClick={() => setMine(false)}>{t.unfiltered} · {all.length}</button>
+        <button aria-pressed={mine} onClick={() => setMine(true)}>{t.filteredPeriod} · {active.length}</button>
+      </div>
+      {controls}
+      {!!start && <button className="text-button" onClick={() => setStart(start-50)}>← {t.previousResult} · {start}</button>}
+      {items.slice(start,start+50).map(e => <Result key={e.id} item={e} select={select} extra={e.age > period.start ? t.earlier : undefined} />)}
+      {start+50 < items.length && <button className="text-button more" onClick={e => {
+        setStart(start+50)
+        e.currentTarget.parentElement?.querySelector('h3')?.scrollIntoView()
+      }}>{t.more} · {items.length-start-50}</button>}
     </div>
   </>
+}
+
+// Characteristic lengths from the captions in data/micro, expressed in nm.
+const nanometres: Record<string,number[]> = {
+  cell:[10000,20000], cytoskeleton:[25], mitochondrion:[500,1000], membrane:[5], nucleus:[5000],
+  dna:[2], ribosome:[30], 'covalent-bond':[.074], atom:[.053], proton:[.00000084],
 }
 
 function Comparison({ a, b }: { a: Item; b: Item }) {
@@ -263,11 +367,19 @@ function Comparison({ a, b }: { a: Item; b: Item }) {
       const rounded = Number(gap.toPrecision(2))
       text = gap <= 0 ? t.possibleOverlap : t.minGap + ' · ' + (gap < 1 ? t.lessYear : years(Math.round(rounded), lang))
     } else text = gap <= 0 ? t.intersection : t.gap + ' · ' + number(gap * YEAR, 0, lang) + ' ' + t.days
+  } else if ('chapter' in a && 'chapter' in b && nanometres[a.id] && nanometres[b.id]) {
+    const format = (id: string) => nanometres[id].map(v => number(v,9,lang)).join('–') + (lang==='ru'?' нм':' nm')
+    text = [a,b].map(item => item.title+' ≈ '+format(item.id)).join(' · ')
+  } else if ('kind' in a && 'kind' in b && measure(a) === 'distance' && measure(b) === 'distance' &&
+    !a.parent && !b.parent && !a.toAu && !b.toAu) {
+    const gap = Math.abs(a.au-b.au)
+    text = t.difference + ' ≈ ' + (Math.max(a.au,b.au) >= 4*LY ?
+      (gap/LY).toLocaleString(lang,{maximumSignificantDigits:4})+' '+t.ly : distance(gap,false,lang)) + '. ' + t.distanceGap
   } else if ('kind' in a && 'kind' in b && measure(a) === measure(b) && a.parent === b.parent &&
     ['axis', 'barycenter'].includes(measure(a))) {
     text = t.difference + ' · ' + distance(Math.abs(a.au - b.au), true, lang) + ' · ' +
       t.ratio + ' × ' + number(Math.max(a.au, b.au) / Math.min(a.au, b.au), 4, lang) + '. ' + t.orbitCaution
-  }
+  } else if (!('kind' in a && 'kind' in b) || measure(a) === measure(b) && a.parent === b.parent) text = t.compareText
   return <section className="comparison">
     {[a, b].map(item => <p key={keyFor(item)}>{item.title} · {'chapter' in item ? item.fact : 'age' in item ? eventTime(item, lang) :
       [byId.get(item.parent ?? 'sun')!.title, t[measure(item)], orbit(item, lang)].join(' · ')}</p>)}
@@ -283,6 +395,7 @@ export function Info({ item: it, connections, locate, bookmark, saved, system, b
 }) {
   const { lang, t, categories, kinds, byId, periods } = useLocale()
   const [large, enlarge] = useState(false)
+  const online = useConnection()
   const [copy, setCopy] = useState('')
   async function share(url: string) {
     try { await navigator.clipboard.writeText(url); setCopy(t.copied) } catch { setCopy(url) }
@@ -311,11 +424,18 @@ export function Info({ item: it, connections, locate, bookmark, saved, system, b
       <button className="text-button" disabled={page.position + 1 >= page.count} onClick={() => page.browse(page.position + 1)}>{t.nextResult} →</button>
     </div>}
     <Artwork item={it} large={large} enlarge={() => enlarge(!large)} />
-    <div className="pad detail" style={colorVar(theme.color)}>
+    <div className="pad detail" style={colorVar(theme.color)} data-network={online ? undefined : t.needsNetwork}
+      onClick={e => {
+        const link = (e.target as Element).closest('a')
+        if (online || !link || link.origin === location.origin) return
+        e.preventDefault()
+        void share(link.href)
+      }}>
       <div className="section-name">◆ {theme.title}{event && ' · ' + t[it.topic]}</div>
       <h2>{it.title}</h2>
+      {!online && <small>{t.localReading}</small>}
       <div className="detail-time">{micro ? it.fact : event ? (it.action && it.action !== 'datedEvent' ? t[it.action] + ' · ' : '') + eventTime(it, lang) : (parent ? parent.title + ' · ' : '') + orbit(it, lang)}</div>
-      {event ? <small>{it.action === 'firstRecord' ? t.fossilSpan : it.uncertain ? t.uncertainRange : it.approximate ? t.approxYear : it.month ? t.uncertainMonth : it.year && !it.endYear ? t.uncertainYear : it.endAge !== undefined ? t.duration : it.date || it.age === 0 ? t.exactDate : t.estimate}</small> :
+      {event ? <small>{it.action === 'firstRecord' ? t.fossilSpan : it.uncertain ? it.endAge == null ? t.disputedDate : t.uncertainRange : it.approximate ? t.approxYear : it.month ? t.uncertainMonth : it.year && !it.endYear ? t.uncertainYear : it.endAge !== undefined ? t.duration : it.date || it.age === 0 ? t.exactDate : t.estimate}</small> :
         space && <small>{t[measure(it)]}</small>}
       {event && boundary && <p>{t.boundary} · {boundary.short} / {periodFor(it.age, lang).short}</p>}
       {event && it.action === 'cityDate' && <p>{t.cityNote}</p>}
@@ -378,7 +498,8 @@ export function Info({ item: it, connections, locate, bookmark, saved, system, b
         <button className="primary" onClick={() => locate(it)}>{micro ? t.inMicro : event ? t.onTimeline : t.onScale} <ArrowRight /></button>
       </div>
       <div className="panel-actions">
-        <button className="text-button" onClick={compare}>{t.compare}</button>
+        <button className="text-button" onClick={compare}>{pair ? t.compareAgain : t.compare}</button>
+        {pair && <button className="text-button" onClick={close}>{t.finishPair}</button>}
         <button className="text-button" onClick={() => share(link)}>{t.copy}</button>
         {pair && <button className="text-button" onClick={() => share(pair)}>{t.sharePair}</button>}
       </div>
@@ -405,7 +526,7 @@ export function Systems({ select }: { select: (id: string) => void }) {
 }
 
 export function Scales({ estimate, space, view, change, preset, today, parent, periodsMenu, km, span, domain, width }: {
-  estimate: boolean; space: boolean; view: Frame; change: (v: View, day?: number) => void; preset: (v: View) => void; today: number; parent?: string; periodsMenu: () => void
+  estimate?: HistoryEvent; space: boolean; view: Frame; change: (v: View, day?: number) => void; preset: (v: View) => void; today: number; parent?: string; periodsMenu: () => void
   km: boolean; span: boolean; domain: Domain; width: number
 }) {
   const { t, lang, solarViews, byId } = useLocale()
@@ -417,11 +538,15 @@ export function Scales({ estimate, space, view, change, preset, today, parent, p
   ]
   const [size, setSize] = useState(span)
   const iso = (ms: number) => new Date(ms).toISOString().slice(0, 10)
-  const [date, setDate] = useState(!space && absoluteTime(-view.focus, today) >= Date.parse('0001-01-01') ? iso(absoluteTime(-view.focus, today)) : '')
+  const ms = absoluteTime(-view.focus,today)
+  const [date, setDate] = useState(!space && !estimate && ms >= Date.parse('0001-01-01') ? iso(ms) : '')
+  const y = new Date(ms).getUTCFullYear()
+  const [year,setYear] = useState(String(estimate?.year ?? (y>0 ? y : y<=0 && !estimate ? 1-y : '')))
+  const [bce,setBce] = useState(y<=0)
   const base = space ? distanceUnit(view, km) : 1
   const factor = 1 / base
   const max = space ? Number((domain.max * factor).toPrecision(15)) : -domain.min
-  const [offset, setOffset] = useState(String(Number((Math.abs(view.focus) * factor).toPrecision(15))))
+  const [offset, setOffset] = useState(String(Number((Math.abs(view.focus) * factor).toPrecision(space ? 15 : 8))))
   const [invalid, setInvalid] = useState(false)
   const unit = space ? unitName(base, lang) : t.yearsAgo
   const label = space ? t.distance + ' · ' + unit : unit
@@ -436,10 +561,22 @@ export function Scales({ estimate, space, view, change, preset, today, parent, p
     {!size ? <>
       {!space && <>
         <p>{t.toDate}</p>
-        {estimate && <small>{t.calculatedDate}</small>}
+        {(estimate || -view.focus >= MA) && <small>{estimate && <>{eventTime(estimate,lang)} · {t.calculatedDate} </>}{t.datingLimit}</small>}
         <form onSubmit={e => { e.preventDefault(); change({ focus: (Date.parse(date) - today) / DAY_MS / YEAR, span: 30 / YEAR }, Date.parse(date)) }}>
           <input type="date" aria-label={t.calendarDate} min="0001-01-01" max={iso(today)} value={date} required onChange={e => setDate(e.target.value)} />
           <button className="primary" title={t.toDate}><ArrowRight /></button>
+        </form>
+        <form className="year-form" onSubmit={e => {
+          e.preventDefault()
+          const v = yearView(Number(year),bce,today)
+          change(v,v.day)
+        }}>
+          <input type="number" aria-label={t.calendarYear} min={1} max={bce ? human ? 4000 : 2000 : new Date(today).getUTCFullYear()}
+            placeholder={t.yearInput} required value={year} onChange={e => setYear(e.target.value)} />
+          <select aria-label={t.eraChoice} value={bce?'BCE':'CE'} onChange={e => setBce(e.target.value==='BCE')}>
+            <option value="CE">{t.commonEra}</option><option value="BCE">{t.beforeEra}</option>
+          </select>
+          <button className="primary" aria-label={t.calendarYear}><ArrowRight /></button>
         </form>
       </>}
       <p><label htmlFor="value">{label}</label></p>
@@ -456,7 +593,10 @@ export function Scales({ estimate, space, view, change, preset, today, parent, p
       </form>
       <p id="range" role={invalid ? 'alert' : undefined}>{t.range} · 0 – {max.toLocaleString(lang, {maximumSignificantDigits: 15})} {unit}</p>
     </> : <>
-      <p>{fmt(view.start)} – {fmt(view.end)}<br/>{t.step} · {space ? fmt(step) : step < 1 ? number(step * YEAR, 2, lang) + ' ' + t.days : years(step, lang)}</p>
+      <p>{fmt(view.start)} – {fmt(view.end)}<br/>{t.step} · {space ? base > 1 && step < base ? scaleDistance(step,step,false,lang,LY) : fmt(step) : step < 1 ? number(step * YEAR, 2, lang) + ' ' + t.days : years(step, lang)}</p>
+      {estimate && <p>{estimate.title} · {eventTime(estimate,lang)}. {t.datingLimit}
+        {estimate.endAge !== undefined && <button className="text-button" onClick={() =>
+          change({focus:-(estimate.age+estimate.endAge!)/2,span:(estimate.age-estimate.endAge!)*1.1})}>{t.wholeInterval}</button>}</p>}
       {space ? <>
         {parent && <button className="text-button" onClick={() => change(wholeSystem(domain))}>{t.wholeSystem} · {byId.get(parent)?.title}</button>}
         {solarViews.map(v => {

@@ -15,6 +15,7 @@ interface RegionMapProps {
   detailItem: (id: string) => void
   locate: (id: string) => void
   nearest?: () => void
+  totalEvents?: number
   onApply: (value: Bounds | null) => void
   onClose: () => void
 }
@@ -55,7 +56,7 @@ function pinch(contacts: Map<number, Position>, size: Size) {
   }
 }
 
-export default function RegionMap({ points, value, onApply, onClose, place, spanLabel, detailItem, locate, nearest }: RegionMapProps) {
+export default function RegionMap({ points, value, onApply, onClose, place, spanLabel, detailItem, locate, nearest, totalEvents }: RegionMapProps) {
   const { t, lang } = useLocale()
   const [invalid, setInvalid] = useState(false)
   const [editing, setEditing] = useState(false)
@@ -273,13 +274,13 @@ export default function RegionMap({ points, value, onApply, onClose, place, span
                   if (!event.detail) { fromMarker.current = event.currentTarget; setDetail(id) }
                 }}
                 style={{ left: 100 * group.x + '%', top: 100 * group.y + '%' }}>
-                <span>{count && count < total ? count + '/' + total : total > 1 ? total : null}</span>
+                <span>{total > 1 ? count || total : null}</span>
               </button>
             )
           })}
         </div>
         {active && <div className="region-map-detail" ref={list}>
-          <div key={detail}>{active.points.slice(0, limit).map(p => (
+          <div key={detail}><strong>{active.points.filter(inside).length} {t.of} {active.points.length}</strong>{active.points.slice(0, limit).map(p => (
             <div key={p.id} data-outside={!inside(p)}>
               <button onClick={() => detailItem(p.id)}><MapPin size={14} />{p.title} · {p.caption}{!inside(p) && ' · ' + t.outside}</button>
               <button className="text-button" onClick={() => locate(p.id)}>{t.onTimeline}</button>
@@ -313,6 +314,8 @@ export default function RegionMap({ points, value, onApply, onClose, place, span
           {bounds && <span>{fields.map(k => t[k] + ' ' + bounds[k].toLocaleString(lang, {maximumFractionDigits:6}) + '°').join(' · ')}</span>}
           {!points.length && nearest && <button className="text-button" onClick={nearest}>{t.nearestPlace}</button>}
           <span>{points.length ? t.mapped + ' · ' + points.filter(inside).length + ' ' + t.of + ' ' + points.length : t.unmapped}</span>
+          {totalEvents !== undefined && <span>{t.noLocation} · {totalEvents - points.length} {t.of} {totalEvents}</span>}
+          {value && !place && <button className="text-button" onClick={() => onApply(null)}>{t.clearArea}</button>}
         </div>
         <button type="button" className={'region-map-apply' + (place ? ' filter-place' : '')}
           disabled={!!corner || !!draft || editing || (!!place && !bounds)} onClick={() => onApply(bounds)}>

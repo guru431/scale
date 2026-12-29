@@ -21,7 +21,7 @@ With the preview at `http://127.0.0.1:4173/`, run the following in a second term
 node docs/screenshots/capture.mjs
 ```
 
-The script uses fresh Chromium contexts, the bundled atlas and fictional browsing sessions. It creates two sample bookmarks through the interface. It fixes the clock at 12:00 UTC on 29 December 2026 in the Europe/Moscow time zone, waits for the service worker, disconnects and reloads before capture. No personal profile or external account is needed.
+The script uses fresh Chromium contexts, the bundled atlas and fictional browsing sessions. It creates two sample bookmarks through the interface. It fixes the clock at 12:00 UTC on 29 December 2026 in the Europe/Moscow time zone, starts the download in **View → Offline**, waits for verification, disconnects and reloads before capture. No personal profile or external account is needed.
 
 ## Русский
 
@@ -29,7 +29,7 @@ The script uses fresh Chromium contexts, the bundled atlas and fictional browsin
 
 Из корня проекта с Node.js 24.x или ≥26 и npm выполните [команды выше](#english). Если Chromium уже установлен, пропустите его установку. Для Windows есть [вариант с локальным браузером](../../README.ru.md#проверки). Оставьте `npm run preview` на `http://127.0.0.1:4173/` и запустите `node docs/screenshots/capture.mjs` во втором терминале из того же каталога.
 
-Скрипт открывает встроенный каталог в чистых сеансах Chromium и создаёт две тестовые закладки через интерфейс. Время зафиксировано на 29 декабря 2026 года, 12:00 UTC, часовой пояс браузера — Europe/Moscow. Перед съёмкой скрипт дожидается активации service worker, отключает сеть и перезагружает страницу. Личные профили и внешние аккаунты не используются.
+Скрипт открывает встроенный каталог в чистых сеансах Chromium и создаёт две тестовые закладки через интерфейс. Время зафиксировано на 29 декабря 2026 года, 12:00 UTC, часовой пояс браузера — Europe/Moscow. Перед съёмкой скрипт запускает загрузку через **Вид → Без сети**, дожидается проверки, отключает сеть и перезагружает страницу. Личные профили и внешние аккаунты не используются.
 
 ## Frames · Кадры
 

@@ -10,8 +10,7 @@ interface Group extends Position { points: MapPoint[] }
 
 export function groupPoints(view: View, size: Size, points: MapPoint[]) {
   const groups: Group[] = []
-  // Dense views have multi-digit labels and sometimes a selected/total fraction.
-  const radius = points.length > 500 ? 60 : 27
+  const radius = Math.max(27, String(points.length).length * 8 + 14)
   for (const point of points) {
     const { x, y } = project(view, point.lon, point.lat)
     if (x < 0 || y < 0 || x > 1 || y > 1) continue

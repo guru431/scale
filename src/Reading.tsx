@@ -29,6 +29,7 @@ export function Reading({ event }: { event: HistoryEvent }) {
       {t.wikiLink} <ArrowUpRight />
     </a>
     {event.description && <p>{event.description}</p>}
+    {event.datingSource && <a href={event.datingSource} target="_blank" rel="noreferrer">{t.source} · {t.calendar} <ArrowUpRight /></a>}
     {reading === undefined && <p role="status">{t.readingArticle}</p>}
     {reading === null && <p role="alert">{t.readIssue} <button className="text-button" onClick={retry}>{t.retry}</button></p>}
     {reading && <section className="reading-text">

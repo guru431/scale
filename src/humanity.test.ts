@@ -13,7 +13,7 @@ const humans = all.filter(inHumanity)
 describe('Human history', () => {
   it('covers the entire timeline exactly once and preserves the Earth catalogue', () => {
     const view = frame(startHumanity, humanDomain)
-    expect(humans).toHaveLength(50_000)
+    expect(humans).toHaveLength(50_010)
     expect(humans[0].id).toBe('apes')
     expect(humans.at(-1)?.title).toBe('Человечество сегодня')
     expect(all.filter(e => !e.humanOnly)).toHaveLength(23_300)

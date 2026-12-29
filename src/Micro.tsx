@@ -6,7 +6,7 @@ import { colorVar, IconButton } from './Controls'
 import { Modal } from './Panels'
 import { WikiLinks } from './Reading'
 import { useLocale } from './locale'
-import { ParticleTable, PeriodicTable } from './MicroTables'
+import type { Table } from './search'
 import './micro.css'
 
 const icons = { cell: Microscope, genes: Dna, bonds: Network, atoms: Atom, nuclei: CircleDot, quanta: Waves, matter: Orbit, bosons: Sparkles }
@@ -47,12 +47,13 @@ type Props = {
   bookmark: () => void
   saved: boolean
   readable: boolean
+  openTable: (table: Table) => void
 }
 
-export function Micro({ topic, blocked, change, detail, bookmark, saved, readable }: Props) {
+export function Micro({ topic, blocked, change, detail, bookmark, saved, readable, openTable }: Props) {
   const { t, lang, micro, microById } = useLocale()
   const { id, chapter, index } = topic
-  const [dialog, show] = useState<'art' | 'periodicTable' | 'particleTable' | 'allTopics'>()
+  const [dialog, show] = useState<'art' | 'allTopics'>()
   const strip = useRef<HTMLDivElement>(null)
   const tabs = useRef<HTMLDivElement>(null)
   const start = useRef<{ x: number; y: number } | null>(null)
@@ -123,7 +124,7 @@ export function Micro({ topic, blocked, change, detail, bookmark, saved, readabl
         const target = micro[index + Math.sign(dx)]
         if (target && Math.abs(dx) > Math.max(50, Math.abs(dy) * 1.5)) change(target.id)
       }}>
-        <div className="micro-plate" key={id}>
+        <div className="micro-plate" data-topic={id} key={id}>
           <img src={topic.image} alt={topic.title} draggable={false} />
           {pins[id]?.map(([target, x, y]) => {
             const label = microById.get(target)!.title
@@ -134,7 +135,7 @@ export function Micro({ topic, blocked, change, detail, bookmark, saved, readabl
           })}
         </div>
         <IconButton label={t.enlargeArt} className="micro-expand" action={() => show('art')}><Maximize2 /></IconButton>
-        <figcaption>{table && <button onClick={() => show(table)}><Grid3X3 />{t[table]}</button>}{t.microArt}</figcaption>
+        <figcaption>{table && <button onClick={() => openTable({type:table})}><Grid3X3 />{t[table]}</button>}{t.microArt}</figcaption>
       </figure>
     </section>
     <nav className="micro-route" aria-label={t.chapters}>
@@ -157,9 +158,9 @@ export function Micro({ topic, blocked, change, detail, bookmark, saved, readabl
     </nav>
     {dialog && <Modal label={dialog === 'art' ? topic.title : t[dialog]} close={() => show(undefined)} variant={'micro-dialog ' + dialog}>
       {dialog === 'art' ? <>
-        <img src={topic.image} alt={topic.title} />
+        <ZoomArt topic={topic} />
         <div className="art-credit">{topic.title} · {t.microArt} · ImageGen · {t.brand}</div>
-      </> : dialog === 'allTopics' ? <div className="pad">
+      </> : <div className="pad">
         <h2>{t.allTopics} · {micro.length}</h2>
         {chapterIds.map(group => <section key={group} style={colorVar(chapters[group])}>
           <h3>{t[group]}</h3>
@@ -168,7 +169,59 @@ export function Micro({ topic, blocked, change, detail, bookmark, saved, readabl
               <img src={p.image} alt="" loading="lazy" />{p.title}
             </button>)}
         </section>)}
-      </div> : dialog === 'periodicTable' ? <PeriodicTable /> : <ParticleTable />}
+      </div>}
     </Modal>}
   </main>
+}
+
+function ZoomArt({ topic }: { topic: MicroTopic }) {
+  const { t } = useLocale()
+  const [pose, set] = useState({scale:1,x:0,y:0})
+  const fingers = useRef(new Map<number, [number,number]>())
+  const tap = useRef({time:0,x:0,y:0})
+  const moved = useRef(false)
+  const box = useRef<HTMLDivElement>(null)
+  function move(factor: number, dx = 0, dy = 0) {
+    const { clientWidth:w, clientHeight:h } = box.current!
+    set(p => {
+      const scale = Math.min(6, Math.max(1,p.scale*factor))
+      const limit = (v:number, extent:number) => Math.sign(v) * Math.min(Math.abs(v),extent*(scale-1)/2)
+      return {scale, x:limit(p.x+dx,w), y:limit(p.y+dy,h)}
+    })
+  }
+  return <>
+    <div className="art-pan" ref={box} onPointerDown={e => {
+      e.currentTarget.setPointerCapture(e.pointerId)
+      fingers.current.set(e.pointerId,[e.clientX,e.clientY])
+      moved.current = fingers.current.size > 1
+    }} onPointerMove={e => {
+      const pts = fingers.current
+      const prev = pts.get(e.pointerId)
+      if (!prev) return
+      const dx = e.clientX-prev[0], dy = e.clientY-prev[1]
+      if (!moved.current && Math.hypot(dx,dy) < 4) return
+      moved.current = true
+      const other = [...pts].find(([id]) => id !== e.pointerId)?.[1]
+      if (other) {
+        const distance = (x:number,y:number) => Math.max(1, Math.hypot(x-other[0],y-other[1]))
+        move(distance(e.clientX,e.clientY)/distance(...prev),dx/2,dy/2)
+      } else move(1,dx,dy)
+      pts.set(e.pointerId,[e.clientX,e.clientY])
+    }} onLostPointerCapture={e => fingers.current.delete(e.pointerId)} onPointerUp={e => {
+      if (moved.current) return
+      const prev = tap.current
+      if (prev.time && e.timeStamp-prev.time < 350 && Math.hypot(e.clientX-prev.x,e.clientY-prev.y)<32) {
+        move(pose.scale>1?0:2.5)
+        tap.current.time=0
+      } else tap.current = {time:e.timeStamp,x:e.clientX,y:e.clientY}
+    }}>
+      <img src={topic.image} alt={topic.title} draggable={false}
+        style={{transform:'translate('+pose.x+'px,'+pose.y+'px) scale('+pose.scale+')'}} />
+    </div>
+    <div className="quick">
+      <button aria-label={t.zoomOut} disabled={pose.scale<=1} onClick={() => move(.67)}>−</button>
+      <button aria-label={t.resetView} onClick={() => move(0)}>{Math.round(pose.scale*100)}% · {t.resetView}</button>
+      <button aria-label={t.zoomIn} disabled={pose.scale>=6} onClick={() => move(1.5)}>+</button>
+    </div>
+  </>
 }

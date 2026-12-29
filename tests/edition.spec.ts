@@ -1,3 +1,4 @@
+import { install } from './install'
 import { test, expect, type Page } from '@playwright/test'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -41,7 +42,7 @@ test('filters by branches, combines children and keeps the selected event in a s
 })
 
 test('article links and extended readings are localized after an offline restart', async ({ page, context }) => {
-  await page.waitForFunction(() => !!navigator.serviceWorker.controller)
+  await install(page)
   await context.setOffline(true)
   await page.reload()
   for (const [lang, query, title, pageName] of [

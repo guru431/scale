@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { install } from './install'
 import { createServer } from 'node:http'
 import { readFileSync, statSync } from 'node:fs'
 import { createHash } from 'node:crypto'
@@ -8,9 +9,31 @@ test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-12-29T12:00:00Z'))
 })
 
+test('pausing keeps verified files without activating a partial copy', async ({page}) => {
+  await page.goto('/?lang=en#micro')
+  await page.locator('.menu').click()
+  await page.locator('.view-dialog .row').filter({hasText:'Offline'}).click()
+  await page.locator('.download-offline').click()
+  await page.waitForFunction(()=>Number(document.querySelector('progress')?.value)>10)
+  await page.getByText('Pause download').click()
+  await expect(page.locator('.offline strong')).toHaveText('Download paused')
+  await expect(page.locator('.download-offline')).toBeEnabled()
+  const staged = await page.evaluate(async () => {
+    const cache = await caches.open(document.querySelector<HTMLMetaElement>('meta[name=build]')!.content)
+    return {count:(await cache.keys()).length,partial:!!await cache.match('/.incomplete'),active:!!navigator.serviceWorker.controller}
+  })
+  expect(staged.count).toBeGreaterThan(10)
+  expect(staged).toMatchObject({partial:true,active:false})
+  const downloaded:string[] = []
+  page.context().on('request',req=>downloaded.push(req.url()))
+  await page.locator('.download-offline').click()
+  await expect(page.locator('.offline strong')).toHaveText('Available offline',{timeout:45000})
+  expect(downloaded.filter(url=>url.includes('/index.html'))).toEqual([])
+})
+
 test('localized installed start and shortcuts', async ({ context, page }) => {
   await page.goto('/?lang=en')
-  await page.waitForFunction(() => !!navigator.serviceWorker.controller)
+  await install(page)
   const manifest = await page.evaluate(async () => (await fetch('/manifest.en.webmanifest')).json())
   await context.setOffline(true)
   for (const url of [manifest.start_url, ...manifest.shortcuts.map((s: {url: string}) => s.url), '/index.html?lang=en#distances']) {
@@ -31,7 +54,7 @@ test('localized installed start and shortcuts', async ({ context, page }) => {
 
 test('cache loss and recovery after reconnecting', async ({ context, page }) => {
   await page.goto('/?lang=ru#humanity')
-  await page.waitForFunction(() => !!navigator.serviceWorker.controller)
+  await install(page)
   await page.evaluate(async () => {
     const cache = await caches.open((await caches.keys())[0])
     await cache.delete('/licenses.txt')
@@ -63,7 +86,8 @@ for (const ext of ['css','js']) test('map ' + ext + ' failure leaves the atlas u
   await page.close()
 })
 
-test('failed installation, retry and A → B → A with existing clients', async ({ context, page }) => {
+for (const faults of [true,false]) test(faults ? 'resumes incomplete installations and validates updates' : 'A → B → A with existing clients', async ({ context, page }) => {
+  test.setTimeout(60_000)
   const html = readFileSync('dist/index.html','utf8')
   const worker = readFileSync('dist/sw.js','utf8')
   const a = html.match(/scale-[0-9a-f]{16}/)![0], b = 'scale-bbbbbbbbbbbbbbbb'
@@ -73,7 +97,8 @@ test('failed installation, retry and A → B → A with existing clients', async
   if (!header) throw new Error('Missing build manifest in dist/sw.js')
   const hashes: Record<string, string> = JSON.parse(header[1])
   const required = new Set(['/index.html', '/licenses.txt', '/scenes/triassic.webp'])
-  const files = Object.keys(hashes).filter(path => required.has(path) || path.startsWith('/assets/'))
+  const files = Object.keys(hashes).filter(path => required.has(path) || path.startsWith('/assets/') &&
+    (!path.endsWith('.json') || path.includes('/timeline-')))
   const fixtureHashes = Object.fromEntries(files.map(path => [path, hashes[path]]))
   const bytes = files.reduce((total, path) => total + statSync('dist' + path).size, 0)
   const fixtureWorker = worker.replace(header[0],
@@ -82,7 +107,7 @@ test('failed installation, retry and A → B → A with existing clients', async
   const types: Record<string,string> = { js: 'application/javascript', css: 'text/css', html: 'text/html', webp: 'image/webp',
     woff2: 'font/woff2', svg: 'image/svg+xml', webmanifest: 'application/manifest+json', png: 'image/png', jpg: 'image/jpeg', json: 'application/json' }
   const requests: string[] = []
-  let version = a, fail = true
+  let version = a, fail = faults
   let broken = false, wrongType = false, stall = false
   let release: (() => void) | undefined
   const server = createServer((req, res) => {
@@ -101,7 +126,7 @@ test('failed installation, retry and A → B → A with existing clients', async
     try {
       const code = fixtureWorker.replace(a, version).replace(hash(html),hash(document))
       res.end(name === '/sw.js' ? broken ? code.replace(/("\/scenes\/triassic.webp":")[a-f0-9]+/, '$1bad') :
-        stall ? code.replace('controller.abort(), 20000','controller.abort(), 800') : code :
+        stall ? code.replace('controller.abort(), 20000',"controller.abort(), file.endsWith('triassic.webp') ? 800 : 20000") : code :
         name === '/index.html' ? document : readFileSync('dist' + name))
     } catch { res.writeHead(404).end() }
   })
@@ -111,13 +136,26 @@ test('failed installation, retry and A → B → A with existing clients', async
     await page.goto(url)
     await page.locator('.menu').click()
     await page.locator('.view-dialog .row').filter({ hasText: 'Offline' }).click()
+    await expect(page.locator('.offline')).toContainText('MB')
+    await expect.poll(() => page.evaluate(() => caches.keys())).toEqual([])
+    await page.locator('.download-offline').click()
+    if (faults) {
     await expect(page.locator('.offline')).toContainText('Offline mode unavailable')
     await expect(page.locator('.offline')).toContainText('/licenses.txt')
-    await expect.poll(() => page.evaluate(() => caches.keys())).toEqual([])
+    await expect.poll(() => page.evaluate(() => caches.keys())).toEqual([a])
+    const staged = await page.evaluate(async a => {
+      const cache = await caches.open(a)
+      const files = (await cache.keys()).map(req => new URL(req.url).pathname)
+      for (const f of files) if (f.includes('RegionMap-') || f.includes('triassic')) await cache.delete(f)
+      return files.filter(f => f.includes('/assets/') && !f.includes('RegionMap-'))
+    }, a)
+    requests.length = 0
     fail = false
     wrongType = true
     await page.getByText('Retry').click()
     await expect(page.locator('.offline')).toContainText('Wrong content type')
+    expect(requests.filter(f => staged.includes(f))).toEqual([])
+    await page.evaluate(async a => (await caches.open(a)).delete('/scenes/triassic.webp'), a)
     wrongType = false
     stall = true
     await page.getByText('Retry').click()
@@ -133,9 +171,12 @@ test('failed installation, retry and A → B → A with existing clients', async
       await page.evaluate(async () => { await (await navigator.serviceWorker.ready).update() })
       await expect(page.locator('.offline')).toContainText('/scenes/triassic.webp')
       await expect(page.locator('.offline')).toContainText(id)
-      expect(await page.evaluate(async () => (await caches.keys()).sort())).toEqual([a,'scale-other-app'].sort())
+      expect(await page.evaluate(async () => (await caches.keys()).sort())).toEqual([a,id,'scale-other-app'].sort())
     }
-    broken = false
+    return
+    }
+    await expect(page.locator('.offline')).toContainText('Available offline', {timeout:15000})
+    await page.evaluate(() => caches.open('scale-other-app').then(() => true))
     let client = page
     for (const target of [b, a]) {
       version = target
@@ -177,7 +218,7 @@ test('failed installation, retry and A → B → A with existing clients', async
 
 test('validates cached HTML and JS before repair, including focus changes during a write', async ({ context, page }) => {
   await page.goto('/?lang=en')
-  await page.waitForFunction(() => !!navigator.serviceWorker.controller)
+  await install(page)
   await page.evaluate(async () => {
     const cache = await caches.open(document.querySelector<HTMLMetaElement>('meta[name=build]')!.content)
     await cache.put('/index.html', new Response('wrong build', {headers:{'Content-Type':'text/html'}}))

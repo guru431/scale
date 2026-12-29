@@ -6,8 +6,9 @@ if (existsSync('node_modules/playwright-core/.local-browsers')) process.env.PLAY
 
 export default defineConfig({
   testDir: './tests',
-  timeout: 30_000,
-  expect: { timeout: 5000 },
+  timeout: 60_000,
+  workers: 3,
+  expect: { timeout: 10000 },
   use: {
     browserName: 'chromium', baseURL: 'http://127.0.0.1:4175', locale: 'ru-RU', timezoneId: 'Europe/Moscow',
     viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce',

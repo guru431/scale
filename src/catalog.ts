@@ -7,6 +7,8 @@ import { lateEN } from './data/late.en'
 import { bodies as originalBodies, type SolarKind, type SolarObject } from './data/solar'
 import { translateBody } from './data/solar.en'
 import { additionalBodies } from './data/universe'
+import { fetchIndexes, ready, type Scope } from './data/indexes'
+import { refreshNames } from './data/spaceWiki'
 import { microFor, type MicroTopic } from './data/micro'
 import { LY, horizon, unitName } from './scale'
 import { periodsFor } from './data/periods'
@@ -132,6 +134,21 @@ function createCatalog(lang: Language) {
 
 export const catalogs = { ru: createCatalog('ru'), en: createCatalog('en') }
 
+const published = new Set<Scope>(['micro'])
+export function catalogReady(scope: Scope) {
+  return published.has(scope)
+}
+
+export async function loadCatalog(scope: Scope) {
+  if (catalogReady(scope)) return
+  await fetchIndexes(scope)
+  if (catalogReady(scope)) return
+  refreshNames()
+  catalogs.ru = createCatalog('ru')
+  catalogs.en = createCatalog('en')
+  for (const key of ['history','humanity','distances','all'] as const) if (ready(key)) published.add(key)
+}
+
 export function measure(b: SolarObject) {
   if (b.marker) return b.marker
   if (b.id === 'mk2') return 'projection'
@@ -148,7 +165,7 @@ export function orbitRange(b: SolarObject) {
 }
 
 export function compactDistance(au: number, km: boolean, lang: Language) {
-  if (!km && au > 300_000) return skyDistance(au, lang)
+  if (!km && au >= 4 * LY) return skyDistance(au, lang)
   const n = au * (km ? AU_KM : 1)
   const unit = km ? words[lang].km : words[lang].au
   const scientific = n >= 1e7 || (n > 0 && n < 0.0001)
@@ -172,7 +189,7 @@ export function scaleDistance(au: number, step: number, km: boolean, lang: Langu
 }
 
 export function distance(au: number, km: boolean, lang: Language) {
-  if (au > 300_000) return compactDistance(au, km, lang)
+  if (au >= 4 * LY) return compactDistance(au, km, lang)
   if (au && au * (km ? AU_KM : 1) < .001) return compactDistance(au, km, lang)
   if (km) return number(au * AU_KM, 2, lang) + ' ' + words[lang].km
   return number(au, au > 1e4 ? 0 : au < .01 ? 10 : 4, lang) + ' ' + words[lang].au

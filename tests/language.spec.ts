@@ -1,3 +1,4 @@
+import { install } from './install'
 import { test, expect, type Page } from '@playwright/test'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -32,7 +33,7 @@ test('название на сайте и в манифесте, запомин�
     expect(JSON.parse(manifest.data!)).toMatchObject({ lang, name: title, short_name: title, id: '/' })
   }
   await check('en', 'World Scale')
-  await page.waitForFunction(() => !!navigator.serviceWorker.controller)
+  await install(page)
   await context.setOffline(true)
   await switchTo(page, 'ru')
   await check('ru', 'Шкала мира')

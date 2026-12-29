@@ -1,9 +1,10 @@
 import type { Language } from '../language'
 import type { SolarObject } from './solar'
-import names from './space-wiki.json?raw'
+import { spaceNames } from './indexes'
 import constellations from './constellations.json'
 
-export const wikiTitles: Record<string, [string, string]> = JSON.parse(names)
+export let wikiTitles = spaceNames()
+export function refreshNames() { wikiTitles = spaceNames() }
 export const skyNames: Record<string, string[]> = constellations
 
 export function wikiURL(title: string, lang: Language) {

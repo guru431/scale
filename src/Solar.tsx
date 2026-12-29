@@ -6,7 +6,7 @@ import { catalogs, compactDistance, scaleDistance, keyFor, orbitRange } from './
 import { useLocale } from './locale'
 import { colorVar, Ruler, Toolbar } from './Controls'
 import { useNavigation } from './navigation'
-import { AU_KM, LY, clamp, distanceUnit, position, ruler, unitName, wholeSystem, type Domain, type Frame, type View } from './scale'
+import { AU_KM, LY, clamp, stellar, distanceUnit, position, ruler, unitName, wholeSystem, type Domain, type Frame, type View } from './scale'
 import { tint } from './space/scene'
 import { morphology } from './data/universe'
 
@@ -40,7 +40,7 @@ function layout(items: SolarObject[], f: Frame, width: number, height: number, p
   const size = clamp(Math.min(width / 1210, height / 420), 0.46, 1)
   const groups: Group[] = []
   const planets = items.filter(b => b.kind !== 'region')
-  const far = f.end > 300_000
+  const far = stellar(f)
   const compact = width >= 920 && f.start === 0 && !parent && f.span >= 12 && f.span <= 36
   const labelWidth = width < 680 ? 101 : 133
   const priority = (b: SolarObject) => {
@@ -184,7 +184,7 @@ export function Solar({ width, view: f, domain, change, preset, reset, parent, f
   const labels = zoneLabels(regions, f, width, target)
   const base = distanceUnit(f, km)
   const divisions = ruler(f, width, 0, base, lang)
-  const far = f.end > 300_000
+  const far = stellar(f)
   const present = solarViews.find(v => v.span === f.span && v.focus === f.focus)
   const selected = parent ? t.moon : present?.title ?? t.customScale
   const backdrop = parent || far ? undefined : f.focus >= 1e3 ? 'oort' : f.focus >= 2.1 && f.focus <= 3.3 && f.span <= 3 ? 'asteroids' : undefined
@@ -271,7 +271,7 @@ export function Solar({ width, view: f, domain, change, preset, reset, parent, f
       <Toolbar view={f} domain={domain} change={change} reset={reset} showFilters={() => open('filters')}
         showList={() => open('list')} filtered={filtered} conditions={conditions} count={visible.length} go={() => open('go')}
         focus={focusLabel} description={(f.focus / base).toLocaleString(lang, {maximumSignificantDigits: 16}) + ' ' + divisions.unit}
-        scaleLabel={base > 1 ? scaleDistance(divisions.step, divisions.step, km, lang, base) : compactDistance(divisions.step, km, lang)} showScale={() => open('scale')}>
+        scaleLabel={base > 1 && divisions.step < 4*LY ? scaleDistance(divisions.step, divisions.step, false, lang, LY) : compactDistance(divisions.step, km, lang)} showScale={() => open('scale')}>
         <button className="tool systems" onClick={() => open('system')} aria-label={t.system} title={t.system}><Orbit /><span>{t.system}</span><ChevronDown /></button>
       </Toolbar>
       <Ruler view={f} change={change} divisions={divisions} />
@@ -284,7 +284,7 @@ export function Solar({ width, view: f, domain, change, preset, reset, parent, f
       </nav>}
       {!parent && <nav aria-label={t.distanceScales}>
         {far && <button onClick={reset}><ArrowLeft />{t.solarSystem}</button>}
-        {solarViews.filter(v => (v.span > 300_000) === far).map(v => <button key={v.title} onClick={() => preset(v)} className={v === present ? 'active' : ''}>
+        {solarViews.filter(v => stellar(v) === far).map(v => <button key={v.title} onClick={() => preset(v)} className={v === present ? 'active' : ''}>
           {v === solarViews[0] ? t.innerPlanets : v.title}
         </button>)}
         {!far && <button className="beyond-link" title={t.beyond} onClick={() => preset(solarViews[7])}>{t.universe}<ChevronRight /></button>}

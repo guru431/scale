@@ -1,11 +1,11 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { ArrowLeft, ChevronLeft, ChevronRight, CircleDashed, Cuboid, Eye, EyeOff, Minus, Plus, RotateCcw, Rotate3D } from 'lucide-react'
 import { useLocale } from '../locale'
 import { clamp, LY, type Frame } from '../scale'
 import type { Language } from '../language'
 import type { SolarObject } from '../data/solar'
 import { IconButton } from '../Controls'
-import { examples, levels, sceneFor, type Level, type Camera, type Model } from './scene'
+import { examples, levels, type Scene, type Level, type Camera, type Model } from './scene'
 import { paint } from './draw'
 
 const notes: Record<Level,string[]> = {
@@ -24,39 +24,33 @@ const angles: Record<Level,number[]> = {
 const badge = ['J2000', '100 000 AU', '25 ly', '100 kly', '3 Mly', '54 Mly', '1 Gly']
 export function initialScene(view: Frame): Level {
   const d = view.end
-  return d < 5000 ? 'planets' : d <= 300000 ? 'oort' : d <= 100*LY ? 'stars' : d <= 1e5*LY ? 'galaxy' :
+  return d < 5000 ? 'planets' : d <= 300000 && view.focus < 4*LY ? 'oort' : d <= 100*LY ? 'stars' : d <= 1e5*LY ? 'galaxy' :
     d <= 1e7*LY ? 'group' : d <= 4e8*LY ? 'cluster' : 'web'
 }
-function initialCamera(level: Level): Camera {
+export function initialCamera({level, example}: Model): Camera {
   const [yaw,pitch,zoom] = angles[level]
-  return {yaw,pitch,zoom}
+  return {yaw,pitch: example === 'm104' ? .17 : example === 'm31' ? .31 : pitch,zoom}
 }
 
-type Props = { model: Model; change: (m: Model) => void; blocked: boolean; back: () => void; detail: (b: SolarObject) => void }
-export function Cosmos({ model, change, blocked, back, detail }: Props) {
-  const { t, lang, byId, bodies } = useLocale()
-  const { level, cut = false, example: selected = 'milky-way' } = model
-  const [labels, setLabels] = useState(true)
+type Props = { model: Model; scene: Scene; camera: RefObject<Camera>; change: (m: Model) => void; blocked: boolean; back: () => void; detail: (b: SolarObject) => void }
+export function Cosmos({ model, scene, camera, change, blocked, back, detail }: Props) {
+  const { t, lang, byId } = useLocale()
+  const { level, cut = false, labels = true, example: selected = 'milky-way' } = model
   const [spin, setSpin] = useState(false)
   const labels3D = [t.planet,t.oort,t.nearbyStars,t.milkyWay,t.localGroup,t.clusters,t.web]
   const index = levels.indexOf(level)
   const focus = level === 'galaxy' && selected !== 'milky-way' ? byId.get(selected) : undefined
-  const scene = useMemo(()=>sceneFor(level,bodies,cut,focus),[level,bodies,cut,focus])
-  const camera = useRef(initialCamera(level))
-  useLayoutEffect(()=>{
-    if (level !== 'galaxy') return
-    camera.current = initialCamera(level)
-    if (selected === 'm104') camera.current.pitch = .17
-    if (selected === 'm31') camera.current.pitch = .31
-  },[level,selected])
+  const hint = scene.labels.length && labels ? t.controls3d : t.card3d
   const area = useRef<HTMLDivElement>(null)
   const stage = useRef<HTMLCanvasElement>(null)
   const redraw = useRef(()=>{})
   const points = useRef(new Map<number, [number,number]>())
   const tags = useRef<(HTMLButtonElement|null)[]>([])
   function switchTo(next: Level) {
-    camera.current = initialCamera(next)
     change({level:next})
+  }
+  function reset() {
+    camera.current = initialCamera(model)
     redraw.current()
   }
   function zoom(amount: number) {
@@ -106,7 +100,7 @@ export function Cosmos({ model, change, blocked, back, detail }: Props) {
         case 'ArrowDown': rotate(0,-.14); break
         case '+': case '=': zoom(1.2); break
         case '-': zoom(1/1.2); break
-        case 'Home': camera.current=initialCamera(level); request(); break
+        case 'Home': reset(); break
         default: return
       }
       e.preventDefault()
@@ -146,10 +140,10 @@ export function Cosmos({ model, change, blocked, back, detail }: Props) {
     <div className="scene-bar">
       <button className="return-line" onClick={back}><ArrowLeft />{t.toLine}</button>
       <div className="scene-tools">
-        {(level === 'oort' || level === 'web') && <IconButton label={t.crossSection} active={cut} action={()=>change({level,cut:!cut})}><CircleDashed /></IconButton>}
-        <IconButton label={t.labels3d} active={labels} action={()=>setLabels(!labels)}>{labels ? <Eye /> : <EyeOff />}</IconButton>
+        {(level === 'oort' || level === 'web') && <IconButton label={t.crossSection} active={cut} action={()=>change({...model,camera:camera.current,cut:!cut})}><CircleDashed /></IconButton>}
+        {!!scene.labels.length && <IconButton label={t.labels3d} active={labels} action={()=>change({...model,camera:camera.current,labels:!labels})}>{labels ? <Eye /> : <EyeOff />}</IconButton>}
         <IconButton label={t.rotate} active={spin} action={()=>setSpin(!spin)}><Rotate3D /></IconButton>
-        <IconButton label={t.resetView} action={()=>switchTo(level)}><RotateCcw /></IconButton>
+        <IconButton label={t.resetView} action={reset}><RotateCcw /></IconButton>
       </div>
     </div>
     <div className="scene-info">
@@ -161,7 +155,7 @@ export function Cosmos({ model, change, blocked, back, detail }: Props) {
       </div>}
     </div>
     <div className="scene-stage" ref={area}>
-      <canvas ref={stage} role="img" aria-label={t.view3d + ' · ' + labels3D[index]} aria-description={t.controls3d}
+      <canvas ref={stage} role="img" aria-label={t.view3d + ' · ' + (focus?.title ?? labels3D[index])} aria-description={hint}
         onPointerDown={e=>{
           if (e.button!==0) return
           e.currentTarget.setPointerCapture(e.pointerId)
@@ -186,7 +180,7 @@ export function Cosmos({ model, change, blocked, back, detail }: Props) {
       </div>
     </div>
     <div className="scene-footer">
-      <span>{t.controls3d}</span>
+      <span>{hint}</span>
       <button className="scene-card" onClick={()=>detail(byId.get(ref)!)}>{byId.get(ref)!.title}<ChevronRight /></button>
     </div>
     <div className="scene-steps">

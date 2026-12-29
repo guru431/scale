@@ -5,6 +5,12 @@ import './panels.css'
 import './solar.css'
 import './responsive.css'
 import './space/space.css'
-import { App } from './App'
+import { App, sectionFromHash } from './App'
+import { loadCatalog } from './catalog'
 
-createRoot(document.getElementById('root')!).render(<App />)
+async function start() {
+  const link = new URLSearchParams(location.search)
+  await loadCatalog(link.has('item') ? 'all' : sectionFromHash())
+  createRoot(document.getElementById('root')!).render(<App />)
+}
+void start()

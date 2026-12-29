@@ -1,3 +1,4 @@
+import { install } from './install'
 import { test, expect } from '@playwright/test'
 
 test('distance cards, Wikipedia language, filters and return from three dimensions', async ({page})=>{
@@ -34,7 +35,7 @@ test('all seven scenes fit a phone, rotate, zoom, switch labels and support cuta
   await page.setViewportSize({width:390,height:844})
   await page.clock.setFixedTime(new Date('2026-12-29T12:00:00Z'))
   await page.goto('/?lang=en#distances')
-  await page.evaluate(async ()=>{await navigator.serviceWorker.ready})
+  await install(page)
   await context.setOffline(true)
   await page.reload()
   await page.locator('.explore').click()

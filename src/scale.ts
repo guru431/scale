@@ -15,10 +15,14 @@ export const LY = 299792.458 * 86400 * 365.25 / AU_KM
 export const PC = 648000 / Math.PI
 export const horizon = 46.5e9 * LY
 
+export function stellar(f: View) {
+  return f.focus >= 4 * LY || f.focus + f.span / 2 > 300_000 || f.span > 300_000
+}
+
 export function distanceUnit(f: View, km: boolean) {
   if (km) return 1 / AU_KM
   const edge = Math.max(f.focus + f.span / 2, f.span)
-  return edge > 300_000 ? LY * (edge >= LY * 1e9 ? 1e9 : edge >= LY * 1e6 ? 1e6 : 1) : 1
+  return stellar(f) ? LY * (edge >= LY * 1e9 ? 1e9 : edge >= LY * 1e6 ? 1e6 : 1) : 1
 }
 
 export function unitName(base: number, lang: Language) {
@@ -51,7 +55,7 @@ export function position(value: number, view: Frame) {
 export function zoom(view: View, domain: Domain, factor: number, anchor?: number): View {
   const { focus, span, start } = frame(view, domain)
   const size = clamp(span * factor, domain.minSpan, domain.max - domain.min)
-  if (anchor === undefined || size === span) return { focus, span: size }
+  if (anchor === undefined || size === span) return limit({ focus, span: size }, domain)
   const left = start + anchor * (span - size)
   return limit({ focus: left + size / 2, span: size }, domain)
 }
@@ -116,6 +120,15 @@ export function absoluteTime(age: number, today: number) {
   return today - Math.round(age * YEAR) * DAY_MS
 }
 
+export function yearView(year: number, bce: boolean, today: number) {
+  const y = bce ? 1 - year : year
+  const d = new Date(0)
+  const start = d.setUTCFullYear(y, 0, 1)
+  const end = Math.min(d.setUTCFullYear(y, 11, 31), today)
+  const day = start + Math.floor((end - start) / DAY_MS / 2) * DAY_MS
+  return { day, focus: (day - today) / DAY_MS / YEAR, span: ((end - start) / DAY_MS + 1) / YEAR }
+}
+
 export function focusDate(age: number, span: number, today: number, lang: Language = 'ru', humanity = false) {
   if (age < 0.5 / YEAR) return words[lang].today
   if (calendarMode({ focus: -age, span }, today, humanity)) {
@@ -175,7 +188,7 @@ export function stepFor(n: number) {
 }
 
 export type Tick = { at: number; label?: string; middle?: boolean }
-export type Ticks = { ticks: Tick[]; step: number; unit: string }
+export type Ticks = { ticks: Tick[]; step: number; unit: string; edges: string[] }
 
 export function ruler(f: Frame, width: number, today: number, distanceUnit?: number, lang: Language = 'ru', humanity = false): Ticks {
   const t = words[lang]
@@ -199,14 +212,19 @@ export function ruler(f: Frame, width: number, today: number, distanceUnit?: num
       const label = String(n) + (y < 1 ? lang === 'en' ? ' BCE' : ' до н. э.' : '')
       if (at >= f.start && at <= f.end) ticks.push({ at, label: n % step === 0 ? label : undefined })
     }
-    return { ticks, step, unit: lang === 'en' ? 'year' : 'год' }
+    const edges = [f.start,f.end].map(at => {
+      const y = new Date(absoluteTime(-at, today)).getUTCFullYear()
+      return y < 1 ? (1-y) + (lang === 'en' ? ' BCE' : ' до н. э.') : String(y)
+    })
+    return { ticks, step, unit: lang === 'en' ? 'year' : 'год', edges }
   }
   const [base, unit] = calendar ? [1 / YEAR, t.days] : time ? ageUnit(f.span, lang) :
     [distanceUnit, unitName(distanceUnit, lang)]
   // Keep the minor grid above the floating-point spacing even at the far end of the axis.
   const extent = Math.max(Math.abs(f.start), Math.abs(f.end))
   const target = Math.max(f.span / count, 20 * Number.EPSILON * extent) / base
-  const step = Math.max(calendar ? 1 : 0, stepFor(target)) * base
+  let step = Math.max(calendar ? 1 : 0, stepFor(target)) * base
+  if (step > f.span && !calendar) step = stepFor(target / 2) * base
   const minor = step / 10
   const precision = clamp(Math.ceil(-Math.log10(step / base)), 0, 15)
   const first = Math.ceil(f.start / minor)
@@ -233,5 +251,7 @@ export function ruler(f: Frame, width: number, today: number, distanceUnit?: num
     ticks.push({ at, label, middle: i % 5 === 0 })
   }
   const yearLabel = (unit ? unit + ' ' : '') + (lang === 'en' ? 'years' : 'лет')
-  return { ticks, step, unit: time && !calendar ? yearLabel : unit }
+  const edges = [f.start,f.end].map(at => calendar ? calendarDate(absoluteTime(-at,today),lang) :
+    number(Math.abs(at)/base, Math.min(15,precision+1), lang))
+  return { ticks, step, unit: time && !calendar ? yearLabel : unit, edges }
 }
