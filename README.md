@@ -1,24 +1,83 @@
-# Шкала мира · World Scale
+<p align="center"><strong>English</strong> · <a href="README.ru.md">Русский</a></p>
 
-Устанавливаемый атлас на русском и английском языках с двумя линейными шкалами. Первая ведёт от протопланетного диска до сегодняшней даты, вторая — от Солнца до окрестностей Проксимы Центавра.
+<p align="center"><img src="public/mark.svg" width="64" height="64" alt="World Scale logo"></p>
 
-Сайт доступен по адресу [worldscale.ru](https://worldscale.ru/).
+<h1 align="center">World Scale</h1>
 
-![Юрский период на шкале истории Земли](docs/screenshots/history.jpg)
+<p align="center">
+  <strong>Explore 4.567 billion years of history and the distance from the Sun to Proxima Centauri.</strong><br>
+  Follow Galileo’s observations to the orbits of Jupiter’s moons, then take the atlas offline.
+</p>
 
-[История на телефоне](docs/screenshots/phone.jpg) · [Карта событий](docs/screenshots/map.jpg) · [Солнечная система](docs/screenshots/distances.jpg) · [Спутники Юпитера](docs/screenshots/jupiter.jpg) · [Облако Оорта](docs/screenshots/oort.jpg)
+<p align="center">
+  <a href="https://worldscale.ru/">Open the atlas</a> ·
+  <a href="#features">Features</a> · <a href="#gallery">Gallery</a> ·
+  <a href="#quick-start">Quick&nbsp;start</a> · <a href="#checks">Checks</a> ·
+  <a href="#architecture">Architecture</a> · <a href="#documentation">Documentation</a>
+</p>
 
-## Язык
+<p align="center">
+  <a href="#requirements"><img src="docs/badges/node.svg" alt="Node.js 24 or later"></a>
+  <a href="#offline-use"><img src="docs/badges/pwa.svg" alt="Installable app in English and Russian"></a>
+</p>
 
-Переключатель **RU / EN** находится в шапке. При первом открытии сайт учитывает языки браузера. Выбор сохраняется на устройстве. Язык можно поменять без перезагрузки и без сети. Обе версии используют одни и те же координаты, даты и закладки. Поиск по названию работает на обоих языках.
+[![Jurassic panorama above a timeline with six events and a marker at 170 million years ago](docs/screenshots/en/history.png)](docs/screenshots/en/history.png)
 
-Прямые ссылки для локального просмотра — [Шкала мира](http://127.0.0.1:4173/?lang=ru) и [World Scale](http://127.0.0.1:4173/?lang=en). Параметр `lang` имеет приоритет над сохранённым выбором. Для просмотра английского раздела расстояний используйте [World Scale · Distances](http://127.0.0.1:4173/?lang=en#distances).
+*The lower strip shows the entire timeline. The small frame near its right edge spans everything from the first dinosaurs to the opening of the South Atlantic in this view.*
 
-[History](docs/screenshots/en/history.jpg) · [Phone](docs/screenshots/en/phone.jpg) · [Event map](docs/screenshots/en/map.jpg) · [Solar System](docs/screenshots/en/distances.jpg) · [Jupiter system](docs/screenshots/en/jupiter.jpg) · [Oort Cloud](docs/screenshots/en/oort.jpg)
+## Features
 
-## Запуск
+- **Compare events in time.** Pick an era, drag the timeline and zoom in with the wheel or two fingers. New cards appear as the interval narrows. Select the central date to enter a calendar day or an age. **Show list** includes events that could not fit on the screen.
+- **Find events on a map.** Choose **Today → Worldwide → Europe → Apply**, then open the list. You can draw your own rectangle or use **Pan** to move the map. Only events with coordinates match a region. Zooming out past 10 million years clears the filter. The map uses modern boundaries and marks fossil discovery sites.
+- **Compare orbits.** In **Distances**, switch from **All planets** to **Heliopause** or **Oort Cloud**. Select Jupiter and choose **Open system** to see its rings and moons. Use **Inner orbits**, **Full system** or **List**. A numbered button reveals nearby objects.
+- **Keep discoveries together.** Press `/`, `Ctrl+K` or `⌘K` to search both scales by name in either language. Bookmark a find and switch **RU / EN** without reloading. The selected date, filters and bookmarks stay in place.
 
-В корне проекта с Node.js 24 или 26 и npm выполните
+Click the overview strip to move the time window or drag its edges when the frame is wide enough. On either scale, use `←` and `→` to move, hold `Shift` for larger steps and use `+` or `−` to zoom. `Home` and `End` move to the limits. Select the central distance to enter a value.
+
+## Gallery
+
+Select any screenshot to open the full PNG. [How to reproduce these views](docs/screenshots/README.md#english)
+
+<table>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <a href="docs/screenshots/en/map.png"><img src="docs/screenshots/en/map.png" width="100%" alt="Europe selected on the event map with two highlighted markers"></a><br>
+      <strong>Filter by region</strong><br>Two of the 30 mapped events in view fall inside the rectangle.
+    </td>
+    <td width="50%" align="center" valign="top">
+      <a href="docs/screenshots/en/distances.png"><img src="docs/screenshots/en/distances.png" width="100%" alt="The inner planets with Earth at one astronomical unit from the Sun"></a><br>
+      <strong>Inner planets</strong><br>Compare the orbits of Mercury, Venus, Earth and Mars.
+    </td>
+  </tr>
+  <tr>
+    <td align="center" valign="top">
+      <a href="docs/screenshots/en/jupiter.png"><img src="docs/screenshots/en/jupiter.png" width="100%" alt="Io, Europa, Ganymede and Callisto on the kilometre scale from Jupiter"></a><br>
+      <strong>Jupiter’s moons</strong><br>Read the distances from the centre of Jupiter.
+    </td>
+    <td align="center" valign="top">
+      <a href="docs/screenshots/en/oort.png"><img src="docs/screenshots/en/oort.png" width="100%" alt="Oort Cloud with the scale centred on 55,000 astronomical units"></a><br>
+      <strong>Oort Cloud</strong><br>Zoom out until the planetary orbits cluster near the Sun.
+    </td>
+  </tr>
+  <tr>
+    <td align="center" valign="top">
+      <a href="docs/screenshots/en/phone.png"><img src="docs/screenshots/en/phone.png" width="228" alt="Jurassic timeline on a phone with the Triassic extinction and first flowering plants"></a><br>
+      <strong>History on a phone</strong><br>Spread two fingers to explore a shorter interval.
+    </td>
+    <td align="center" valign="top">
+      <a href="docs/screenshots/en/bookmarks.png"><img src="docs/screenshots/en/bookmarks.png" width="228" alt="Phone bookmarks showing Ganymede and the observation of Jupiter’s moons on 7 January 1610"></a><br>
+      <strong>Bookmarks offline</strong><br>Reopen a moon and its discovery after a reload.
+    </td>
+  </tr>
+</table>
+
+## Requirements
+
+Use a modern browser to [open World Scale](https://worldscale.ru/). No account, location permission or database is required. To run it locally, use Node.js 24 or later and npm. Browser tests and screenshot capture also need Chromium.
+
+## Quick start
+
+Run these commands from the repository root.
 
 ```sh
 npm ci
@@ -26,49 +85,66 @@ npm run build
 npm run preview
 ```
 
-Откройте [локальную сборку](http://127.0.0.1:4173/). Если зависимости и сборка уже есть, хватит последней команды. Для разработки используйте `npm run dev`. В этом режиме регистрация service worker отключена.
+Open [History](http://127.0.0.1:4173/?lang=en) on the same device. With dependencies and a current build already in place, only the last command is needed. For development, run `npm run dev` and use the address printed by Vite. Development mode skips service worker registration.
 
-Для размещения на другом сервере достаточно раздать содержимое `dist` из корня сайта по HTTPS. Подойдут статический хостинг и отдельный поддомен. Для `sw.js` и `index.html` оставьте включённой проверку обновлений. [Установка PWA](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Making_PWAs_installable) доступна через меню поддерживающего браузера. На iPhone используйте «Поделиться» → «На экран Домой». Адрес 127.0.0.1 действует на том устройстве, где запущен сервер.
+**Try the journey from 1610 to Ganymede**
 
-После первой загрузки откройте справку и дождитесь отметки «Доступно без интернета». Шкалы, поиск, карта и все изображения находятся в локальном кеше. Для переходов к внешним источникам нужен интернет. Новая версия приложения активируется после закрытия вкладок старой. Закладки сохраняются в localStorage для текущего адреса. Доступ к местоположению, аккаунты и серверная база данных не нужны.
+1. Press `/`, search for `Jupiter’s moons` and open the event dated 7 January 1610.
+2. Select **Add bookmark**. Under **Explore distances**, select **Ganymede**. The scale centres on its orbit at **1,070,400 km** from Jupiter’s centre.
+3. Open Ganymede, check the NASA/JPL image and add a second bookmark. Reload and open **Bookmarks**. Both entries appear together, as in the [phone screenshot](docs/screenshots/en/bookmarks.png).
 
-## Навигация
+Direct links also open [Distances in English](http://127.0.0.1:4173/?lang=en#distances), [History in Russian](http://127.0.0.1:4173/?lang=ru) or [Distances in Russian](http://127.0.0.1:4173/?lang=ru#distances). The `lang` parameter takes precedence over the saved choice, then the browser’s preferred languages. The fallback is Russian.
 
-- Перетаскивайте содержимое влево и вправо. Для приближения наведите курсор и прокрутите колесо или разведите два пальца. Клавиши ← и → сдвигают шкалу, Shift ускоряет сдвиг, + и − меняют масштаб. Home и End перемещают указатель к краям.
-- Нажмите на центральную дату или расстояние, чтобы выбрать охват или ввести значение. Кнопка списка показывает все записи видимого диапазона, в том числе не поместившиеся на шкале.
-- Поиск по клавише / или Ctrl+K охватывает оба раздела. Например, найдите «Спутники Юпитера» и перейдите из события к орбите Ганимеда. Сохраните интересующие записи кнопкой с закладкой.
-- В истории нажмите на название эры для перехода к другому периоду. Нижняя полоса охватывает все 4,567 млрд лет. Нажатие перемещает окно, за края достаточно широкой рамки можно потянуть. После приближения появляются более короткие интервалы и подробные события.
-- Нажмите «Сегодня», затем «Вся Земля». Выберите готовый прямоугольник или выделите свой. В режиме «Двигать» можно сдвигать карту. Для охвата больше 10 млн лет активна вся Земля. При выборе области остаются только события с координатами. Контуры карты современные, метки окаменелостей обозначают места находок.
-- В расстояниях выберите «Все планеты», «Гелиопауза» или «Облако Оорта». Нажмите на планету и откройте её систему для просмотра спутников и колец. Группы близких объектов раскрываются кнопкой с числом. Отдельно доступны ближайшие орбиты, вся система и список.
+## Offline use
 
-## Данные и ограничения
+Open **Help** and wait for **Available offline** before disconnecting. Both scales, search, the map and all illustrations are cached. Following external sources requires a connection. Language and bookmarks use the browser’s `localStorage` for this origin.
 
-| Материал | Содержание |
+[Install the PWA](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Making_PWAs_installable) from a supporting browser’s menu. On iPhone, choose **Share → Add to Home Screen**. Close all tabs and app windows running the old version to let an update activate.
+
+## Checks
+
+| Command | Coverage |
 | --- | --- |
-| [История](docs/history.md) | 233 события, включая 142 точки на карте, 56 записей с календарным днём и 6 с точностью до года. В правом конце шкалы используется локальная дата устройства. |
-| [Границы периодов](src/data/periods.ts) | [Международная стратиграфическая шкала ICS, 2024/12](https://stratigraphy.org/ICSchart/ChronostratChart2024-12.pdf). Для геологического прошлого даты приблизительны. |
-| [Расстояния](docs/solar.md) | 600 записей на 29.12.2026. Солнце, 8 планет, 5 карликовых планет, 486 спутников, 60 других малых планет, 9 комет, 5 зондов, 25 областей и Проксима Центавра. |
-| [Карта](src/map) | Локальные векторы на основе [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/). Пресеты регионов используют прямоугольные границы. |
+| `npm test -- src/language.test.ts` | Run one Vitest file. This example checks translations and shared data. |
+| `npm test` | Run the fast offline tests for scales, catalogues, languages and map geometry. |
+| `npm run build` | Run `tsc --noEmit`, build with Vite and generate the offline cache list and licences. There is no separate linter. |
+| `npm run test:browser` | Run Playwright against an existing build. Leave port 4175 free for its preview server. |
+| `npm run test:full` | Run the fast tests, build and run Chromium scenarios covering installation criteria, offline reloads, gestures, filters, bookmarks and navigation between scales. |
 
-Для спутников планет и Плутона использован [каталог JPL](https://ssd.jpl.nasa.gov/sats/discovery.html) с добавлением земной Луны. Малые тела и их спутники представлены выборочно. Горизонтальная координата отражает большую полуось орбиты или характерное расстояние. Для зондов приведён расчёт на фиксированную дату. Значки, их диаметры и вертикальные смещения условны. Положение тел на небе в реальном времени не моделируется. Оценки границ гелиосферы, облака Оорта и гравитационного влияния Солнца имеют разный физический смысл.
-
-## Иллюстрации и авторство
-
-- В работе над проектом помогали [Codex](https://github.com/codex) и [Claude](https://github.com/claude).
-- 20 панорам и 66 тематических иллюстраций созданы встроенным ImageGen. [Полный набор промптов](docs/illustrations.md). Художественные сцены помогают ориентироваться в эпохах и областях космоса. Детали пейзажей, реконструкции животных и облик аппаратов могут отличаться от оригиналов.
-- [23 научных снимка и мозаики NASA](docs/photos.md) хранятся в `public/photos`. В карточках приведены авторы и номера снимков.
-- Визуализации планет и звёздного неба используют [текстуры Solar System Scope](https://www.solarsystemscope.com/textures/), автор INOVE, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Карты спроецированы на сферы, добавлены освещение, кольца Сатурна и облачность Земли. Некоторые карты условны. Для повторного рендера используйте `npm run art:planets`, эта команда требует сети. Обычная сборка берёт готовые файлы из `public/planets`.
-- Шрифт Onest, значки Lucide, React и вспомогательные библиотеки упакованы локально. При сборке их лицензии попадают в `dist/licenses.txt`.
-
-## Проверки
-
-`npm test` выполняет быстрые проверки без сети. Для браузерных сценариев установите Chromium командой `npm exec -- playwright install chromium`, если его ещё нет. Команда `npm run test:full` проверяет типы, создаёт сборку и прогоняет сценарии Playwright на отдельном порту 4175. В них есть перезагрузка без сети, установка по критериям Chromium, карта, жесты, фильтры, закладки и переходы между разделами.
-
-На Windows с общим кешем Playwright можно хранить тестовый Chromium внутри `node_modules`. После `npm ci` установите его в PowerShell.
+If Chromium is missing, run `npm exec -- playwright install chromium`. On Windows you can keep the headless browser in `node_modules` instead of the shared cache. Run the following in PowerShell after `npm ci`. The [Playwright configuration](playwright.config.ts) detects the local copy.
 
 ```powershell
 $env:PLAYWRIGHT_BROWSERS_PATH = '0'
 npm exec -- playwright install chromium --only-shell
 ```
 
-При следующем запуске тестов конфигурация обнаружит локальную копию автоматически.
+## Architecture
+
+| Layer | Responsibility |
+| --- | --- |
+| [App](src/App.tsx) · [Panels](src/Panels.tsx) | React manages navigation, filters, search, details and saved entries. [Language](src/language.ts) switches labels and the PWA manifest. |
+| [History](src/History.tsx) · [Solar](src/Solar.tsx) | Both views use [scale calculations](src/scale.ts) and [input handling](src/navigation.ts). The [vector map](src/map) loads on demand. |
+| [Catalogue](src/catalog.ts) · [Data](src/data) | TypeScript joins translations, dates, orbital data and cross-links by stable IDs. |
+| [Entry point](src/main.tsx) · [Offline build](scripts/offline.mjs) | Vite packages [local assets](public). The build adds `dist/licenses.txt` and generates `dist/sw.js` from the [worker template](scripts/worker.js). |
+
+## Data and limits
+
+- **History** covers 233 events from the protoplanetary disk to the device’s local date. Of these, 142 have coordinates, 56 specify a day and six specify a year only. [Period boundaries](src/data/periods.ts) follow the [ICS chart, December 2024](https://stratigraphy.org/ICSchart/ChronostratChart2024-12.pdf). Geological dates are approximate. The map uses local [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/) vectors.
+- **Distances** contains 600 entries as of 29 December 2026. These include the Sun, Proxima Centauri, 8 planets, 5 dwarf planets, 486 moons, 60 other minor planets, 9 comets, 5 spacecraft and 25 regions. Planetary and Plutonian moons come from the [JPL catalogue](https://ssd.jpl.nasa.gov/sats/discovery.html), with Earth’s Moon added separately. Small bodies and their moons are a selection.
+
+Horizontal position represents an orbital semi-major axis or a characteristic distance. Spacecraft positions use a fixed date. Icon sizes and vertical offsets are illustrative. The display cannot predict where an object is in the sky. The heliosphere, Oort Cloud and Sun’s gravitational sphere of influence have different physical boundaries.
+
+## Artwork and credits
+
+- [Codex](https://github.com/codex) and [Claude](https://github.com/claude) helped develop this project.
+- ImageGen produced 20 panoramas and 66 event illustrations. [Prompts](docs/illustrations.md) document these artistic reconstructions. Landscapes, animals and spacecraft may differ from their real counterparts.
+- [23 NASA images and mosaics](docs/photos.md) are stored in [public/photos](public/photos). The cards link to image records and credit their creators.
+- Planet and star field textures by INOVE come from [Solar System Scope](https://www.solarsystemscope.com/textures/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The renderer projects maps onto spheres and adds lighting, Saturn’s rings and Earth’s clouds. Some maps are schematic. Normal builds use [bundled renders](public/planets). Only run `npm run art:planets` to regenerate them. Missing textures are downloaded.
+- The Onest font, Lucide icons, React and supporting libraries ship locally with licence notices in `dist/licenses.txt`.
+
+## Documentation
+
+- [History](docs/history.md) and [distances](docs/solar.md) explain dating, coordinates, orbital units and sources in Russian.
+- [Static hosting and rollback](docs/hosting.md#english) covers HTTPS, caching and update checks.
+- [Screenshot guide](docs/screenshots/README.md#english) reproduces the English and Russian galleries.
+- [Agent guide](AGENTS.md) and [project rules](CLAUDE.md) describe the editing and verification workflow in Russian.

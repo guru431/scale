@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="108" height="22" role="img" aria-label="PWA EN · RU">
+  <rect width="108" height="22" rx="5" fill="#16232d"/>
+  <path fill="#58e3c9" d="M46 0h57q5 0 5 5v12q0 5-5 5H46z"/>
+  <g font-family="Verdana,sans-serif" font-size="12" text-anchor="middle">
+    <text x="23" y="15" fill="#f3f9fa">PWA</text>
+    <text x="77" y="15" fill="#071319" font-weight="bold">EN · RU</text>
+  </g>
+</svg>

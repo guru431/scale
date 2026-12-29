@@ -1,0 +1,48 @@
+# World Scale screenshots · Снимки «Шкалы мира»
+
+[English](#english) · [Русский](#русский) · [capture.mjs](capture.mjs)
+
+## English
+
+These PNGs come from the local production build. [The English page](../../README.md#gallery) uses `en/` and [the Russian page](../../README.ru.md#галерея) uses this directory. The script replaces all 14 files. Check for local changes first.
+
+Use Node.js 24+ and npm in the repository root. Start a preview in one terminal. Skip the Chromium installation if the browser is already available.
+
+```sh
+npm ci
+npm exec -- playwright install chromium --only-shell
+npm run build
+npm run preview
+```
+
+With the preview at `http://127.0.0.1:4173/`, run the following in a second terminal at the repository root. The [Windows installation option](../../README.md#checks) works too.
+
+```sh
+node docs/screenshots/capture.mjs
+```
+
+The script uses fresh Chromium contexts, the bundled atlas and fictional browsing sessions. It creates two sample bookmarks through the interface. It fixes the clock at 12:00 UTC on 29 December 2026 in the Europe/Moscow time zone, waits for the service worker, disconnects and reloads before capture. No personal profile or external account is needed.
+
+## Русский
+
+Снимки сделаны на локальной сборке для размещения. [Русская страница](../../README.ru.md#галерея) использует PNG из этого каталога, [английская](../../README.md#gallery) — из `en/`. Скрипт заменит все 14 файлов. Сначала проверьте, нет ли в них чужих правок.
+
+Из корня проекта с Node.js 24+ и npm выполните [команды выше](#english). Если Chromium уже установлен, пропустите его установку. Для Windows есть [вариант с локальным браузером](../../README.ru.md#проверки). Оставьте `npm run preview` на `http://127.0.0.1:4173/` и запустите `node docs/screenshots/capture.mjs` во втором терминале из того же каталога.
+
+Скрипт открывает встроенный каталог в чистых сеансах Chromium и создаёт две тестовые закладки через интерфейс. Время зафиксировано на 29 декабря 2026 года, 12:00 UTC, часовой пояс браузера — Europe/Moscow. Перед съёмкой скрипт дожидается активации service worker, отключает сеть и перезагружает страницу. Личные профили и внешние аккаунты не используются.
+
+## Frames · Кадры
+
+| PNG | English | Русский |
+| --- | --- | --- |
+| `history.png` | Open `/?lang=en` at the Jurassic Period. | Откройте `/?lang=ru` на юрском периоде. |
+| `map.png` | Today → Worldwide → Europe, before applying. | Сегодня → Вся Земля → Европа, до применения фильтра. |
+| `distances.png` | Apply, check the two results, then open Distances. | Примените фильтр, проверьте две записи в списке и откройте «Расстояния». |
+| `oort.png` | Select Oort Cloud in the bottom bar. | Выберите «Облако Оорта» внизу. |
+| `jupiter.png` | Follow the [Ganymede example](../../README.md#quick-start), close the card and choose Inner orbits. | Пройдите [пример с Ганимедом](../../README.ru.md#быстрый-старт), закройте карточку и выберите «Ближние орбиты». |
+| `phone.png` | Open History in a fresh phone session. | Откройте историю в новом сеансе телефона. |
+| `bookmarks.png` | Save Jupiter’s moons and Ganymede, reload and open Bookmarks. | Сохраните «Спутники Юпитера» и Ганимед, перезагрузите страницу и откройте «Закладки». |
+
+Desktop uses 1440 × 900 pixels. The touch viewport is 390 × 844 CSS pixels at 2× density, producing 780 × 1688 PNGs. Open each original and both rendered galleries. Check the language, labels, margins and image credits. Exclude private information, credentials and internal addresses. Stop the preview with `Ctrl+C`.
+
+На компьютере размер кадра — 1440 × 900. Сенсорное окно телефона — 390 × 844 CSS-пикселя с плотностью 2×, размер PNG — 780 × 1688. Откройте каждый оригинал и обе галереи в режиме просмотра. Проверьте язык, подписи, края экрана и авторство изображений. Исключите личные данные, секреты и внутренние адреса. Остановите предпросмотр сочетанием `Ctrl+C`.
