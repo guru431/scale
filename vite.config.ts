@@ -9,6 +9,7 @@ export default defineConfig({
         // Keep the large snapshots separately cacheable, also on simultaneous cold starts.
         codeSplitting: { groups: [
           { name: 'stars', test: /[\\/]stars\.json/, priority: 2 },
+          { name: 'humanity', test: /[\\/]humanity\.json/, priority: 2 },
           { name: 'space-data', test: /[\\/](asteroids|deep|space-wiki)\.json/, priority: 2 },
           { name: 'catalog', test: /src[\\/]data[\\/]/ },
         ] },

@@ -1,9 +1,10 @@
 import { useState, useCallback, useEffectEvent, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
-import { Bookmark, History as HistoryIcon, Menu, Microscope, Orbit, Search } from 'lucide-react'
-import { catalogs, itemByKey, keyFor, solarDomain, startSolar, type Item, type Section } from './catalog'
+import { Bookmark, Earth, Menu, Microscope, Orbit, Search, UsersRound } from 'lucide-react'
+import { catalogs, itemByKey, keyFor, solarDomain, startSolar, type Item, type Section, type Timeline } from './catalog'
 import { applyLanguage, initialLanguage, languageKey, type Language } from './language'
 import { LanguageContext } from './locale'
-import { MAP_LIMIT, MA, periodFor } from './data/periods'
+import { MAP_LIMIT, MA } from './data/periods'
+import { humanDomain, humanPeriods, startHumanity } from './data/humanity'
 import { focusDate, frame, historyDomain, startHistory, limit, type View, DAY_MS, YEAR, calendarMode, intersects, nearest, eventTime } from './scale'
 import { History, arrange } from './History'
 import { bandView, subdivisions } from './bands'
@@ -19,7 +20,7 @@ import { Filters, Help, Info, Modal, PeriodInfo, PeriodList, Results, Scales, Sy
 import { LibraryTools, SaveView, linkFor, readLink, useLibrary, type Snapshot } from './library'
 import { OfflinePanel, useOffline } from './offline'
 import type { HistoryEvent } from './data/history'
-import { categories as allCategories, includesEvent, packTopics, expandTopics, type Topic } from './topics'
+import { categories as allCategories, includesEvent, packTopics, expandTopics, humanTopics, humanTopic, inHumanity, type Topic } from './topics'
 import { warmSearch, type Band } from './search'
 
 type Panel = 'search' | 'list' | 'filters' | 'saved' | 'period' | 'periods' | 'map' | 'system' | 'scale' | 'go' | 'help' | 'view' | 'offlinePanel'
@@ -31,6 +32,7 @@ const tours = [
 ] as const
 
 function sectionFromHash(): Section {
+  if (location.hash === '#humanity') return 'humanity'
   if (location.hash === '#micro' || location.hash.startsWith('#micro/')) return 'micro'
   return location.hash === '#distances' ? 'distances' : 'history'
 }
@@ -56,34 +58,55 @@ function inRegion(e: HistoryEvent, region: Bounds | null) {
   return !region || (e.lat !== undefined && e.lon !== undefined && contains(region, e.lat, e.lon))
 }
 
+type TimeState = View & { day?: number; filters: string[]; region: Bounds | null; target?: string; previous?: Snapshot }
+const domains = { history: historyDomain, humanity: humanDomain }
+const defaults = { history: allCategories, humanity: [...humanTopics] }
+function timeState(key: Timeline, initial?: Snapshot): TimeState {
+  if (initial?.section === key) return { focus: initial.focus, span: initial.span, day: initial.day,
+    region: initial.region ?? null, target: initial.target,
+    filters: key === 'humanity' ? initial.filters : packTopics(expandTopics(initial.filters)) }
+  return { ...(key === 'humanity' ? startHumanity : startHistory), region: null, filters: defaults[key] }
+}
+
+function timeFrame(time: TimeState, key: Timeline, today: number) {
+  const focus = time.day === undefined ? time.focus : (time.day - today) / DAY_MS / YEAR
+  return frame({ focus, span: time.span }, domains[key])
+}
+
 export function App() {
   const [today, setToday] = useState(todayAtUTC)
   const [link] = useState(() => readLink(today))
   const initial = link?.view
   const [lang, setLang] = useState(initialLanguage)
-  const { t, categories, kinds, chronology, bodies, system, related, byId, micro, microById } = catalogs[lang]
+  const { t, categories, humanFilters, kinds, chronology, periods: earthPeriods, bodies, system, related, byId, micro, microById } = catalogs[lang]
   const width = useWidth()
   const [section, setSection] = useState<Section>(initial?.section ?? sectionFromHash())
   const [microId, setMicroId] = useState(initial?.section === 'micro' ? initial.target.slice(6) : microFromHash())
   const topic = microById.get(microId)!
-  const [time, setTime] = useState<View & {day?: number}>(initial?.section === 'history' ? initial : startHistory)
+  const isHuman = section === 'humanity'
+  const timeline = isHuman ? 'humanity' : 'history'
+  const domain = domains[timeline]
+  const [times, setTimes] = useState(() => ({ history: timeState('history', initial), humanity: timeState('humanity', initial) }))
+  const time = times[timeline]
+  const { filters: topics, region, target: timeTarget, previous: previousTime } = time
+  const updateTime = useCallback((patch: Partial<TimeState>, key: Timeline = timeline) => {
+    setTimes(previous => ({ ...previous, [key]: { ...previous[key], ...patch } }))
+  }, [timeline])
+  const setTopics = (filters: string[]) => updateTime({ filters })
   const [space, setSpace] = useState<View>(initial?.section === 'distances' ? initial : startSolar)
   const [model, setModel] = useState<Model | undefined>(initial?.model)
   const [parent, setParent] = useState(initial?.section === 'distances' ? initial.parent : undefined)
   const [units, setUnits] = useState<Record<string, boolean>>(initial?.section === 'distances' ? { [parent ?? 'sun']: !!initial.km } : {})
   const km = units[parent ?? 'sun'] ?? !!parent
   const [previousSun, rememberSun] = useState({ view: startSolar, types: allKinds })
-  const [region, setRegion] = useState<Bounds | null>(initial?.section === 'history' ? initial.region ?? null : null)
-  const [topics, setTopics] = useState<string[]>(initial?.section === 'history' ? packTopics(expandTopics(initial.filters)) : allCategories)
   const [types, setTypes] = useState(initial?.section === 'distances' ? initial.filters : allKinds)
   const [panel, show] = useState<Panel | null>(null)
   const [selection, select] = useState(link?.item)
-  const [timeTarget, pinTime] = useState(initial?.section === 'history' ? initial.target : undefined)
+  const [searchTimeline, setSearchTimeline] = useState<Timeline>()
   const [solarTarget, pinSpace] = useState(initial?.section === 'distances' ? initial.target : undefined)
   const [sequence, setSequence] = useState<string[]>([])
   const [searchId, resetSearch] = useState(0)
   const [group, setGroup] = useState<string[]>()
-  const [previousTime, rememberTime] = useState<Snapshot>()
   const [spot, setSpot] = useState<string>()
   const [spread, setSpread] = useState(initial?.section === 'distances' ? initial.spread : undefined)
   const [first, compare] = useState(link?.first)
@@ -154,6 +177,7 @@ export function App() {
       window.history.pushState(null, '', simpleURL(section))
     }
     select(undefined)
+    setSearchTimeline(undefined)
     setTour(undefined)
     setSpot(undefined)
     show(null)
@@ -237,24 +261,27 @@ export function App() {
     close()
   }
 
-  const clock = frame(time.day === undefined ? time : { ...time, focus: (time.day - today) / DAY_MS / YEAR }, historyDomain)
-  const changeTime = useCallback((v: View, anchor?: number | null, event?: HistoryEvent, exactWindow = false) => {
-    const next = limit(v, historyDomain)
-    const stationary = next.focus === clock.focus && anchor === undefined
-    const calendar = calendarMode(next, today) || event?.year || event?.date
+  const clock = timeFrame(time, timeline, today)
+  const changeTime = useCallback((v: View, anchor?: number | null, event?: HistoryEvent, exactWindow = false, key: Timeline = timeline) => {
+    const next = limit(v, domains[key])
+    const time = times[key]
+    const stationary = next.focus === timeFrame(time, key, today).focus && anchor === undefined
+    const calendar = calendarMode(next, today, key === 'humanity') || event?.date || event?.year
     const day = anchor ?? (stationary && time.day !== undefined && !exactWindow ? time.day :
       !exactWindow && next.focus !== 0 && calendar ? today + Math.round(next.focus * YEAR) * DAY_MS : undefined)
-    setTime({ ...next, day })
-    if (event) pinTime(keyFor(event))
-    else if (!stationary) pinTime(undefined)
-    if (next.span > MAP_LIMIT) setRegion(null)
-  }, [today, clock.focus, time.day])
-  const period = periodFor(-clock.focus, lang)
-  const history = useMemo(() => chronology(today), [chronology, today])
+    updateTime({ ...next, day, target: event ? keyFor(event) : stationary ? time.target : undefined,
+      ...(next.span > MAP_LIMIT && { region: null }) }, key)
+  }, [today, timeline, times, updateTime])
+  const eras = useMemo(() => humanPeriods(today, lang), [today, lang])
+  const periods = isHuman ? eras : earthPeriods
+  const period = periods.find(p => -clock.focus > p.end) ?? periods[periods.length - 1]
+  const events = useMemo(() => chronology(today, true), [chronology, today])
+  const timelines = useMemo(() => ({ history: events.filter(e => !e.humanOnly), humanity: events.filter(inHumanity) }), [events])
+  const history = timelines[timeline]
   const themed = useMemo(() => {
-    const active = new Set(expandTopics(topics))
-    return history.filter(e => active.has(e.topic))
-  }, [history, topics])
+    const active = new Set(isHuman ? topics : expandTopics(topics))
+    return history.filter(e => active.has(isHuman ? humanTopic(e) : e.topic))
+  }, [history, topics, isHuman])
   const eraEvents = useMemo(() => region ? themed.filter(e => inRegion(e, region)) : themed, [region, themed])
   const inRange = (e: HistoryEvent) => intersects(e, clock.start, clock.end)
   const spaceSystem = useMemo(() => system(parent), [parent, system])
@@ -266,8 +293,12 @@ export function App() {
   const filtered = useMemo(() => types.length === allKinds.length ? spaceSystem.objects :
     spaceSystem.objects.filter(b => types.includes(b.kind)), [spaceSystem, types])
   const changeSpace = useCallback((v: View) => { if (v.focus !== space.focus) pinSpace(undefined); setSpace(limit(v, spaceSystem.domain)) }, [spaceSystem, space.focus])
-  const clearHistory = () => { setTopics(allCategories); setRegion(null) }
-  const jump = (p: Band) => { changeTime(bandView(p.start, p.end)); navigate('history') }
+  const clearHistory = () => updateTime({ filters: defaults[timeline], region: null })
+  const jump = (p: Band) => {
+    const key = p.humanity ? 'humanity' : panel === 'periods' ? timeline : 'history'
+    changeTime(bandView(p.start, p.end, !!p.humanity), undefined, undefined, true, key)
+    navigate(key)
+  }
   const preset = (v: View) => {
     if (parent) setTypes(previousSun.types)
     setParent(undefined)
@@ -288,29 +319,41 @@ export function App() {
     if (id !== parent) setTypes(allKinds)
     navigate('distances')
   }
-  function detail(item: Item, order: string[] = []) {
+  function detail(item: Item, order: string[] = [], scope?: Timeline) {
     if (!blocked) initiator.current = document.activeElement as HTMLElement
     if (panel && !nested.current) {
       window.history.pushState({ detail: keyFor(item) }, '', location.href)
       nested.current = true
     }
     setSequence(order)
+    setSearchTimeline(scope)
     select(keyFor(item))
+  }
+  function destination(item: HistoryEvent): Timeline {
+    return item.humanOnly || (searchTimeline ?? timeline) === 'humanity' && inHumanity(item) ? 'humanity' : 'history'
+  }
+  function withTopic(key: Timeline, item: HistoryEvent) {
+    const filters = times[key].filters
+    if (key === 'humanity') return filters.includes(humanTopic(item)) ? filters : [...filters, humanTopic(item)]
+    return includesEvent(filters, item) ? filters : packTopics([...expandTopics(filters), item.topic])
   }
   function locate(item: Item, whole = false) {
     if ('chapter' in item) return navigate('micro', undefined, item.id)
     const adjustments = []
     if ('age' in item) {
-      if (!includesEvent(topics, item)) {
-        setTopics(packTopics([...expandTopics(topics), item.topic]))
+      const key = destination(item)
+      const { region, filters } = times[key]
+      const next = withTopic(key, item)
+      if (next !== filters) {
+        updateTime({filters: next}, key)
         adjustments.push(t[item.topic])
       }
-      if (region && !inRegion(item, region)) { setRegion(null); adjustments.push(t[region.label]) }
+      if (region && !inRegion(item, region)) { updateTime({region: null}, key); adjustments.push(t[region.label]) }
       const span = whole ? (item.age - item.endAge!) * 1.15 : item.date || item.year ? Math.max(3, (item.age - (item.endAge ?? item.age)) * 1.2) :
         item.age === 0 ? 150 : Math.max(50, Math.min(item.age * .6, 250 * MA))
       const age = item.year || whole ? (item.age + item.endAge!) / 2 : item.age
-      changeTime({ focus: -age, span: !whole && region && inRegion(item, region) ? Math.min(span, MAP_LIMIT) : span }, undefined, item)
-      navigate('history')
+      changeTime({ focus: -age, span: !whole && region && inRegion(item, region) ? Math.min(span, MAP_LIMIT) : span }, undefined, item, false, key)
+      navigate(key)
     } else {
       const { domain, objects } = system(item.parent)
       const span = item.toAu ? (item.toAu - item.au) * 1.65 : item.au === 0 ? startSolar.span : item.au * .7
@@ -354,11 +397,8 @@ export function App() {
     setModel(v.model)
     if (v.section === 'micro') {
       setMicroId(v.target.slice(6))
-    } else if (v.section === 'history') {
-      setTime({focus: v.focus, span: v.span, day: v.day})
-      pinTime(v.target)
-      setTopics(packTopics(expandTopics(v.filters)))
-      setRegion(v.span <= MAP_LIMIT ? v.region ?? null : null)
+    } else if (v.section !== 'distances') {
+      updateTime({ ...timeState(v.section, v), previous: undefined }, v.section)
     } else {
       if (v.parent) keepSun()
       setSpace(limit(v, system(v.parent).domain))
@@ -373,10 +413,10 @@ export function App() {
     applyView(v)
     navigate(v.section, v.model, v.section === 'micro' ? v.target.slice(6) : undefined)
   }
-  const items = useMemo(() => isMicro ? [...micro, ...history, ...bodies] :
-    isSolar ? [...bodies, ...history, ...micro] : [...history, ...bodies, ...micro], [isMicro, isSolar, micro, bodies, history])
+  const items = useMemo(() => isMicro ? [...micro, ...events, ...bodies] :
+    isSolar ? [...bodies, ...events, ...micro] : [...events, ...bodies, ...micro], [isMicro, isSolar, micro, bodies, events])
   useEffect(() => warmSearch(items, lang), [items, lang])
-  const dates = useMemo(() => new Map(history.map(item => [item.id, item])), [history])
+  const dates = useMemo(() => new Map(events.map(item => [item.id, item])), [events])
   const getItem = (key: string) => itemByKey(key, dates, byId, microById)
   const item = getItem(selection ?? '')
   const position = sequence.indexOf(selection ?? '')
@@ -390,30 +430,36 @@ export function App() {
   if (panel === 'filters') for (const e of isSolar ? visibleBodies(spaceSystem.objects, solar) : history.filter(e => inRange(e) && inRegion(e, region))) {
     const key = 'age' in e ? e.category : e.kind
     counts[key] = (counts[key] ?? 0) + 1
-    if ('age' in e) counts[e.topic] = (counts[e.topic] ?? 0) + 1
+    if ('age' in e) {
+      const topic = isHuman ? humanTopic(e) : e.topic
+      counts[topic] = (counts[topic] ?? 0) + 1
+    }
   }
-  const choices: Record<string, { title: string; color: string }> = isSolar ? options : categories
+  const choices: Record<string, { title: string; color: string }> = isSolar ? options : isHuman ? humanFilters : categories
   const active = isSolar ? types.filter(key => key in options) : topics
   const narrowed = !isMicro && !Object.keys(choices).every(key => active.includes(key))
   const chips = narrowed ? active.map(k => ({ title: choices[k]?.title ?? t[k as Topic], remove: () => {
     const next = active.length === 1 ? undefined : active.filter(id => id !== k)
     if (isSolar) setTypes(next ?? allKinds)
-    else setTopics(next ?? allCategories)
+    else setTopics(next ?? defaults[timeline])
   }})) : []
-  if (section === 'history' && region) chips.unshift({title: t.box + ' · ' + t[region.label], remove: () => setRegion(null)})
+  if (!isSolar && !isMicro && region) chips.unshift({title: t.box + ' · ' + t[region.label], remove: () => updateTime({region: null})})
   const conditions = chips.map(chip => chip.title).join(', ')
   const mapped = useMemo(() => themed.filter(e => e.lat !== undefined), [themed])
-  const closeUp = frame({focus: clock.focus, span: MAP_LIMIT}, historyDomain)
-  const startMap = (view: View) => { rememberTime(snapshot); changeTime(view, view.focus === 0 ? null : undefined) }
-  const place = spot ? history.find(e => e.id === spot) : undefined
-  const nearby = place && (clock.span > MAP_LIMIT || !inRange(place))
-    ? frame({focus: -place.age, span: Math.min(MAP_LIMIT, Math.max(150, place.age * .6))}, historyDomain)
-    : clock
-  const placeTopics = place && !includesEvent(topics, place) ? packTopics([...expandTopics(topics), place.topic]) : topics
-  const places = place ? history.filter(e => includesEvent(placeTopics, e) && e.lat !== undefined && intersects(e,nearby.start,nearby.end))
+  const closeUp = frame({focus: clock.focus, span: MAP_LIMIT}, domain)
+  const startMap = (view: View) => { updateTime({previous: snapshot}); changeTime(view, view.focus === 0 ? null : undefined) }
+  const place = spot ? dates.get(spot) : undefined
+  const placeKey = place ? destination(place) : timeline
+  const placeClock = placeKey === timeline ? clock : timeFrame(times[placeKey], placeKey, today)
+  const nearby = place && (placeClock.span > MAP_LIMIT || !intersects(place, placeClock.start, placeClock.end))
+    ? frame({focus: -place.age, span: Math.min(MAP_LIMIT, Math.max(150, place.age * .6))}, domains[placeKey])
+    : placeClock
+  const placeTopics = place ? withTopic(placeKey, place) : topics
+  const places = place ? timelines[placeKey].filter(e => (placeKey === 'humanity' ? placeTopics.includes(humanTopic(e)) : includesEvent(placeTopics, e))
+    && e.lat !== undefined && intersects(e,nearby.start,nearby.end))
     : panel === 'map' && clock.span <= MAP_LIMIT ? mapped.filter(inRange) : []
   const mapProps = {
-    spanLabel: place ? focusDate(-nearby.start, nearby.span, today, lang) + ' – ' + focusDate(-nearby.end, nearby.span, today, lang) : undefined,
+    spanLabel: place ? focusDate(-nearby.start, nearby.span, today, lang, placeKey === 'humanity') + ' – ' + focusDate(-nearby.end, nearby.span, today, lang, placeKey === 'humanity') : undefined,
     points: places.map(e => ({
       location: [e.location, t[e.placeType!], e.lat + '°, ' + e.lon + '°',
         e.coordinateStep ? t.roundedCoordinates + ' ' + e.coordinateStep.toLocaleString(lang) + '°' : t.approximatePlace].filter(Boolean).join(' · '),
@@ -422,14 +468,13 @@ export function App() {
     })),
     value: region, onClose: close, onApply: (value: Bounds | null) => {
       if (place) {
-        rememberTime(snapshot)
-        setTopics(placeTopics)
-        if (nearby !== clock) changeTime(nearby, undefined, place)
-        navigate('history')
+        updateTime({ previous: snapshot, filters: placeTopics }, placeKey)
+        if (nearby !== placeClock) changeTime(nearby, undefined, place, false, placeKey)
+        navigate(placeKey)
       } else close()
-      setRegion(value)
+      updateTime({ region: value }, placeKey)
     },
-    detailItem: (id: string) => detail(dates.get(id)!),
+    detailItem: (id: string) => detail(dates.get(id)!, [], placeKey),
     locate: (id: string) => locate(dates.get(id)!),
     nearest: mapped.length ? () => changeTime({focus: nearest(mapped, clock.focus).at, span: clock.span}) : undefined,
   }
@@ -442,13 +487,17 @@ export function App() {
 
   return <LanguageContext value={lang}>
     <header className="top">
-      <button className="brand" aria-label={t.brand + ' · ' + t.home} onClick={() => { clearHistory(); changeTime(startHistory); navigate('history') }}>
+      <button className="brand" aria-label={t.brand + ' · ' + t.home} onClick={() => {
+        setTimes({ ...times, history: timeState('history') })
+        navigate('history')
+      }}>
         <img src="/mark.svg" alt="" />{t.brand}
       </button>
       <nav className="sections" aria-label={t.sections}>
-        <button aria-current={section === 'history' ? 'page' : undefined} onClick={() => navigate('history')}><HistoryIcon />{t.history}</button>
-        <button aria-current={isSolar ? 'page' : undefined} onClick={() => navigate('distances')}><Orbit />{t.distances}</button>
+        <button aria-current={section === 'history' ? 'page' : undefined} onClick={() => navigate('history')}><Earth />{t.history}</button>
+        <button aria-current={isHuman ? 'page' : undefined} onClick={() => navigate('humanity')}><UsersRound />{t.humanity}</button>
         <button aria-current={isMicro ? 'page' : undefined} onClick={() => navigate('micro')}><Microscope />{t.micro}</button>
+        <button aria-current={isSolar ? 'page' : undefined} onClick={() => navigate('distances')}><Orbit />{t.distances}</button>
       </nav>
       <div className="utilities">
         <div className="languages" role="group" aria-label={t.language}>
@@ -460,19 +509,19 @@ export function App() {
         <button className="icon menu" aria-label={t.view} title={t.view} onClick={() => open('view')}><Menu /><span>{t.view}</span></button>
       </div>
     </header>
-    {(conditions || notice || first || (section === 'history' && previousTime) || (isSolar && activeSpread)) && <div className="chips">
+    {(conditions || notice || first || (!isSolar && !isMicro && previousTime) || (isSolar && activeSpread)) && <div className="chips">
       {chips.map(c => <button key={c.title} onClick={c.remove}>{c.title} ×</button>)}
       {conditions && <button onClick={isSolar ? () => setTypes(allKinds) : clearHistory}>{t.clearFilters}</button>}
       {notice && <span role="status">{notice}</span>}
       {first && <button onClick={() => compare(undefined)}>{getItem(first)?.title} · {t.chooseSecond} ×</button>}
-      {section === 'history' && previousTime && <button onClick={() => { restore(previousTime); rememberTime(undefined) }}>{t.mapReturn}</button>}
+      {!isSolar && !isMicro && previousTime && <button onClick={() => { updateTime({ previous: undefined }); restore(previousTime) }}>{t.mapReturn}</button>}
       {isSolar && activeSpread && <button onClick={() => setSpread(undefined)}>{t.spread} · {byId.get(activeSpread)?.title} ×</button>}
     </div>}
     {isMicro ? <Micro topic={topic} change={id => navigate('micro', undefined, id)} blocked={blocked} detail={() => detail(topic)}
       saved={saved.includes(keyFor(topic))} readable={library.readable}
       bookmark={() => library.merge([keyFor(topic)], saved.includes(keyFor(topic)))} />
     : !isSolar ?
-      <History view={clock} today={today} width={width} change={changeTime} activePeriod={period} jump={jump} region={region}
+      <History key={timeline} view={clock} today={today} width={width} change={changeTime} activePeriod={period} periods={periods} jump={jump} region={region}
         todayCommand={view => changeTime(view, null)}
         visit={(view, event) => changeTime(view, undefined, event)} windowChange={v => changeTime(v, undefined, undefined, true)}
         items={eraEvents} current={inWindow} filtered={narrowed} blocked={blocked} saved={saved} clear={clearHistory} target={target}
@@ -485,7 +534,7 @@ export function App() {
         width={width} blocked={blocked} open={open} list={members => { open('list'); setGroup(members.map(keyFor)) }}
         detail={b => detail(byId.get(b.id)!)} />}
     {isMicro && !blocked && error}
-    {panel && <Modal key={panel === 'search' ? panel + searchId : panel} label={panel === 'list' && isSolar ? group ? t.nearby : t.objects : t[panel]} close={close} variant={panel + '-dialog'}>
+    {panel && <Modal key={panel === 'search' ? panel + searchId : panel} label={panel === 'list' && isSolar ? group ? t.nearby : t.objects : panel === 'periods' && isHuman ? t.humanPeriods : t[panel]} close={close} variant={panel + '-dialog'}>
       {!item && error}
       {panel === 'view' && <div className="pad">
         <h2>{t.view}</h2>
@@ -505,7 +554,7 @@ export function App() {
         <SaveView library={library} view={snapshot} done={() => show('saved')} />
       </div>}
       {panel === 'offlinePanel' && <div className="pad"><h2>{t.offlinePanel}</h2><OfflinePanel offline={offline} /></div>}
-      {panel === 'filters' && <Filters history={!isSolar} options={choices} counts={counts} active={active} apply={values => {
+      {panel === 'filters' && <Filters history={section === 'history'} options={choices} counts={counts} active={active} apply={values => {
         if (isSolar) setTypes(values.length === Object.keys(options).length ? allKinds : values)
         else setTopics(values)
         close()
@@ -516,18 +565,18 @@ export function App() {
         <button className="row" onClick={() => startMap({focus: 0, span: 150})}>{t.today}</button>
         <button className="row" onClick={close}>{t.mapClose}</button>
       </div> : <MapPanel {...mapProps} />)}
-      {panel === 'periods' && <PeriodList current={period} jump={jump} bands={subdivisions(clock,today,lang).filter(p => -p.start < clock.end && -p.end > clock.start)} />}
+      {panel === 'periods' && <PeriodList periods={periods} current={period} jump={jump} bands={subdivisions(clock,today,lang,isHuman ? eras : undefined).filter(p => -p.start < clock.end && -p.end > clock.start)} />}
       {panel === 'period' && <PeriodInfo period={period} history={history} select={detail} />}
       {panel === 'system' && <Systems select={openSystem} />}
       {(panel === 'scale' || panel === 'go') && <Scales estimate={!isSolar && !!history.find(e => keyFor(e) === viewTarget && e.year)} space={isSolar} view={isSolar ? solar : clock} parent={parent} today={today}
-        km={km} span={panel === 'scale'} width={width} domain={isSolar ? spaceSystem.domain : historyDomain}
+        km={km} span={panel === 'scale'} width={width} domain={isSolar ? spaceSystem.domain : domain}
         change={(v, day) => {
           if (isSolar) changeSpace(v)
           else changeTime(v, day)
           close()
         }} preset={preset} periodsMenu={() => show('periods')} />}
       {results && <Results mode={panel} title={panel === 'list' && isSolar ? group ? t.nearby : t.objects : t[panel]}
-        select={detail} jump={jump} current={current} tour={i => step(i, 0)}
+        select={detail} jump={jump} current={current} tour={i => step(i, 0)} today={today} humanity={isHuman}
         returning={selection}
         context={isSolar ? { parent, km } : undefined}
         system={panel === 'list' && isSolar && !group ? filtered.slice().sort((a,b) => a.au - b.au) : undefined}
@@ -550,7 +599,7 @@ export function App() {
         <button onClick={close}>{t.exitTour}</button>
         {tour.step < 2 && <button className="text-button" onClick={() => step(tour.index, tour.step + 1)}>{t.next} →</button>}
       </div>}
-      <Info item={item} connections={related(item, history)} locate={locate} close={close} collection={library.name || '★ ' + t.defaultCollection + ' · ' + t.builtin} readable={library.readable}
+      <Info item={item} connections={related(item, timelines.history)} locate={locate} close={close} collection={library.name || '★ ' + t.defaultCollection + ' · ' + t.builtin} readable={library.readable}
         page={results && position >= 0 ? { position, count: sequence.length, browse } : undefined}
         back={panel && !tour ? () => window.history.back() : undefined}
         bookmark={() => library.merge([selection!], saved.includes(selection!))} saved={saved.includes(selection!)} system={openSystem}
@@ -561,7 +610,7 @@ export function App() {
     </Modal>}
     {spot && <Modal label={t.place} close={() => setSpot(undefined)} variant="map-dialog">
       <MapPanel {...mapProps} place={spot} value={null} onClose={() => setSpot(undefined)}
-        detailItem={id => { setSpot(undefined); if (id !== spot) detail(dates.get(id)!) }} />
+        detailItem={id => { setSpot(undefined); if (id !== spot) detail(dates.get(id)!, [], placeKey) }} />
     </Modal>}
   </LanguageContext>
 }

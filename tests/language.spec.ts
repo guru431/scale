@@ -43,7 +43,7 @@ test('название на сайте и в манифесте, запомин�
   await page.reload()
   await check('en', 'World Scale')
   await checkCopy(page)
-  await button(page, 'History').click()
+  await button(page, 'Earth').click()
   await button(page, 'Today').click()
   await page.locator('.map').click()
   await expect(page.locator('.region-map-surface')).toBeVisible()

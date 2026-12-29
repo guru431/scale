@@ -25,14 +25,15 @@ export function useRecord<T>(resource: Resource, event?: HistoryEvent) {
   const [record, setRecord] = useState<T | null>()
   const [attempt, setAttempt] = useState(0)
   const id = event?.id
+  const folder = event?.humanOnly ? 'humanity' : 'history'
   useEffect(() => {
     if (!id) return
     let current = true
     const block = id.startsWith('Q') ? Number(id.slice(1)) % 64 : 'original'
-    load('/history/' + resource + '/' + block + '.json').then(page => {
+    load('/' + folder + '/' + resource + '/' + block + '.json').then(page => {
       if (current) setRecord((page[id] as T | undefined) ?? null)
     }, () => { if (current) setRecord(null) })
     return () => { current = false }
-  }, [id, resource, attempt])
+  }, [id, folder, resource, attempt])
   return { record, retry: () => { setRecord(undefined); setAttempt(n => n + 1) } }
 }

@@ -1,13 +1,13 @@
 import { useState, useRef, useEffect, useLayoutEffect, useMemo, type ReactNode } from 'react'
 import { ArrowRight, ArrowUpRight, Bookmark, Check, ChevronRight, Download, Globe2, MapPin, Minus, Orbit, Search, X } from 'lucide-react'
-import { measure, orbitRange, solarDomain, distance, scaleDistance, hasSatellites, keyFor, lightTime, orbit, type Item } from './catalog'
+import { measure, orbitRange, solarDomain, distance, scaleDistance, hasSatellites, keyFor, lightTime, orbit, type Item, type Timeline } from './catalog'
 import { useLocale } from './locale'
 import { Globe } from './Solar'
 import { IconButton, colorVar } from './Controls'
 import { MA, ORIGIN, chart, periodFor, type Period } from './data/periods'
 import { DAY_MS, YEAR, eventTime, number, periodDates, years, absoluteTime, focusDate, frame, intersects, ruler, wholeSystem, type Domain, type Frame, type View } from './scale'
 import type { HistoryCategory, HistoryEvent } from './data/history'
-import { expandTopics, packTopics, parentOf, sections, type Topic } from './topics'
+import { expandTopics, packTopics, parentOf, sections, humanTopic, inHumanity, type Topic } from './topics'
 import { search, type Hit, type Band } from './search'
 import { Artwork, EventImage, ThumbnailLabel } from './Artwork'
 import { chapters } from './data/micro'
@@ -51,8 +51,9 @@ export function Filters({ history, options, active, apply, counts }: {
   const all = values.length === leaves.length
   const total = values.reduce((n, k) => n + (counts[k] ?? 0), 0)
   const plural = new Intl.PluralRules(lang).select(total)
-  const noun = lang === 'en' ? (names.includes('earth') ? 'event' : 'object') + (plural === 'one' ? '' : 's') :
-    names.includes('earth') ? (plural === 'one' ? 'событие' : plural === 'few' ? 'события' : 'событий') :
+  const events = history || names.includes('hominins')
+  const noun = lang === 'en' ? (events ? 'event' : 'object') + (plural === 'one' ? '' : 's') :
+    events ? (plural === 'one' ? 'событие' : plural === 'few' ? 'события' : 'событий') :
       (plural === 'one' ? 'объект' : plural === 'few' ? 'объекта' : 'объектов')
   const alternative = names.find(k => counts[k])
   function option(id: string, title: string, keys: readonly string[], color: string, parent = false) {
@@ -125,13 +126,14 @@ export function Result({ item, select, context, extra }: {
   </button>
 }
 
-export function Results({ items, select, title, mode, jump, context, system, current, shown, children, tour, filter, returning }: {
-  items: Item[]; select: (item: Item, order: string[]) => void; returning?: string; title: string; mode: 'search' | 'list' | 'saved'; jump: (period: Band) => void
+export function Results({ items, select, title, mode, jump, context, system, current, shown, children, tour, filter, returning, humanity, today }: {
+  items: Item[]; select: (item: Item, order: string[], scope?: Timeline) => void; returning?: string; title: string; mode: 'search' | 'list' | 'saved'; jump: (period: Band) => void
+  humanity: boolean; today: number
   context?: Context; system?: Item[]; current: Item[]; shown?: number; children?: ReactNode; tour: (index: number) => void
   filter: (key?: string) => void
 }) {
-  const { lang, t, kinds, categories } = useLocale()
-  const terms = lang === 'ru' ? ['Пангея', 'Человек', 'Земля', 'Юпитер', 'Оорта', 'ДНК'] : ['Pangaea', 'Human', 'Earth', 'Jupiter', 'Oort', 'DNA']
+  const { lang, t, kinds, categories, humanFilters } = useLocale()
+  const terms = lang === 'ru' ? ['Пангея', 'Люси', 'Пирамиды', 'Юпитер', 'Оорта', 'ДНК'] : ['Pangaea', 'Lucy', 'Pyramids', 'Jupiter', 'Oort', 'DNA']
   const [value, set] = useState('')
   const [scope, setScope] = useState('everywhere')
   const [count, setCount] = useState(50)
@@ -144,10 +146,12 @@ export function Results({ items, select, title, mode, jump, context, system, cur
     setCount(50)
   }, [value, scope])
   const source = useMemo(() => scope === 'window' ? current : scope === 'inSystem' ? system! :
-    scope === 'everywhere' ? items : items.filter(item => ('chapter' in item ? 'micro' : 'age' in item ? 'history' : 'distances') === scope),
+    scope === 'everywhere' ? items : items.filter(item => 'chapter' in item ? scope === 'micro' : 'age' in item ?
+      scope === 'history' ? !item.humanOnly : scope === 'humanity' && inHumanity(item) : scope === 'distances'),
   [scope, items, current, system])
-  const found = useMemo(() => search(source, value, lang, mode === 'search' && ['history', 'everywhere'].includes(scope)),
-    [source, value, lang, mode, scope])
+  const found = useMemo(() => search(source, value, lang, mode === 'search' && ['history', 'everywhere'].includes(scope),
+    mode === 'search' && ['humanity', 'everywhere'].includes(scope) ? today : undefined),
+    [source, value, lang, mode, scope, today])
   useLayoutEffect(() => {
     const id = previous.current
     previous.current = returning
@@ -164,10 +168,11 @@ export function Results({ items, select, title, mode, jump, context, system, cur
     row?.focus({preventScroll: true})
     row?.scrollIntoView({block: 'nearest'})
   }, [returning, count])
-  const openRow = (item: Item) => select(item, found.flatMap(hit => hit.item ? [hit.key] : []))
+  const openRow = (item: Item) => select(item, found.flatMap(hit => hit.item ? [hit.key] : []),
+    scope === 'humanity' || scope === 'history' ? scope : undefined)
   const choose = (hit: Hit) => hit.item ? openRow(hit.item) : jump(hit.band!)
-  const groups = useMemo(() => new Set<string>(mode === 'list' ? source.map(i => 'chapter' in i ? i.chapter : 'age' in i ? i.category : i.kind) : []), [source, mode])
-  const themes = Object.entries({...kinds, ...categories}).filter(([key]) => groups.has(key))
+  const groups = useMemo(() => new Set<string>(mode === 'list' ? source.map(i => 'chapter' in i ? i.chapter : 'age' in i ? humanity ? humanTopic(i) : i.category : i.kind) : []), [source, mode, humanity])
+  const themes = Object.entries(humanity ? humanFilters : {...kinds, ...categories}).filter(([key]) => groups.has(key))
   return <div className="pad catalog">
     <h2>{title}</h2>
     {children}
@@ -181,7 +186,7 @@ export function Results({ items, select, title, mode, jump, context, system, cur
         }} />
     </label>}
     {(mode === 'search' || system) && <div className="quick" role="group" aria-label={t.scope}>
-      {(system ? ['window', 'inSystem'] as const : ['everywhere', 'history', 'distances', 'micro', 'window'] as const).map(s =>
+      {(system ? ['window', 'inSystem'] as const : ['everywhere', 'history', 'humanity', 'micro', 'distances', 'window'] as const).map(s =>
         <button key={s} aria-pressed={scope === s || !!system && scope === 'everywhere' && s === 'window'}
           onClick={() => setScope(s)}>{t[s]}{system && ' · ' + (s === 'window' ? current : system).length}</button>)}
     </div>}
@@ -204,7 +209,7 @@ export function Results({ items, select, title, mode, jump, context, system, cur
       {found.slice(0, count).map(hit => hit.item ?
         <Result key={hit.key} item={hit.item} select={openRow} context={mode === 'list' || scope === 'window' ? context : undefined} extra={hit.extra} /> :
         <button className="result" key={hit.key} onClick={() => choose(hit)}>
-          <img className="thumb" src={'/scenes/' + periodFor(hit.band!.start).image + '.webp'} alt="" />
+          <img className="thumb" src={'/scenes/' + (hit.band!.image ?? periodFor(hit.band!.start).image) + '.webp'} alt="" />
           <span><b>{hit.title}</b><small>{hit.extra}</small></span><ChevronRight />
         </button>)}
       {found.length > count && <button className="text-button more" onClick={() => { focusRow.current = count; setCount(count + 50) }}>{t.more} · {found.length - count}</button>}
@@ -215,12 +220,12 @@ export function Results({ items, select, title, mode, jump, context, system, cur
   </div>
 }
 
-export function PeriodList({ current, jump, bands }: { current: Period; jump: (p: Band) => void; bands: Band[] }) {
-  const { lang, t, periods } = useLocale()
+export function PeriodList({ current, jump, bands, periods }: { current: Period; jump: (p: Band) => void; bands: Band[]; periods: Period[] }) {
+  const { lang, t } = useLocale()
   const active = useRef<HTMLButtonElement>(null)
   useEffect(() => { requestAnimationFrame(() => active.current?.scrollIntoView({ block: 'center' })) }, [])
   return <div className="pad catalog">
-    <h2>{t.periods}</h2>
+    <h2>{current.humanity ? t.humanPeriods : t.periods}</h2>
     <div className="results">{bands.filter(b => !('era' in b)).map(b => <button className="row" key={b.title} onClick={() => jump(b)}>{b.title}</button>)}{periods.map(p => <button className={'result ' + (p === current ? 'chosen' : '')}
       ref={p === current ? active : null} key={p.title} onClick={() => jump(p)}>
       <img className="thumb" alt="" src={'/scenes/' + p.image + '.webp'} />
@@ -240,7 +245,7 @@ export function PeriodInfo({ period, history, select }: { period: Period; histor
       <h2>{period.title}</h2>
       <div className="detail-time">{periodDates(period, lang)}</div>
       <p>{period.story}</p>
-      <a href={chart} target="_blank" rel="noreferrer">{t.chart} <ArrowUpRight /></a>
+      {period.humanity ? <small>{t.humanHelp}</small> : <a href={chart} target="_blank" rel="noreferrer">{t.chart} <ArrowUpRight /></a>}
       <h3>{t.periodEvents} · {items.length}</h3>
       {items.slice(0, count).map(e => <Result key={e.id} item={e} select={select} extra={e.age > period.start ? t.earlier : undefined} />)}
       {count < items.length && <button className="text-button more" onClick={() => setCount(count + 50)}>{t.more} · {items.length - count}</button>}
@@ -310,9 +315,10 @@ export function Info({ item: it, connections, locate, bookmark, saved, system, b
       <div className="section-name">◆ {theme.title}{event && ' · ' + t[it.topic]}</div>
       <h2>{it.title}</h2>
       <div className="detail-time">{micro ? it.fact : event ? (it.action && it.action !== 'datedEvent' ? t[it.action] + ' · ' : '') + eventTime(it, lang) : (parent ? parent.title + ' · ' : '') + orbit(it, lang)}</div>
-      {event ? <small>{it.action === 'firstRecord' ? t.fossilSpan : it.uncertain && !it.year ? t.uncertainRange : it.approximate ? t.approxYear : it.month ? t.uncertainMonth : it.year && !it.endYear ? t.uncertainYear : it.endAge !== undefined ? t.duration : it.date || it.age === 0 ? t.exactDate : t.estimate}</small> :
+      {event ? <small>{it.action === 'firstRecord' ? t.fossilSpan : it.uncertain ? t.uncertainRange : it.approximate ? t.approxYear : it.month ? t.uncertainMonth : it.year && !it.endYear ? t.uncertainYear : it.endAge !== undefined ? t.duration : it.date || it.age === 0 ? t.exactDate : t.estimate}</small> :
         space && <small>{t[measure(it)]}</small>}
       {event && boundary && <p>{t.boundary} · {boundary.short} / {periodFor(it.age, lang).short}</p>}
+      {event && it.action === 'cityDate' && <p>{t.cityNote}</p>}
       {event && it.location && <button className="place" onClick={place}><MapPin />{it.location} · {t.place}</button>}
       {first && keyFor(first) !== keyFor(it) && <Comparison a={first} b={it} />}
       {micro ? <><p>{it.lead}</p><p>{it.detail}</p><WikiLinks titles={it.wiki} /></> :
@@ -403,8 +409,9 @@ export function Scales({ estimate, space, view, change, preset, today, parent, p
   km: boolean; span: boolean; domain: Domain; width: number
 }) {
   const { t, lang, solarViews, byId } = useLocale()
+  const human = !space && domain.min !== -ORIGIN
   const spans: [string, number][] = [
-    [t.fullHistory, ORIGIN], [t.mesozoic, 185.902 * MA],
+    [human ? t.allHumanity : t.fullHistory, -domain.min], human ? [years(5000, lang), 5000] : [t.mesozoic, 185.902 * MA],
     ...[10 * MA, MA, 100_000, 10_000, 1000, 100, 1].map((span): [string, number] => [years(span, lang), span]),
     [lang === 'ru' ? '7 дней' : '7 days', 7 / YEAR],
   ]
@@ -413,13 +420,13 @@ export function Scales({ estimate, space, view, change, preset, today, parent, p
   const [date, setDate] = useState(!space && absoluteTime(-view.focus, today) >= Date.parse('0001-01-01') ? iso(absoluteTime(-view.focus, today)) : '')
   const base = space ? distanceUnit(view, km) : 1
   const factor = 1 / base
-  const max = space ? Number((domain.max * factor).toPrecision(15)) : ORIGIN
+  const max = space ? Number((domain.max * factor).toPrecision(15)) : -domain.min
   const [offset, setOffset] = useState(String(Number((Math.abs(view.focus) * factor).toPrecision(15))))
   const [invalid, setInvalid] = useState(false)
   const unit = space ? unitName(base, lang) : t.yearsAgo
   const label = space ? t.distance + ' · ' + unit : unit
-  const fmt = (n: number) => space ? scaleDistance(n, step, km, lang, base) : focusDate(-n, view.span, today, lang)
-  const { step } = ruler(view, width, today, space ? 1 / factor : undefined, lang)
+  const fmt = (n: number) => space ? scaleDistance(n, step, km, lang, base) : focusDate(-n, view.span, today, lang, human)
+  const { step } = ruler(view, width, today, space ? 1 / factor : undefined, lang, human)
   return <div className="pad scales">
     <h2>{t.scale}</h2>
     <div className="quick">
@@ -462,7 +469,7 @@ export function Scales({ estimate, space, view, change, preset, today, parent, p
         <button className="text-button" onClick={periodsMenu}>{t.toPeriod} <ChevronRight /></button>
         <p>{t.interval}</p>
         <div className="scale-grid">{spans.map(([title, span], i) => <button key={title}
-          onClick={() => change({ focus: i === 1 ? -158.951 * MA : view.focus, span })}>{title}</button>)}</div>
+          onClick={() => change({ focus: i === 1 ? human ? -2500 : -158.951 * MA : view.focus, span })}>{title}</button>)}</div>
       </>}
     </>}
   </div>
@@ -477,6 +484,8 @@ export function Help({ offline, install }: { offline: ReturnType<typeof useOffli
     <h3>{t.earthHistory}</h3>
     <p>{t.timelineHelp}</p>
     <p><Globe2 /> {t.mapHelp}</p>
+    <h3>{t.humanity}</h3>
+    <p>{t.humanHelp}</p>
     <h3>{t.distances}</h3>
     <p>{t.solarHelp}</p>
     <p>{t.spaceHelp}</p>

@@ -25,7 +25,7 @@ async function day(page: Page, value: string) {
 test('repeated dismissals leave no empty Back steps, pair links round trip', async ({context,page}) => {
   await context.grantPermissions(['clipboard-write','clipboard-read'])
   await open(page)
-  await button(page,'Расстояния').click()
+  await button(page,'Космос').click()
   for (const key of ['Escape','click','Escape']) {
     await find(page,'Ганимед')
     if (key === 'click') await page.locator('.detail-dialog .close').click()
@@ -81,9 +81,9 @@ test('date precision, neighbors with identical positions and duration overview',
   await page.keyboard.press('+')
   const focus = page.locator('.focus-value')
   await expect(focus).toHaveText(/около 1455/)
-  await button(page,'Расстояния').click()
+  await button(page,'Космос').click()
   await page.keyboard.press('ArrowRight')
-  await button(page,'История').click()
+  await button(page,'Земля').click()
   await expect(focus).toHaveText(/около 1455/)
   await focus.click()
   await expect(page.locator('.scales')).toContainText('Расчётный центр')
@@ -262,7 +262,7 @@ test('solar labels, local reference and accessible orbit units', async ({page}) 
 
 test('compact planets link to their projections and resize consistently', async ({page}) => {
   await open(page)
-  await button(page,'Расстояния').click()
+  await button(page,'Космос').click()
   await button(page,'Все планеты').click()
   await button(page,'Фильтры').click()
   await button(page,'Только · Планеты').click()
@@ -306,7 +306,7 @@ test('orbit layer belongs to saved view and shared URL, Back restores the link',
   await page.keyboard.press('Escape')
   await button(page,'К Солнцу').click()
   await expect(page.locator('.chips')).toHaveCount(0)
-  await button(page,'История').click()
+  await button(page,'Земля').click()
   await page.goBack()
   await expect(page).not.toHaveURL(/item=/)
   await page.goBack()

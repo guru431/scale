@@ -20,7 +20,8 @@ export interface HistoryEvent {
   topic: Topic
   /** Wikipedia article titles in Russian and English, verified as a pair. */
   wiki: [string, string]
-  action?: 'opened' | 'founded' | 'created' | 'found' | 'introduced' | 'effective' | 'launchDate' | 'maiden' | 'startEvent' | 'published' | 'inaugural' | 'datedEvent' | 'firstRecord'
+  action?: 'opened' | 'founded' | 'created' | 'found' | 'introduced' | 'effective' | 'launchDate' | 'maiden' | 'startEvent' | 'published' | 'inaugural' | 'datedEvent' | 'firstRecord' | 'birth' | 'filmRelease' | 'cityDate'
+  humanOnly?: boolean
   /** 1 is a global milestone, 4 a close-up detail. */
   rank: 1 | 2 | 3 | 4
   /** Editorial introduction. Longer texts are loaded by ID from the local edition. */

@@ -6,7 +6,7 @@ test.beforeEach(async ({ page }) => {
 
 test('microworld routes, markers, keyboard, bookmarks and bilingual search', async ({page}) => {
   await page.goto('/?lang=ru')
-  await page.locator('.sections').getByText('Микромир').click()
+  await page.locator('.sections').getByText('Клетка').click()
   const title = page.locator('h1')
   await expect(title).toHaveText('Животная клетка')
   await page.locator('.micro-pin').getByText('Клеточное ядро').click()
@@ -21,7 +21,7 @@ test('microworld routes, markers, keyboard, bookmarks and bilingual search', asy
   await page.reload()
   await expect(title).toHaveText('Cell nucleus')
   await page.keyboard.press('/')
-  await page.locator('.search-dialog .quick').getByText('Microworld').click()
+  await page.locator('.search-dialog .quick').getByText('Cell').click()
   const field = page.getByRole('searchbox')
   await field.fill('РНК')
   await field.press('Enter')

@@ -32,7 +32,7 @@ export const periods = intervals.map(([start, title, era, image, color, story], 
   start: start * MA, end: (intervals[i + 1]?.[0] ?? 0) * MA, title, era, image, color, story,
   short: ['Катархей', 'Архей', 'Протерозой', 'Кембрий', 'Ордовик', 'Силур', 'Девон', 'Карбон', 'Пермь', 'Триас', 'Юра', 'Мел', 'Палеоген', 'Неоген', 'Четвертичный'][i],
 }))
-export type Period = typeof periods[number]
+export type Period = typeof periods[number] & { humanity?: boolean; dates?: string }
 
 const english: Record<string, [string, string]> = {
   Катархей: ['Hadean', 'Dust grains in the disk around the young Sun stuck together to form larger and larger bodies. One grew into Earth. As heavy metals sank toward its center, the surface cooled. Tiny zircon crystals still carry traces of reactions between rock and liquid water.'],

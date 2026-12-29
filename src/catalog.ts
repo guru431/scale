@@ -1,5 +1,7 @@
 import { events, type HistoryCategory, type HistoryEvent } from './data/history'
 import { additionalEvents } from './data/edition'
+import { humanMilestones } from './data/humanity'
+import { humanTopics, parentOf } from './topics'
 import { earlyEN } from './data/early.en'
 import { lateEN } from './data/late.en'
 import { bodies as originalBodies, type SolarKind, type SolarObject } from './data/solar'
@@ -18,7 +20,8 @@ export function itemByKey(key: string, history: Map<string,HistoryEvent>, space:
   if (key.startsWith('history/')) return history.get(key.slice(8))
   if (key.startsWith('micro/')) return micro.get(key.slice(6))
 }
-export type Section = 'history' | 'distances' | 'micro'
+export type Timeline = 'history' | 'humanity'
+export type Section = Timeline | 'distances' | 'micro'
 
 // Each pair can be followed in both directions. IDs are local to a section.
 export const links: Record<string, string[]> = {
@@ -53,8 +56,10 @@ function createCatalog(lang: Language) {
   const byId = new Map(bodies.map(b => [b.id, b]))
   const micro = microFor(lang)
   const microById = new Map(micro.map(entry => [entry.id, entry]))
-  const eventById = new Map(entries.map(e => [e.id, e]))
-  const chronology = (today: number) => entries.map(e => normalizeDates(e, today)).sort((a, b) => b.age - a.age)
+  const allEvents = [...entries, ...humanMilestones(lang), ...additionalEvents(lang, true)]
+  const eventById = new Map(allEvents.map(e => [e.id, e]))
+  const chronology = (today: number, all = false) => (all ? allEvents : entries)
+    .map(e => normalizeDates(e, today)).sort((a, b) => b.age - a.age)
   const satellites = (parent: string) => solar.filter(b => b.parent === parent)
 
   const categories: Record<HistoryCategory, { title: string; color: string }> = {
@@ -65,6 +70,7 @@ function createCatalog(lang: Language) {
     human: { title: t.human, color: '#e6a1e8' },
     space: { title: t.space, color: '#ac9bff' },
   }
+  const humanFilters = Object.fromEntries(humanTopics.map(key => [key, { title: t[key], color: categories[parentOf[key]].color }]))
   const kinds: Record<SolarKind, { title: string; color: string }> = {
     star: { title: t.star, color: '#ffbf54' },
     planet: { title: t.planet, color: '#65e5cf' },
@@ -121,7 +127,7 @@ function createCatalog(lang: Language) {
     return history.filter(e => links[e.id]?.includes(item.id))
   }
 
-  return { lang, t, categories, kinds, solarViews, periods: periodsFor(lang), chronology, eventById, bodies, byId, micro, microById, satellites, system, related }
+  return { lang, t, categories, humanFilters, kinds, solarViews, periods: periodsFor(lang), chronology, eventById, bodies, byId, micro, microById, satellites, system, related }
 }
 
 export const catalogs = { ru: createCatalog('ru'), en: createCatalog('en') }

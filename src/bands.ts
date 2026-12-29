@@ -1,4 +1,4 @@
-import { MA, periodFor, periodsFor } from './data/periods'
+import { MA, periodFor, periodsFor, type Period } from './data/periods'
 import type { Language } from './language'
 import { DAY_MS, YEAR, calendarMode, absoluteTime, historyDomain, type Frame } from './scale'
 
@@ -51,9 +51,10 @@ function calendarBands(view: Frame, today: number, lang: Language) {
   return bands
 }
 
-export function subdivisions(view: Frame, today: number, lang: Language = 'ru') {
+export function subdivisions(view: Frame, today: number, lang: Language = 'ru', eras?: Period[]) {
   const periods = periodsFor(lang)
   if (calendarMode(view, today)) return calendarBands(view, today, lang)
+  if (eras) return eras
   if (view.span > 90 * MA || -view.end > 251.902 * MA) return periods
   const rows = view.span > 23 * MA ? epochs : [...epochs.slice(0, 3), ...stages, ...epochs.slice(6)]
   const bands = rows.map(([age, ru, en], i) => {
@@ -74,6 +75,6 @@ export function namedBands(lang: Language) {
   }))
 }
 
-export function bandView(start: number, end: number) {
-  return { focus: -(start + end) / 2, span: Math.min(historyDomain.max - historyDomain.min, (start - end) * 2.45) }
+export function bandView(start: number, end: number, humanity = false) {
+  return { focus: -(start + end) / 2, span: Math.min(historyDomain.max - historyDomain.min, (start - end) * (humanity ? 1 : 2.45)) }
 }

@@ -1,10 +1,11 @@
 import { catalogs, keyFor, type Item } from './catalog'
 import { namedBands } from './bands'
+import { humanPeriods } from './data/humanity'
 import type { Language } from './language'
 import { periodDates } from './scale'
 import { skyNames, wikiTitles } from './data/spaceWiki'
 
-export type Band = { title: string; short: string; start: number; end: number }
+export type Band = { title: string; short: string; start: number; end: number; humanity?: boolean; image?: string; dates?: string }
 export type Hit = { item?: Item; band?: Band; rank: number; extra?: string; title: string; key: string }
 
 export const simplify = (s: string) => s.toLowerCase().replaceAll('ё', 'е')
@@ -33,6 +34,7 @@ function index(item: Item, lang: Language) {
   const values = micro ? [t[item.chapter], item.fact, ...item.wiki] :
     e ? [item.location !== item.title && item.location, item.date, item.endDate, item.year, item.endYear,
     item.month && item.year + '-' + String(item.month).padStart(2, '0'), categories[item.category].title,
+    item.action === 'birth' && item.wiki[0].split(', ').reverse().join(' '),
     t[item.topic], item.action && t[item.action], ...(!item.action ? item.wiki : [])] : [kinds[item.kind].title]
   if ('kind' in item) {
     const { star, deep, minor } = item
@@ -75,14 +77,18 @@ export function warmSearch(items: Item[], lang: Language) {
   return () => cancel()
 }
 
-export function search(items: Item[], value: string, lang: Language, includeBands = false) {
+export function search(items: Item[], value: string, lang: Language, includeBands = false, humanToday?: number) {
   const query = simplify(value).replace(/^пангея$/, 'панге')
-  const { t, periods } = catalogs[lang]
+  const { t } = catalogs[lang]
   const other = catalogs[lang === 'ru' ? 'en' : 'ru']
   const rows: Hit[] = []
-  if (includeBands && query) {
-    const alternate = [...other.periods, ...namedBands(other.lang)]
-    ;[...periods, ...namedBands(lang)].forEach((band, i) => {
+  if ((includeBands || humanToday !== undefined) && query) {
+    const bands = (code: Language) => [
+      ...(includeBands ? [...catalogs[code].periods, ...namedBands(code)] : []),
+      ...(humanToday === undefined ? [] : humanPeriods(humanToday, code)),
+    ]
+    const alternate = bands(other.lang)
+    bands(lang).forEach((band, i) => {
       const match = (b: Band) => Math.min(rank(b.title, query), rank(b.short, query),
         'era' in b ? rank(String(b.era), query) : 5)
       const local = match(band), foreign = match(alternate[i])

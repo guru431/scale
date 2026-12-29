@@ -1,7 +1,7 @@
 {
   "name": "Шкала мира",
   "short_name": "Шкала мира",
-  "description": "Исследуйте историю Земли, космос от Солнца до горизонта Вселенной и микромир от клетки до элементарных частиц.",
+  "description": "Исследуйте историю Земли и человечества, устройство клетки и космос от Солнца до горизонта Вселенной.",
   "lang": "ru",
   "id": "/",
   "start_url": "/?launch=ru",
@@ -15,8 +15,9 @@
     { "src": "/icon-mask.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
-    { "name": "История Земли", "url": "/?launch=ru#history" },
-    { "name": "Расстояния", "url": "/?launch=ru#distances" },
-    { "name": "Микромир", "url": "/?launch=ru#micro" }
+    { "name": "Земля", "url": "/?launch=ru#history" },
+    { "name": "Человек", "url": "/?launch=ru#humanity" },
+    { "name": "Клетка", "url": "/?launch=ru#micro" },
+    { "name": "Космос", "url": "/?launch=ru#distances" }
   ]
 }

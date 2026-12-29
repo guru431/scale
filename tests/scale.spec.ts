@@ -124,7 +124,7 @@ test('поиск по двум разделам, календарь и сохр�
 })
 
 test('реальные проекции планет, дальние области и локальная орбита', async ({ page }) => {
-  await button(page, 'Расстояния').click()
+  await button(page, 'Космос').click()
   const earth = page.locator('.planet').filter({ hasText: 'Земля' })
   const box = (await earth.boundingBox())!
   expect(box.x + box.width / 2).toBeCloseTo(1440 / 2.08, 0)
@@ -162,7 +162,7 @@ test('манифест, перезапуск, карта и обе шкалы п
   await page.locator('.map').click()
   await expect(page.locator('.region-map-surface')).toBeVisible()
   await page.keyboard.press('Escape')
-  await button(page, 'Расстояния').click()
+  await button(page, 'Космос').click()
   await button(page, 'Все планеты').click()
   await expect.poll(() => page.locator('.globe.saturn').evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0)
   await page.reload()
@@ -182,7 +182,7 @@ test('события и объекты связаны в обоих направ
 })
 
 test('каталог спутников, полная система, фильтр и единицы измерения', async ({ page }) => {
-  await button(page, 'Расстояния').click()
+  await button(page, 'Космос').click()
   await button(page, 'Луны и кольца').click()
   await page.locator('.result').filter({ hasText: 'Юпитер' }).click()
   await expect(page.locator('.planet')).toHaveCount(5)
@@ -223,7 +223,7 @@ test('телефон, жест двумя пальцами и доступ к к
   await page.locator('.map').click()
   await expect(button(page, 'Применить')).toBeInViewport()
   await button(page, 'Применить').click()
-  await button(page, 'Расстояния').click()
+  await button(page, 'Космос').click()
   await page.locator('.distance-menu').click()
   await page.locator('.scales .row').filter({ hasText: 'Облако Оорта' }).click()
   await expect(page.locator('.zone-name')).toContainText('Облако Оорта')

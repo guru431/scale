@@ -5,7 +5,7 @@
 <h1 align="center">World Scale</h1>
 
 <p align="center">
-  <strong>Explore 4.567 billion years of history, cosmic distances and the microworld from cells to elementary particles.</strong><br>
+  <strong>Explore the history of Earth and humanity, the inner workings of a cell and the scale of space.</strong><br>
   Follow Galileo’s observations to the orbits of Jupiter’s moons, then take the atlas offline.
 </p>
 
@@ -29,13 +29,14 @@
 
 - **Compare events in time.** Pick an era, drag the timeline and zoom in with the wheel or two fingers. New cards appear as the interval narrows. Select the central date to enter a calendar day or an age. **Show list** includes events that could not fit on the screen.
 - **Find events on a map.** Choose **Today → Worldwide → Europe → Apply**, then open the list. You can draw your own rectangle or use **Pan** to move the map. Only events with coordinates match a region. Zooming out past 10 million years clears the filter. The map uses modern boundaries and marks fossil discovery sites.
-- **Compare orbits.** In **Distances**, switch from **All planets** to **Heliopause** or **Oort Cloud**. Select Jupiter and choose **Open system** to see its rings and moons. Use **Inner orbits**, **Full system** or **List**. A numbered button reveals nearby objects.
-- **Explore deep space.** In **Distances**, choose **Universe** or use the scale menu at the bottom on mobile. Search for M31, Sirius, NGC 4486 or the Boötes Void. Select **3D** to explore seven scenes. Drag to rotate, scroll or pinch to zoom and select a label to open a card. Try the Oort Cloud cutaway and compare galaxy shapes in the Milky Way scene.
-- **Dive into the microworld.** Choose **Microworld → Cell nucleus → Chromosome** using the labels on the illustrations. Step through topics with `←` and `→` or swipe the picture. Use **All topics** to jump to DNA, RNA or the proton. **Atoms** includes a periodic table of all 118 elements. **Fermions** and **Bosons** include an interactive Standard Model chart.
-- **Keep discoveries together.** Press `/`, `Ctrl+K` or `⌘K` to search all three sections by name in either language. Bookmark a find and switch **RU / EN** without reloading. The selected date, filters and bookmarks stay in place.
-- **Narrow the timeline.** Under **Filters**, expand any category and select one or more subcategories. Try **Climate → Storms and cyclones** together with **Geology → Volcanoes**. Each event links to Wikipedia in the selected language.
+- **Trace human history.** Open **Humanity** and select **Human history** above the title. Choose **Ancient world** to compare early writing with the construction of the pyramids. **Today** takes you to the right edge. Earth and Humanity each retain their own zoom level and filters.
+- **Compare orbits.** In **Space**, switch from **All planets** to **Heliopause** or **Oort Cloud**. Select Jupiter and choose **Open system** to see its rings and moons. Use **Inner orbits**, **Full system** or **List**. A numbered button reveals nearby objects.
+- **Explore deep space.** In **Space**, choose **Universe** or use the scale menu at the bottom on mobile. Search for M31, Sirius, NGC 4486 or the Boötes Void. Select **3D** to explore seven scenes. Drag to rotate, scroll or pinch to zoom and select a label to open a card. Try the Oort Cloud cutaway and compare galaxy shapes in the Milky Way scene.
+- **Dive into the microworld.** Choose **Cell → Cell nucleus → Chromosome** using the labels on the illustrations. Step through topics with `←` and `→` or swipe the picture. Use **All topics** to jump to DNA, RNA or the proton. **Atoms** includes a periodic table of all 118 elements. **Fermions** and **Bosons** include an interactive Standard Model chart.
+- **Keep discoveries together.** Press `/`, `Ctrl+K` or `⌘K` to search all four sections by name in either language. Bookmark a find and switch **RU / EN** without reloading. The selected date, filters and bookmarks stay in place.
+- **Narrow the timeline.** In **Earth → Filters**, expand a category and select one or more subcategories. Try **Climate → Storms and cyclones** together with **Geology → Volcanoes**. Each event links to Wikipedia in the selected language.
 
-Click the overview strip to move the time window or drag its edges when the frame is wide enough. On either scale, use `←` and `→` to move, hold `Shift` for larger steps and use `+` or `−` to zoom. `Home` and `End` move to the limits. Select the central distance to enter a value.
+Click the overview strip to move the time window or drag its edges when the frame is wide enough. On each timeline and the space scale, use `←` and `→` to move, hold `Shift` for larger steps and use `+` or `−` to zoom. `Home` and `End` move to the limits. Select the central distance to enter a value.
 
 Select the central value for **Go to**, or the tick spacing between the zoom buttons for **Span**. The map can zoom in around the current date. Presets select rectangles that may include parts of neighbouring regions. Drag a rectangle or use **Two corners** with the arrow keys and Enter. **Coordinates** accepts southern, western, northern and eastern limits in degrees. To cross the antimeridian, set the west limit higher than the east limit. Preview the rectangle and count, then apply. The map in an entry also lets you filter the timeline and return to your original view.
 
@@ -47,7 +48,9 @@ An empty search offers two guided tours. Choose **Compare** in an entry, then pi
 
 Select any screenshot to open the full PNG. [How to reproduce these views](docs/screenshots/README.md#english)
 
-[![Animal cell with labelled organelles and eight Microworld chapters](docs/screenshots/en/micro.png)](docs/screenshots/en/micro.png)
+[![The Humanity timeline with a Miocene forest panorama and early ape fossils](docs/screenshots/en/humanity.png)](docs/screenshots/en/humanity.png)
+
+[![Animal cell with labelled organelles and eight chapters](docs/screenshots/en/micro.png)](docs/screenshots/en/micro.png)
 
 <table>
   <tr>
@@ -106,7 +109,7 @@ npm run build
 npm run preview
 ```
 
-Open [History](http://127.0.0.1:4173/?lang=en) on the same device. With dependencies and a current build already in place, only the last command is needed. For development, run `npm run dev` and use the address printed by Vite. Development mode skips service worker registration.
+Open [Earth](http://127.0.0.1:4173/?lang=en) on the same device. With dependencies and a current build already in place, only the last command is needed. For development, run `npm run dev` and use the address printed by Vite. Development mode skips service worker registration.
 
 **Try the journey from 1610 to Ganymede**
 
@@ -114,11 +117,11 @@ Open [History](http://127.0.0.1:4173/?lang=en) on the same device. With dependen
 2. Select **Add bookmark**. Under **Explore distances**, select **Ganymede**. The scale centres on its orbit at **1,070,400 km** from Jupiter’s centre.
 3. Open Ganymede, check the NASA/JPL image and add a second bookmark. Reload and open **Bookmarks**. Both entries appear together, as in the [phone screenshot](docs/screenshots/en/bookmarks.png).
 
-Direct links also open [Distances in English](http://127.0.0.1:4173/?lang=en#distances), [History in Russian](http://127.0.0.1:4173/?lang=ru) or [Distances in Russian](http://127.0.0.1:4173/?lang=ru#distances). The `lang` parameter takes precedence over the saved choice, then the browser’s preferred languages. The fallback is Russian.
+Direct links also open [Space in English](http://127.0.0.1:4173/?lang=en#distances), [Earth in Russian](http://127.0.0.1:4173/?lang=ru) or [Space in Russian](http://127.0.0.1:4173/?lang=ru#distances). The `lang` parameter takes precedence over the saved choice, then the browser’s preferred languages. The fallback is Russian.
 
 ## Offline use
 
-Open **View → Offline** and wait for **Available offline** before disconnecting. The panel verifies file contents and web resource types. It shows progress, the active and waiting versions and a reason if a download fails. **Copy diagnostics** excludes the page URL and your library. Updates reuse validated cached files. If files are missing, reconnect and select **Retry**. To activate a waiting update, close all atlas windows and reopen the app. All three sections, search, the map, readings in both languages and local illustrations are cached. Additional Commons thumbnails and external sources need a connection. A location map or topic diagram stands in for an unavailable image. Language and bookmarks use the browser’s `localStorage` for this origin.
+Open **View → Offline** and wait for **Available offline** before disconnecting. The panel verifies file contents and web resource types. It shows progress, the active and waiting versions and a reason if a download fails. **Copy diagnostics** excludes the page URL and your library. Updates reuse validated cached files. If files are missing, reconnect and select **Retry**. To activate a waiting update, close all atlas windows and reopen the app. All four sections, search, the map, readings in both languages and local illustrations are cached. Additional Commons thumbnails and external sources need a connection. A location map or topic diagram stands in for an unavailable image. Language and bookmarks use the browser’s `localStorage` for this origin.
 
 [Install the PWA](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Making_PWAs_installable) from a supporting browser’s menu. On iPhone, choose **Share → Add to Home Screen**. Close all tabs and app windows running the old version to let an update activate.
 
@@ -148,24 +151,26 @@ npm exec -- playwright install chromium --only-shell
 | Layer | Responsibility |
 | --- | --- |
 | [App](src/App.tsx) · [Panels](src/Panels.tsx) · [Search](src/search.ts) · [Collections](src/library.tsx) · [Offline](src/offline.tsx) | React manages navigation, filters, search, details and saved entries. [Language](src/language.ts) switches labels and the PWA manifest. |
-| [History](src/History.tsx) · [Solar](src/Solar.tsx) | Both views use [scale calculations](src/scale.ts) and [input handling](src/navigation.ts). The [vector map](src/map) loads on demand. |
-| [Microworld](src/Micro.tsx) · [Tables](src/MicroTables.tsx) | Eight chapters with 45 [topics and sources](src/data/micro.ts). Stable `micro/` keys preserve the topic in bookmarks and links. |
+| [Earth and Humanity](src/History.tsx) · [Space](src/Solar.tsx) | These views use [scale calculations](src/scale.ts) and [input handling](src/navigation.ts). The [vector map](src/map) loads on demand. |
+| [Cell](src/Micro.tsx) · [Tables](src/MicroTables.tsx) | Eight chapters with 45 [topics and sources](src/data/micro.ts). Stable `micro/` keys preserve the topic in bookmarks and links. |
 | [Catalogue](src/catalog.ts) · [Data](src/data) | TypeScript joins translations, dates, orbital data and cross-links by stable IDs. |
 | [Entry point](src/main.tsx) · [Offline build](scripts/offline.mjs) | Vite packages [local assets](public). The build adds `dist/licenses.txt` and generates `dist/sw.js` from the [worker template](scripts/worker.js). |
 
 ## Data and limits
 
-- **Microworld** opens at the [cell](http://127.0.0.1:4173/?lang=en#micro) or an individual topic such as the [proton](http://127.0.0.1:4173/?lang=en#micro/proton). The sequence follows connections between ideas. Labels give physical dimensions where applicable. Every topic links to both language editions of Wikipedia.
-- **History** covers 23300 events in 49 subcategories from the protoplanetary disk to the device’s local date. Of these, 14625 have map coordinates, 11767 specify a day, 10370 specify a year only, 774 specify a month and 8 have approximate calendar dates. The catalogue includes 377 BCE entries and 218 fossil occurrences dated from individual deposits. [Period boundaries](src/data/periods.ts) follow the [ICS chart, December 2024](https://stratigraphy.org/ICSchart/ChronostratChart2024-12.pdf). Geological dates are approximate. The map uses local [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/) vectors.
-- **Distances** contains 60000 entries including 45432 stars, 8 planets, 5 dwarf planets, 486 moons, 10021 other minor planets, 9 comets, 5 spacecraft and 25 regions. It also covers 3943 galaxies, nebulae, clusters, groups, quasars, filaments, a void and the observable horizon. [Catalogue notes](docs/solar.md) cover sources, selection, precision and the limits of the 3D models. For objects without individual Wikipedia articles, cards link to a list or parent system in the selected language and offer a search by designation.
+- **Cell** opens at the [cell](http://127.0.0.1:4173/?lang=en#micro) or an individual topic such as the [proton](http://127.0.0.1:4173/?lang=en#micro/proton). The sequence follows connections between ideas. Labels give physical dimensions where applicable. Every topic links to both language editions of Wikipedia.
+- **Humanity** opens [a timeline of 50000 events](http://127.0.0.1:4173/?lang=en#humanity) in 12 eras, from the earliest known apes to the present. The 22356 events shared with Earth use the same bookmark keys in both sections. [Catalogue notes in Russian](docs/history.md#человек) explain selection and dating.
+- **Earth** covers 23300 events in 49 subcategories from the protoplanetary disk to the device’s local date. Of these, 14625 have map coordinates, 11767 specify a day, 10370 specify a year only, 774 specify a month and 8 have approximate calendar dates. The catalogue includes 377 BCE entries and 218 fossil occurrences dated from individual deposits. [Period boundaries](src/data/periods.ts) follow the [ICS chart, December 2024](https://stratigraphy.org/ICSchart/ChronostratChart2024-12.pdf). Geological dates are approximate. The map uses local [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/) vectors.
+- **Space** contains 60000 entries including 45432 stars, 8 planets, 5 dwarf planets, 486 moons, 10021 other minor planets, 9 comets, 5 spacecraft and 25 regions. It also covers 3943 galaxies, nebulae, clusters, groups, quasars, filaments, a void and the observable horizon. [Catalogue notes](docs/solar.md) cover sources, selection, precision and the limits of the 3D models. For objects without individual Wikipedia articles, cards link to a list or parent system in the selected language and offer a search by designation.
 
 Horizontal position represents an orbital semi-major axis or a characteristic distance. Spacecraft positions use a fixed date. Icon sizes and vertical offsets are illustrative. The display cannot predict where an object is in the sky. The heliosphere, Oort Cloud and Sun’s gravitational sphere of influence have different physical boundaries.
 
 ## Artwork and credits
 
 - [Codex](https://github.com/codex) and [Claude](https://github.com/claude) helped develop this project.
-- ImageGen produced 20 panoramas and 66 event illustrations. [Prompts](docs/illustrations.md) document these artistic reconstructions. Landscapes, animals and spacecraft may differ from their real counterparts.
-- ImageGen produced 45 [Microworld illustrations](public/micro). [Sources and prompts](docs/micro.md) explain the use of symbolic colours and scales.
+- ImageGen produced 28 panoramas and 87 event illustrations. See the [original prompts](docs/illustrations.md) and [Humanity prompts](docs/humanity-art.md). Landscapes, animals and spacecraft may differ from their real counterparts.
+- ImageGen produced 45 [Cell illustrations](public/micro). [Sources and prompts](docs/micro.md) explain the use of symbolic colours and scales.
+- The [Humanity index](src/data/humanity.json) uses Wikidata dates and identifiers. The [Russian](public/humanity/ru) and [English](public/humanity/en) cards contain either an abridged Wikipedia introduction with a revision link under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) or a short record based on [Wikidata](https://www.wikidata.org/wiki/Wikidata:RDF) under CC0. Recent centuries have the most records. Check individual dates against the linked sources.
 - The [timeline index](src/data/timeline.json) uses [Wikidata](https://www.wikidata.org/) and [Paleobiology Database](https://paleobiodb.org/) occurrence data. Shortened [Russian](public/history/ru) and [English](public/history/en) readings by Wikipedia contributors are licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Each card links to the revision used. Check the original sources for dating and interpretation.
 - Wikimedia Commons images have individual licences. File links, authors and terms appear on the cards and in the [local](src/data/media.json) and [online](public/history/media) image records.
 - [23 NASA images and mosaics](docs/photos.md) are stored in [public/photos](public/photos). The cards link to image records and credit their creators.
@@ -176,7 +181,7 @@ Horizontal position represents an orbital semi-major axis or a characteristic di
 
 ## Documentation
 
-- [History](docs/history.md) and [distances](docs/solar.md) explain dating, coordinates, orbital units and sources in Russian.
+- [Earth and Humanity](docs/history.md) and [Space](docs/solar.md) explain dating, coordinates, orbital units and sources in Russian.
 - [Static hosting and rollback](docs/hosting.md#english) covers HTTPS, caching and update checks.
 - [Screenshot guide](docs/screenshots/README.md#english) reproduces the English and Russian galleries.
 - [Agent guide](AGENTS.md) and [project rules](CLAUDE.md) describe the editing and verification workflow in Russian.

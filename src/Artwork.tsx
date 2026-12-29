@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Atom, Bird, BookOpen, CloudRain, Dna, Earth, Eclipse, Fish, Footprints, Landmark, Leaf, Mountain, Orbit, PawPrint,
+import { Atom, Bird, BookOpen, CloudRain, Dna, Earth, Eclipse, Fish, Footprints, Landmark, Leaf, Mountain, Newspaper, Orbit, Palette, PawPrint, UserRound,
   Plane, Rocket, Satellite, Shell, Snowflake, Telescope, TreePine, Waves, Wind } from 'lucide-react'
 import type { HistoryEvent } from './data/history'
 import { artwork, type Item } from './catalog'
@@ -19,6 +19,7 @@ const icons: Partial<Record<Topic, typeof Leaf>> = {
   astronomy: Telescope, impacts: Orbit, missions: Rocket, people: Rocket, satellites: Satellite,
   eclipses: Eclipse, flora: Leaf, fish: Fish, mammals: PawPrint, reptiles: Bird, invertebrates: Shell,
   cells: Dna, genetics: Dna, aviation: Plane, prehistory: Footprints, writing: BookOpen,
+  biographies: UserRound, fineArts: Palette, literature: BookOpen, press: Newspaper, hominins: Footprints,
   glaciers: Snowflake, storms: Wind, oceans: Waves, floods: CloudRain, reserves: TreePine, education: Atom,
 }
 const defaults = { space: Orbit, human: Landmark, earth: Mountain, climate: Earth, life: Leaf, extinction: Shell }
@@ -47,7 +48,7 @@ export function ThumbnailLabel({ item }: {item: Item}) {
 
 export function EventImage({ event, onReady }: { event: HistoryEvent; onReady?: (photo: Picture) => void }) {
   const [loaded, setLoaded] = useState(false)
-  const { record } = useRecord<Picture>('media', event.action && !media[event.id] ? event : undefined)
+  const { record } = useRecord<Picture>('media', event.action && !event.humanOnly && !media[event.id] ? event : undefined)
   if (event.image) return <img src={'/events/' + event.image + '.webp'} loading="lazy" alt="" draggable={false} />
   const photo = media[event.id] ?? record
   if (!photo || (!photo[4] && !navigator.onLine)) return <Diagram event={event} />

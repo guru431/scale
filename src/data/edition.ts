@@ -2,11 +2,13 @@ import type { HistoryEvent } from './history'
 import { parentOf, type Topic } from '../topics'
 import type { Language } from '../language'
 import source from './timeline.json?raw'
+import humanity from './humanity.json?raw'
 
 // Keep the bilingual index separate from readings and photo credits.
 type Occurrence = [older: number, younger: number, id: number, country: string, name: string]
 type Row = [number, Topic, NonNullable<HistoryEvent['action']>, string | Occurrence, string, string, number?, number?]
 const rows: Row[] = JSON.parse(source)
+const humanRows: Row[] = JSON.parse(humanity)
 const highlights = new Set([243, 361, 362, 486, 899, 6534, 7350, 8676, 12551, 42005, 42976, 130754, 178275, 8094772])
 
 export function article(event: HistoryEvent, lang: Language) {
@@ -14,14 +16,19 @@ export function article(event: HistoryEvent, lang: Language) {
   return 'https://' + lang + '.wikipedia.org/wiki/' + encodeURIComponent(title.replaceAll(' ', '_')).replaceAll('%2F', '/')
 }
 
-export function additionalEvents(lang: Language): HistoryEvent[] {
+export function additionalEvents(lang: Language, humanOnly = false): HistoryEvent[] {
   const countries = new Intl.DisplayNames(lang, { type: 'region' })
-  return rows.map(([qid, topic, action, when, ru, en, lat, lon]) => {
+  return (humanOnly ? humanRows : rows).map(([qid, topic, action, when, ru, en, lat, lon]) => {
     const title = lang === 'ru' ? ru : en
     const source = 'https://www.wikidata.org/wiki/Q' + qid
     const event: HistoryEvent = {
       id: 'Q' + qid, topic, category: parentOf[topic], action, title, source, wiki: [ru, en],
       rank: highlights.has(qid) ? 2 : 4, age: 0,
+    }
+    if (humanOnly) event.humanOnly = true
+    if (typeof when === 'string' && when.startsWith('~')) {
+      event.approximate = true
+      when = when.slice(1)
     }
     if (Array.isArray(when)) {
       event.age = when[0]

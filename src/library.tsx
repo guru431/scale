@@ -1,9 +1,10 @@
 import { useEffect, useState, useRef } from 'react'
 import { catalogs, orbitRange, hasSatellites, itemByKey, keyFor, type Section } from './catalog'
-import { frame, historyDomain, intersects, normalizeDates, DAY_MS, YEAR, type View } from './scale'
+import { frame, historyDomain, firstCalendar, intersects, normalizeDates, DAY_MS, YEAR, type View } from './scale'
 import { contains, type Bounds } from './map/bounds'
 import { MAP_LIMIT } from './data/periods'
-import { includesEvent, validTopics } from './topics'
+import { includesEvent, validTopics, inHumanity, humanTopic } from './topics'
+import { humanDomain } from './data/humanity'
 import { useLocale } from './locale'
 import { examples, levels, type Model } from './space/scene'
 
@@ -28,7 +29,7 @@ const keys = (value: unknown): value is string[] => Array.isArray(value) && valu
 
 export function validView(v: Snapshot, today = 0) {
   if (v?.section === 'micro') return v.model === undefined && known(v.target) && v.target.startsWith('micro/')
-  if (!v || !['history', 'distances'].includes(v.section) || !Number.isFinite(v.focus) ||
+  if (!v || !['history', 'humanity', 'distances'].includes(v.section) || !Number.isFinite(v.focus) ||
     !Number.isFinite(v.span) || v.span <= 0 || !keys(v.filters) || !v.filters.length) return false
   if (new Set(v.filters).size !== v.filters.length || (v.target !== undefined && !known(v.target))) return false
   const catalog = catalogs.en
@@ -49,17 +50,20 @@ export function validView(v: Snapshot, today = 0) {
       && b.au <= f.end && (b.toAu ?? b.au) >= f.start)
   }
   if (v.day !== undefined && (typeof v.day !== 'number' || !Number.isInteger(v.day / DAY_MS)
-    || v.day < Date.parse('-001999-01-01') || v.day > today)) return false
+    || v.day < firstCalendar[v.section] || v.day > today)) return false
   const focus = v.day === undefined ? v.focus : (v.day - today) / DAY_MS / YEAR
-  const f = frame({focus, span:v.span}, historyDomain)
+  const human = v.section === 'humanity'
+  const f = frame({focus, span:v.span}, human ? humanDomain : historyDomain)
+  if (human && (v.span !== f.span || !v.filters.every(k => Object.hasOwn(catalog.humanFilters, k)))) return false
   const r = v.region
   if (v.target !== undefined) {
     const item = catalog.eventById.get(v.target.slice('history/'.length))
-    if (!v.target.startsWith('history/') || !item || !includesEvent(v.filters, item)
+    if (!v.target.startsWith('history/') || !item ||
+      (human ? !inHumanity(item) || !v.filters.includes(humanTopic(item)) : item.humanOnly || !includesEvent(v.filters, item))
       || !intersects(normalizeDates(item, today), f.start, f.end)
       || (r && (item.lat == null || !contains(r, item.lat, item.lon!)))) return false
   }
-  return focus === f.focus && validTopics(v.filters)
+  return focus === f.focus && (human || validTopics(v.filters))
     && (r == null || v.span <= MAP_LIMIT && (['customRegion', 'europe', 'asia', 'africa', 'northAmerica', 'southAmerica', 'oceania'].includes(r.label)
       && [r.north, r.south, r.east, r.west].every(Number.isFinite)
       && r.south >= -90 && r.north <= 90 && r.north > r.south && Math.abs(r.east) <= 180 && Math.abs(r.west) <= 180 && r.east !== r.west

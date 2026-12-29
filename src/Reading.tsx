@@ -6,7 +6,7 @@ import type { HistoryEvent } from './data/history'
 import type { Language } from './language'
 import { useLocale } from './locale'
 
-type Extract = [text: string, revision: number, translatedFrom?: Language]
+type Extract = [text: string, revision?: number, translatedFrom?: Language]
 
 export function WikiLinks({ titles }: { titles: readonly [string, string] }) {
   const { t, lang } = useLocale()
@@ -34,10 +34,10 @@ export function Reading({ event }: { event: HistoryEvent }) {
     {reading && <section className="reading-text">
       {event.description && <h3>{event.wiki[lang === 'ru' ? 0 : 1]}</h3>}
       {reading[0].split('\n').map((paragraph, i) => <p key={i}>{paragraph}</p>)}
-      <small>
+      {reading[1] ? <small>
         <a href={article(event, reading[2] ?? lang) + '?oldid=' + reading[1]} target="_blank" rel="noreferrer">{reading[2] ? t.wikiTranslation : t.wikiLead}</a>
         {' · '}<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a>
-      </small>
+      </small> : <small><a href={event.source} target="_blank" rel="noreferrer">{t.factsSource}</a> · CC0</small>}
     </section>}
   </>
 }

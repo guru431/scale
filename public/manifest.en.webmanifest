@@ -1,7 +1,7 @@
 {
   "name": "World Scale",
   "short_name": "World Scale",
-  "description": "Explore Earth’s history, travel from the Sun to the observable horizon and dive into the microworld from cells to elementary particles.",
+  "description": "Explore the history of Earth and humanity, the inner workings of a cell and space from the Sun to the observable horizon.",
   "lang": "en",
   "id": "/",
   "start_url": "/?launch=en",
@@ -29,16 +29,20 @@
   ],
   "shortcuts": [
     {
-      "name": "Earth history",
+      "name": "Earth",
       "url": "/?launch=en#history"
     },
     {
-      "name": "Distances",
-      "url": "/?launch=en#distances"
+      "name": "Humanity",
+      "url": "/?launch=en#humanity"
     },
     {
-      "name": "Microworld",
+      "name": "Cell",
       "url": "/?launch=en#micro"
+    },
+    {
+      "name": "Space",
+      "url": "/?launch=en#distances"
     }
   ]
 }

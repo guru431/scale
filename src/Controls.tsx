@@ -2,7 +2,7 @@ import { useMemo, useRef, useState, type CSSProperties, type ReactNode, type Poi
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, List, Minus, Plus, RotateCcw, SlidersHorizontal } from 'lucide-react'
 import { clamp, intersects, position, zoom, type Domain, type Frame, type Ticks, type View } from './scale'
 import type { HistoryEvent } from './data/history'
-import { periodFor, type Period } from './data/periods'
+import type { Period } from './data/periods'
 import { keyFor } from './catalog'
 import { useLocale } from './locale'
 
@@ -87,14 +87,14 @@ export function Ruler({ view, divisions, change }: { view: Frame; divisions: Tic
 }
 
 type OverviewProps = {
+  period: Period; periods: Period[]
   view: Frame; domain: Domain; change: (view: View) => void; onStart: () => void; onEnd: () => void
   visit: (view: View, e: HistoryEvent) => void; windowChange: (view: View) => void; target?: string
   focus: string; items: HistoryEvent[]; select: (event: HistoryEvent) => void
 }
-export function Overview({ view, domain: full, change, onStart, onEnd, focus, items, select, target, visit: moveTo, windowChange }: OverviewProps) {
-  const { t, lang, periods } = useLocale()
+export function Overview({ period, periods, view, domain: full, change, onStart, onEnd, focus, items, select, target, visit: moveTo, windowChange }: OverviewProps) {
+  const { t, lang } = useLocale()
   const [mode, setMode] = useState('full')
-  const period = periodFor(-view.focus)
   const domain = mode === 'period' ? { ...full, min: -period.start, max: -period.end } :
     mode === 'recent' ? { ...full, min: -500 } : full
   const range = domain.max - domain.min
@@ -145,8 +145,8 @@ export function Overview({ view, domain: full, change, onStart, onEnd, focus, it
   return <footer className="overview" data-controls>
     <div className="overview-actions">
       <select aria-label={t.density} value={mode} onChange={e => setMode(e.target.value)}>
-        <option value="full">{bins === 8 ? t.full : t.fullHistory}</option>
-        <option value="period">{bins === 8 ? periodFor(-view.focus,lang).short : t.currentPeriod}</option>
+        <option value="full">{bins === 8 ? t.full : period.humanity ? t.allHumanity : t.fullHistory}</option>
+        <option value="period">{bins === 8 ? period.short : t.currentPeriod}</option>
         <option value="recent">{bins === 8 ? t.recent : t.centuries}</option>
       </select>
       <IconButton label={t.previousEvent} disabled={!prev} action={() => visit(prev)}><ChevronLeft /></IconButton>

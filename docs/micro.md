@@ -1,4 +1,4 @@
-# Микромир · Microworld
+# Клетка · Cell
 
 [Русский](../README.ru.md) · [English](../README.md) · [Темы и источники / Topics and sources](../src/data/micro.ts) · [Иллюстрации / Artwork](../public/micro)
 

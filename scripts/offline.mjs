@@ -3,6 +3,11 @@ import { createHash } from 'node:crypto'
 
 const notices = await Promise.all(['react', 'react-dom', 'scheduler', 'lucide-react', '@fontsource-variable/onest'].map(async name =>
   name + '\n\n' + await readFile('node_modules/' + name + '/LICENSE', 'utf8')))
+notices.push(`World Scale — Earth and Humanity timelines
+Dates, place coordinates and article titles · Wikidata contributors · https://www.wikidata.org/ · CC0
+Local article extracts · Russian and English Wikipedia contributors · https://ru.wikipedia.org/ · https://en.wikipedia.org/
+Abridged, formatting removed. Individual credits and revision links appear in the event cards.
+CC BY-SA 4.0 · https://creativecommons.org/licenses/by-sa/4.0/`)
 notices.push(`World Scale — astronomy data
 HYG v4.1 by David Nash / Astronexus · https://github.com/astronexus/HYG-Database
 OpenNGC by Mattia Verga · https://github.com/mattiaverga/OpenNGC

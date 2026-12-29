@@ -73,16 +73,18 @@ export function years(age: number, lang: Language = 'ru') {
   return value + (unit ? ' ' + unit + ' лет' : ' ' + suffix)
 }
 
-export function periodDates({ start, end }: Pick<Period, 'start' | 'end'>, lang: Language = 'ru') {
+export function periodDates({ start, end, dates }: Pick<Period, 'start' | 'end' | 'dates'>, lang: Language = 'ru') {
+  if (dates) return dates
   const [basis, unit] = ageUnit(start, lang)
   if (end === 0) return years(start, lang) + (lang === 'en' ? ' ago – present' : ' назад — сегодня')
   const range = number(start / basis, 4, lang) + (lang === 'en' ? '–' : ' — ') + number(end / basis, 4, lang)
   return range + ' ' + unit + (lang === 'en' ? ' years ago' : ' лет назад')
 }
 
-const firstCalendar = Date.parse('-001999-01-01')
-export function calendarMode(view: View, today: number) {
-  return view.span <= 1800 && -view.focus <= (today - firstCalendar) / DAY_MS / YEAR
+export const firstCalendar = { history: Date.parse('-001999-01-01'), humanity: Date.parse('-003999-01-01') }
+export function calendarMode(view: View, today: number, humanity = false) {
+  const first = humanity ? firstCalendar.humanity : firstCalendar.history
+  return view.span <= (humanity ? 5000 : 1800) && -view.focus <= (today - first) / DAY_MS / YEAR
 }
 
 export function intersects(e: HistoryEvent, start: number, end: number, period = false) {
@@ -114,9 +116,16 @@ export function absoluteTime(age: number, today: number) {
   return today - Math.round(age * YEAR) * DAY_MS
 }
 
-export function focusDate(age: number, span: number, today: number, lang: Language = 'ru') {
+export function focusDate(age: number, span: number, today: number, lang: Language = 'ru', humanity = false) {
   if (age < 0.5 / YEAR) return words[lang].today
-  if (calendarMode({ focus: -age, span }, today)) return calendarDate(absoluteTime(age, today), lang)
+  if (calendarMode({ focus: -age, span }, today, humanity)) {
+    const time = absoluteTime(age, today)
+    if (humanity && span >= 100) {
+      const year = new Date(time).getUTCFullYear()
+      return year > 0 ? year + (lang === 'ru' ? ' г.' : ' CE') : (1 - year) + (lang === 'ru' ? ' г. до н. э.' : ' BCE')
+    }
+    return calendarDate(time, lang)
+  }
   if (span < 1 && age >= MA && age !== Math.round(age)) {
     const base = Math.round(age)
     const days = (base - age) * YEAR
@@ -168,10 +177,10 @@ export function stepFor(n: number) {
 export type Tick = { at: number; label?: string; middle?: boolean }
 export type Ticks = { ticks: Tick[]; step: number; unit: string }
 
-export function ruler(f: Frame, width: number, today: number, distanceUnit?: number, lang: Language = 'ru'): Ticks {
+export function ruler(f: Frame, width: number, today: number, distanceUnit?: number, lang: Language = 'ru', humanity = false): Ticks {
   const t = words[lang]
   const time = distanceUnit === undefined
-  const calendar = time && calendarMode(f, today)
+  const calendar = time && calendarMode(f, today, humanity)
   const ratio = Math.max(Math.abs(f.start), Math.abs(f.end)) / f.span
   const pixelStep = ratio > 1e5 ? 165 : ratio > 1e3 ? 125 :
     !time && (distanceUnit !== 1 || f.span < .001) ? 148 : calendar && f.span <= 3 ? 81 : 80

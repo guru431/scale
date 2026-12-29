@@ -8,14 +8,15 @@ test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-12-29T12:00:00Z'))
 })
 
-test('localized installed start, shortcuts, cache loss and recovery', async ({ context, page }) => {
+test('localized installed start and shortcuts', async ({ context, page }) => {
   await page.goto('/?lang=en')
   await page.waitForFunction(() => !!navigator.serviceWorker.controller)
   const manifest = await page.evaluate(async () => (await fetch('/manifest.en.webmanifest')).json())
   await context.setOffline(true)
   for (const url of [manifest.start_url, ...manifest.shortcuts.map((s: {url: string}) => s.url), '/index.html?lang=en#distances']) {
     await page.goto(url)
-    await expect(page.locator('h1')).toHaveText(url.endsWith('#micro') ? 'Animal cell' : url.endsWith('#distances') ? 'Solar System' : 'Jurassic Period')
+    await expect(page.locator('h1')).toHaveText(url.endsWith('#micro') ? 'Animal cell' : url.endsWith('#distances') ? 'Solar System' :
+      url.endsWith('#humanity') ? 'Early apes' : 'Jurassic Period')
     if (url.endsWith('#micro')) {
       await page.goto('/?launch=en#micro/higgs')
       await page.reload()
@@ -26,10 +27,16 @@ test('localized installed start, shortcuts, cache loss and recovery', async ({ c
   await page.getByText('RU', {exact:true}).click()
   await page.goto(manifest.start_url)
   await expect(page.locator('html')).toHaveAttribute('lang', 'ru')
+})
+
+test('cache loss and recovery after reconnecting', async ({ context, page }) => {
+  await page.goto('/?lang=ru#humanity')
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller)
   await page.evaluate(async () => {
     const cache = await caches.open((await caches.keys())[0])
     await cache.delete('/licenses.txt')
   })
+  await context.setOffline(true)
   await page.locator('.menu').click()
   await page.getByText('Без сети', {exact:false}).first().click()
   await expect(page.locator('.offline')).toContainText('Офлайн-режим недоступен')

@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { ArrowRight, ChevronDown, Globe2, CalendarRange, ArrowUpRight, Bookmark, LocateFixed } from 'lucide-react'
 import type { HistoryEvent } from './data/history'
-import { ORIGIN, sceneFor, type Period, MA } from './data/periods'
+import { sceneFor, type Period, MA } from './data/periods'
+import { humanDomain, startHumanity } from './data/humanity'
 import { YEAR, intersects, nearest, calendarMode, eventTime, focusDate, historyDomain, number, periodDates, position, ruler, startHistory, years, type Frame, type View, clamp } from './scale'
 import { EventImage } from './Artwork'
 import { keyFor } from './catalog'
@@ -44,24 +45,25 @@ type HistoryProps = {
   width: number; view: Frame; today: number; change: (view: View) => void
   todayCommand: (view: View) => void
   visit: (view: View, e: HistoryEvent) => void; windowChange: (view: View) => void
-  conditions: string; target?: string; activePeriod: Period; jump: (period: Period) => void
+  conditions: string; target?: string; activePeriod: Period; periods: Period[]; jump: (period: Period) => void
   items: HistoryEvent[]; current: HistoryEvent[]; filtered: boolean; region: Bounds | null; blocked: boolean; saved: string[]
   open: (id: 'filters' | 'map' | 'list' | 'period' | 'periods' | 'scale' | 'go') => void
   detail: (event: HistoryEvent) => void; clear: () => void
 }
 
-export function History({ width, view: f, today, change, activePeriod: period, jump, items, current, conditions, target, filtered, region, blocked, open, saved, detail, clear, visit, todayCommand, windowChange }: HistoryProps) {
-  const { t, lang, categories, periods } = useLocale()
+export function History({ width, view: f, today, change, activePeriod: period, periods, jump, items, current, conditions, target, filtered, region, blocked, open, saved, detail, clear, visit, todayCommand, windowChange }: HistoryProps) {
+  const { t, lang, categories } = useLocale()
+  const domain = period.humanity ? humanDomain : historyDomain
   const now = -f.focus
   const [expanded, setExpanded] = useState(false)
-  const nav = useNavigation(f, historyDomain, change, blocked)
+  const nav = useNavigation(f, domain, change, blocked)
   const selected = periods.indexOf(period)
-  const divisions = ruler(f, width, today, undefined, lang)
+  const divisions = ruler(f, width, today, undefined, lang, period.humanity)
   const { cards, gap } = arrange(current, f, width, target)
   const anchored = target ? current.find(e => keyFor(e) === target && intersects(e, f.focus, f.focus)) : undefined
-  const focus = anchored?.year ? eventTime(anchored, lang) : focusDate(now, f.span, today, lang)
-  divisions.unit = calendarMode(f, today) ? t.calendar : divisions.unit + ' ' + t.ago
-  const scene = sceneFor(now)
+  const focus = anchored?.year ? eventTime(anchored, lang) : focusDate(now, f.span, today, lang, period.humanity)
+  divisions.unit = calendarMode(f, today, period.humanity) ? t.calendar : divisions.unit + ' ' + t.ago
+  const scene = period.humanity ? period.image : sceneFor(now)
   const goTo = (i: number) => periods[i] ? () => jump(periods[i]) : undefined
   const days = divisions.step * YEAR
   const scaleLabel = divisions.step < 1
@@ -69,7 +71,7 @@ export function History({ width, view: f, today, change, activePeriod: period, j
     : years(divisions.step, lang)
   const mapTitle = region ? t.box + ' · ' + t[region.label] : t.selectRegion
   return <main className={expanded ? 'history expanded' : 'history'} {...nav}>
-    <section className={'hero scene-' + scene}>
+    <section className={'hero scene-' + scene + (period.humanity ? ' human-era' : '')}>
       <img className="panorama" src={'/scenes/' + scene + '.webp'} key={scene} draggable={false} alt="" />
       <div className="hero-text">
         <button className="eyebrow" onClick={() => open('periods')} title={t.choosePeriod}>
@@ -85,7 +87,7 @@ export function History({ width, view: f, today, change, activePeriod: period, j
       <Arrows back={goTo(selected - 1)} forward={goTo(selected + 1)} />
     </section>
     <section className="timeline" aria-label={t.timeline}>
-      <Toolbar view={f} domain={historyDomain} change={change} reset={() => change(startHistory)}
+      <Toolbar view={f} domain={domain} change={change} reset={() => change(period.humanity ? startHumanity : startHistory)}
         showFilters={() => open('filters')} filtered={filtered} showList={() => open('list')}
         conditions={conditions} go={() => open('go')} count={current.length}
         focus={focus} scaleLabel={scaleLabel} showScale={() => open('scale')}>
@@ -98,13 +100,13 @@ export function History({ width, view: f, today, change, activePeriod: period, j
       </Toolbar>
       <Ruler divisions={divisions} view={f} change={change} />
       <div className="periods">
-        {subdivisions(f, today, lang).map(p => {
+        {subdivisions(f, today, lang, period.humanity ? periods : undefined).map(p => {
           const left = clamp(position(-p.start, f), 0, 1)
           const right = clamp(position(-p.end, f), 0, 1)
           const edge = 'currentDay' in p && p.currentDay && p.start === 0
           const size = edge ? Math.min(width * .46, p.title.length * 9 + 25) : (right - left) * width
           if (size < .1) return null
-          return <button key={p.title} onClick={() => change(bandView(p.start, p.end))} style={{ ...colorVar(p.color), left: edge ? width - size : left * width, width: size, zIndex: edge ? 1 : undefined }}
+          return <button key={p.title} onClick={() => change(bandView(p.start, p.end, !!period.humanity && 'era' in p))} style={{ ...colorVar(p.color), left: edge ? width - size : left * width, width: size, zIndex: edge ? 1 : undefined }}
             title={p.title} aria-label={p.title} className={now <= p.start && (now > p.end || now === 0 && p.end === 0 && (!('currentDay' in p) || p.currentDay)) ? 'current' : ''}>
             {size > p.short.length * 7 && (size > p.title.length * 8 + 30 ? p.title : p.short)}
           </button>
@@ -145,8 +147,8 @@ export function History({ width, view: f, today, change, activePeriod: period, j
         </div>}
       </div>
     </section>
-    <Overview visit={visit} target={target} windowChange={windowChange} items={items} focus={focus} select={detail} view={f} domain={historyDomain} change={change}
-      onStart={() => change({ focus: -ORIGIN, span: Math.max(f.span, 90 * MA) })}
+    <Overview periods={periods} period={period} visit={visit} target={target} windowChange={windowChange} items={items} focus={focus} select={detail} view={f} domain={domain} change={change}
+      onStart={() => change({ focus: domain.min, span: Math.max(f.span, (period.humanity ? 10 : 90) * MA) })}
       onEnd={() => todayCommand({ focus: 0, span: Math.min(f.span, 150) })} />
   </main>
 }

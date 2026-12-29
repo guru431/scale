@@ -44,6 +44,10 @@ async function capture(browser, lang, phone) {
     await shoot(phone ? 'phone' : 'history')
 
     if (!phone) {
+      await button(en ? 'Humanity' : 'Человек').click()
+      await expect(page.locator('h1')).toHaveText(en ? 'Early apes' : 'Ранние человекообразные')
+      await shoot('humanity')
+      await button(en ? 'Earth' : 'Земля').click()
       await button(en ? 'Today' : 'Сегодня').click()
       await page.locator('.map').click()
       await button(en ? 'Europe' : 'Европа').click()
@@ -55,7 +59,7 @@ async function capture(browser, lang, phone) {
       await expect(page.locator('.legend summary')).toContainText((en ? 'of ' : 'из ') + count)
       await expect(page.locator('.result')).toHaveCount(Math.min(50, Number(count)))
       await page.keyboard.press('Escape')
-      await button(en ? 'Distances' : 'Расстояния').click()
+      await button(en ? 'Space' : 'Космос').click()
       await expect(page.locator('.globe.earth')).toBeVisible()
       await shoot('distances')
       await page.locator('.distance-nav').getByText(en ? 'Oort Cloud' : 'Облако Оорта', { exact: true }).click()
@@ -67,7 +71,7 @@ async function capture(browser, lang, phone) {
         await expect(page.locator('.scene-tag').first()).toBeVisible()
         await shoot(name)
       }
-      await button(en ? 'History' : 'История').click()
+      await button(en ? 'Earth' : 'Земля').click()
     }
 
     const event = en ? 'Jupiter’s moons' : 'Спутники Юпитера'
@@ -90,7 +94,7 @@ async function capture(browser, lang, phone) {
       await button(en ? 'Inner orbits' : 'Ближние орбиты').click()
       await expect(page.locator('.planet')).toHaveCount(5)
       await shoot('jupiter')
-      await button(en ? 'Microworld' : 'Микромир').click()
+      await button(en ? 'Cell' : 'Клетка').click()
       await expect(page.locator('h1')).toHaveText(en ? 'Animal cell' : 'Животная клетка')
       await shoot('micro')
     }

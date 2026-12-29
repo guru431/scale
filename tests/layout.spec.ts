@@ -1,7 +1,7 @@
 import {test, expect, type Page} from '@playwright/test'
 
 const sizes = [[320,640],[390,844],[701,686],[720,690],[768,720],[844,390],[1024,720],[1440,900]]
-test.use({deviceScaleFactor:1})
+test.use({deviceScaleFactor:1, serviceWorkers:'block'})
 async function resize(page: Page, width: number, height: number) {
   await page.setViewportSize({width,height})
   await page.evaluate(async () => {
@@ -40,7 +40,7 @@ async function audit(page: Page) {
   expect.soft(issues, JSON.stringify(page.viewportSize())).toEqual([])
 }
 
-for (const lang of ['ru','en']) test('buttons, labels, light horizon and small system · ' + lang, async ({page}) => {
+for (const lang of ['ru','en']) test('timeline buttons and labels · ' + lang, async ({page}) => {
   await page.clock.setFixedTime(new Date('2026-12-29T12:00:00Z'))
   await page.goto('/?lang=' + lang)
   await page.locator('.overview').waitFor()
@@ -51,7 +51,17 @@ for (const lang of ['ru','en']) test('buttons, labels, light horizon and small s
     await expect(page.locator('.hero .eyebrow')).toHaveCSS('background-color', 'rgba(7, 19, 29, 0.93)')
     await expect(page.locator('.focus-value')).toHaveText(lang === 'ru' ? 'Сегодня':'Today')
   }
-  await page.locator('.sections').getByRole('button', { name: lang === 'ru' ? 'Расстояния' : 'Distances' }).click()
+  await page.locator('.sections').getByRole('button', { name: lang === 'ru' ? 'Человек' : 'Humanity' }).click()
+  for (const [w,h] of sizes) {
+    await resize(page,w,h)
+    await audit(page)
+  }
+})
+
+for (const lang of ['ru','en']) test('space buttons, labels, light horizon and small system · ' + lang, async ({page}) => {
+  await page.clock.setFixedTime(new Date('2026-12-29T12:00:00Z'))
+  await page.goto('/?lang=' + lang)
+  await page.locator('.sections').getByRole('button', { name: lang === 'ru' ? 'Космос' : 'Space' }).click()
   await page.locator('.distance-nav nav button').nth(2).click()
   await page.locator('.units button').last().click()
   for (const [w,h] of sizes) {
