@@ -139,7 +139,7 @@ type SolarProps = {
   width: number; view: Frame; domain: Domain; parent?: string; filtered: boolean; blocked: boolean
   visible: SolarObject[]; change: (v: View) => void; preset: (v: View) => void; reset: () => void
   conditions: string; km: boolean; setKm: (km: boolean) => void; target?: string; spread?: string
-  open: (id: 'filters' | 'scale' | 'system' | 'help' | 'go' | 'list') => void; detail: (b: SolarObject, order: string[]) => void
+  open: (id: 'filters' | 'scale' | 'system' | 'help' | 'go' | 'list') => void; detail: (b: SolarObject, order?: string[]) => void
   list: (members: SolarObject[], title: string) => void; clear: () => void; exit: () => void; explore: () => void; fit: () => void
 }
 
@@ -192,11 +192,6 @@ export function Solar({ pair, width, view: f, domain, change, preset, reset, par
   const regions = visible.filter(b => b.kind === 'region')
   const labels = zoneLabels(regions, f, width, target)
   const showRegion = (r: SolarObject) => labels.has(r.id) && !(allPlanets && (!strip || height < 215) && r.au < 4)
-  function showBody(body: SolarObject) {
-    const markers = groups.map(g => g.members[0]!)
-    const rows = [...markers, ...regions.filter(showRegion)].sort((a,b) => a.au - b.au)
-    detail(body, rows.map(keyFor))
-  }
   const base = distanceUnit(f, km)
   const divisions = ruler(f, width, 0, base, lang)
   const far = stellar(f)
@@ -254,7 +249,7 @@ export function Solar({ pair, width, view: f, domain, change, preset, reset, par
           const isBelt = /belt|ring|oort/.test(r.id)
           return <div key={r.id} className={'zone ' + (isBelt ? 'belt' : '')} style={{ left: left * width, width: w }}>
             {isBelt && w > 15 && <div className="dust">{dust.map((s, j) => <i key={j} style={s} />)}</div>}
-            {showRegion(r) && <button className="zone-name" style={{ left: labels.get(r.id) }} onClick={() => showBody(r)}>{r.title}<ChevronRight /></button>}
+            {showRegion(r) && <button className="zone-name" style={{ left: labels.get(r.id) }} onClick={() => detail(r)}>{r.title}<ChevronRight /></button>}
           </div>
         })}
         <div className="beam" />
@@ -271,7 +266,7 @@ export function Solar({ pair, width, view: f, domain, change, preset, reset, par
           const label = b.au === 0 ? t.reference : compactDistance(b.au, km, lang)
           const style = { left: x, top: y, width: d, height: d, '--offset': offset + 'px' } as CSSProperties
           return <div key={b.id} className={'marker' + (compact ? ' compact' : '')} style={style}>
-            <button className="planet" title={[b.title, label, photoGlobe(b) || b.deep?.[1] ? t.nasaPhoto : t.diagram].join(' · ')} onClick={() => showBody(exact)}>
+            <button className="planet" title={[b.title, label, photoGlobe(b) || b.deep?.[1] ? t.nasaPhoto : t.diagram].join(' · ')} onClick={() => detail(exact)}>
               <Globe body={b} />
               <span className="body-title"><b>{b.title}</b><small>{label}</small></span>
             </button>

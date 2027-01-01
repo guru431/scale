@@ -19,7 +19,7 @@ import { bandView, subdivisions } from './bands'
 import { Solar, visibleBodies } from './Solar'
 import { Micro, type MicroDialog } from './Micro'
 import { tours } from './data/tours'
-import { Hub, Quiz, Bridge, Gallery, Parallel, MicroZoom, StarLab, Cosmos, Tectonics, Depth, LifeTree, TechTree, PeriodicTable, ParticleTable, preloadStudy } from './lazy'
+import { Hub, Quiz, Bridge, Gallery, Parallel, MicroZoom, StarLab, Cosmos, Tectonics, PoleHistory, Depth, LifeTree, TechTree, PeriodicTable, ParticleTable, preloadStudy } from './lazy'
 import { linkScope, needsHumanity, sectionFromHash, pageURL, transition } from './route'
 import { initialScene, initialCamera, sceneFor, type Model } from './space/scene'
 import { IconButton } from './Controls'
@@ -27,7 +27,6 @@ import { contains, type Bounds } from './map/bounds'
 import { MapPanel } from './map/MapPanel'
 import { useWidth } from './navigation'
 import { Info } from './Info'
-import { PoleHistory } from './PoleTrack'
 import { Result, Results } from './Results'
 import { Filters, Help, Modal, PeriodInfo, PeriodList, Scales, Systems } from './Panels'
 import { type Lesson, type StudyState, LibraryTools, SaveView, linkFor, readLink, resolveView, useLibrary, type Snapshot } from './library'
@@ -796,13 +795,13 @@ export function App() {
     const next = offset + slots * delta
     if (next >= 0 && next < inWindow.length) setOffset(next)
   } : undefined
-  const order = useMemo(() => sequence.length || !selection ? sequence : current.map(keyFor), [sequence, !!selection, current])
+  const cardItems = isTime ? eraEvents : isSolar && !scene ? filtered : isMicro ? micro : current
+  const order = useMemo(() => sequence.length || !selection ? sequence : cardItems.map(keyFor), [sequence, !!selection, cardItems])
   const position = selection ? order.indexOf(selection) : -1
   const cardPage = !tour && position >= 0 && order.length > 1 ? {
-    position, count: order.length,
+    position, count: order.length, wrap: true,
     turn: (delta: number) => {
-      const id = order[position + delta]
-      if (!id) return
+      const id = order[(position + delta + order.length) % order.length]!
       if (nested.current) window.history.replaceState({ ...window.history.state, detail: id }, '', location.href)
       else if (new URL(location.href).searchParams.has('item')) {
         window.history.replaceState(window.history.state, '', linkFor(snapshot, id, lang, first))

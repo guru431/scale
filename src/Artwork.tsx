@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react'
+import { lazy, Suspense, useState, type ReactNode } from 'react'
 import { Atom, Bird, BookOpen, CloudRain, Dna, Earth, Eclipse, Fish, Footprints, Landmark, Leaf, Mountain, Newspaper, Orbit, Palette, PawPrint, UserRound,
   Plane, Rocket, Satellite, Shell, Snowflake, Telescope, TreePine, Waves, Wind } from 'lucide-react'
 import type { HistoryEvent } from './data/history'
@@ -8,15 +8,16 @@ import { photos } from './data/photos'
 import { illustrations } from './data/illustrations'
 import { hubble } from './data/universe'
 import { Portrait } from './space/Portrait'
-import files from './data/media.json?raw'
-import { useRecord } from './edition'
+import type { Picture } from './EventPhoto'
 import { eventTime } from './scale'
 import { useLocale } from './locale'
 import { Globe, photoGlobe } from './Solar'
 import type { Topic } from './topics'
 
-type Picture = [path: string, author: string, license: string, terms: string, local?: string]
-export const media: Record<string, Picture> = JSON.parse(files)
+const EventPhoto = lazy(() => import('./EventPhoto').then(
+  m => ({ default: m.EventPhoto }),
+  () => ({ default: ({ placeholder }: { placeholder: ReactNode }) => placeholder }),
+))
 const icons: Partial<Record<Topic, typeof Leaf>> = {
   astronomy: Telescope, impacts: Orbit, missions: Rocket, people: Rocket, satellites: Satellite,
   eclipses: Eclipse, flora: Leaf, fish: Fish, mammals: PawPrint, reptiles: Bird, invertebrates: Shell,
@@ -50,30 +51,12 @@ export function ThumbnailLabel({ item }: {item: Item}) {
 }
 
 export function EventImage({ event, onReady }: { event: HistoryEvent; onReady?: (photo: Picture) => void }) {
-  const [loaded, setLoaded] = useState(false)
-  const marker = useRef<HTMLSpanElement>(null)
-  const [visible, setVisible] = useState(false)
-  const remote = event.action && !event.humanOnly && !event.image && !media[event.id] && !onReady
-  useEffect(() => {
-    if (!remote || visible || !marker.current) return
-    const observer = new IntersectionObserver(rows => {
-      if (rows.some(row => row.isIntersecting)) setVisible(true)
-    })
-    observer.observe(marker.current)
-    return () => observer.disconnect()
-  },[visible,remote])
-  const { record } = useRecord<Picture>('media', (!remote || visible) && event.action && !event.humanOnly && !media[event.id] ? event : undefined)
-  if (remote && !visible) return <span ref={marker}><Diagram event={event}/></span>
   if (event.image) return <img src={'/events/' + event.image + '.webp'} loading="lazy" alt="" draggable={false} />
-  const photo = media[event.id] ?? record
-  if (!photo || (!photo[4] && !navigator.onLine)) return <Diagram event={event} />
-  const src = photo[4] ? '/history/images/' + event.id + photo[4] : 'https://upload.wikimedia.org/wikipedia/commons/' + photo[0]
-  return <>
-    {!loaded && <Diagram event={event} />}
-    <img className="commons" src={src}
-      loading="lazy" referrerPolicy="no-referrer" decoding="async" alt="" draggable={false}
-      style={{ opacity: loaded ? 1 : 0 }} onLoad={() => { setLoaded(true); onReady?.(photo) }} />
-  </>
+  const diagram = <Diagram event={event} />
+  if (event.humanOnly) return diagram
+  return <Suspense fallback={diagram}>
+    <EventPhoto key={event.id} event={event} placeholder={diagram} onReady={onReady} />
+  </Suspense>
 }
 
 export function ImageCredit({ id, src }: { id: string; src: string }) {

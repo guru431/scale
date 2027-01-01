@@ -36,9 +36,17 @@ test('date bounds, full-time topic results, horizontal swipes and keyboard pagin
   await button(page,'Предыдущие карточки').click()
   await page.locator('.event-card').first().click()
   const title=page.locator('.detail-dialog .detail h2')
+  const position=page.locator('.detail-dialog .result-nav span')
   await expect(title).toHaveText('Древний лёд Понголы')
-  await expect(button(page,'Предыдущая карточка')).toBeDisabled()
+  await expect(position).toHaveText('1/33')
+  await swipe(page,'.detail-art',125)
+  await expect(position).toHaveText('33/33')
+  await swipe(page,'.detail-art',-125)
+  await expect(position).toHaveText('1/33')
   await page.keyboard.press('ArrowLeft')
+  await expect(position).toHaveText('33/33')
+  await button(page,'Следующая карточка').click()
+  await expect(title).toHaveText('Древний лёд Понголы')
   await swipe(page,'.detail-art',-125)
   await expect(title).toHaveText('Гуронское оледенение')
   await swipe(page,'.detail-art',115)
@@ -55,6 +63,15 @@ test('date bounds, full-time topic results, horizontal swipes and keyboard pagin
   await button(page,'Полный справочник').click()
   await page.keyboard.press('Escape')
   await expect(page.locator('.list-tool')).toHaveAttribute('aria-description','Всего 33')
+})
+
+test('timeline details continue beyond the visible time window', async ({page}) => {
+  await page.setViewportSize({width:390,height:844})
+  await start(page)
+  const scaleTotal = Number((await page.locator('.list-tool').innerText()).match(/\d+$/)?.[0])
+  await page.locator('.event-card').first().click()
+  const position = await page.locator('.detail-dialog .result-nav span').innerText()
+  expect(Number(position.split('/')[1])).toBeGreaterThan(scaleTotal)
 })
 
 test('empty filtered window reaches the next, previous and nearest process without clearing the selection',async({page})=>{
@@ -75,7 +92,12 @@ test('empty filtered window reaches the next, previous and nearest process witho
 })
 
 test('the full geologic menu, linked guides and poles are reachable in English',async({page})=>{
+  const poleRequests:string[] = []
+  page.on('request', request => {
+    if (/\/assets\/PoleTrack-.*\.js$/.test(request.url())) poleRequests.push(request.url())
+  })
   await start(page,'en')
+  expect(poleRequests).toEqual([])
   await page.locator('.eyebrow').click()
   await expect(page.locator('.periods-dialog [data-level=period]')).toHaveCount(22)
   await page.locator('.periods-dialog .result').filter({hasText:'Mesoarchean Era'}).click()
@@ -98,6 +120,7 @@ test('the full geologic menu, linked guides and poles are reachable in English',
   await page.locator('.menu').click()
   await page.locator('.view-dialog button').filter({hasText:'Earth’s poles'}).click()
   await expect(page.locator('.ancient-path')).toBeVisible()
+  expect(poleRequests).toHaveLength(1)
   await button(page,'Reversals').click()
   await expect(page.locator('.chron-strip i')).toHaveCount(188)
   await button(page,'1590–2025').click()

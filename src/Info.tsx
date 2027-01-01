@@ -22,7 +22,7 @@ import { hubble, openNGC } from './data/universe'
 import { SpaceFacts } from './SpaceFacts'
 import { LY } from './scale'
 import { Result, topicLabel } from './Results'
-import { PoleTrack } from './PoleTrack'
+import { PoleTrack } from './lazy'
 import { elevation } from './data/depth'
 import { life, techById } from './data/trees'
 

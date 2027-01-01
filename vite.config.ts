@@ -45,7 +45,9 @@ export default defineConfig(({command,mode})=>({
         // Keep the large snapshots separately cacheable, also on simultaneous cold starts.
         codeSplitting: { groups: [
           { name: 'events', test: /[\\/](history|early\.en|late\.en)\.ts$/, priority: 2 },
-          { name: 'catalog', test: /src[\\/]data[\\/]/ },
+          { name: 'solar-data', test: /src[\\/]data[\\/](solar(\.en)?|moons)\.ts$/, priority: 2, includeDependenciesRecursively: false },
+          // Keep data used only by lazy views in their own chunks.
+          { name: 'catalog', test: /src[\\/]data[\\/]/, tags: ['$initial'] },
         ] },
       },
     },

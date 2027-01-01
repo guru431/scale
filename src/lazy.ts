@@ -4,6 +4,8 @@ export const Gallery = lazy(() => import('./Gallery').then(m=>({default:m.Galler
 export const Parallel = lazy(() => import('./Parallel').then(m=>({default:m.Parallel})))
 export const MicroZoom = lazy(() => import('./MicroZoom').then(m=>({default:m.MicroZoom})))
 export const Tectonics = lazy(() => import('./Tectonics').then(m=>({default:m.Tectonics})))
+export const PoleHistory = lazy(() => import('./PoleTrack').then(m=>({default:m.PoleHistory})))
+export const PoleTrack = lazy(() => import('./PoleTrack').then(m=>({default:m.PoleTrack})))
 export const Depth = lazy(() => import('./Depth').then(m=>({default:m.Depth})))
 export const LifeTree = lazy(() => import('./Trees').then(m=>({default:m.LifeTree})))
 export const TechTree = lazy(() => import('./Trees').then(m=>({default:m.TechTree})))

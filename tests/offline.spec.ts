@@ -68,6 +68,13 @@ test('localized installed start and shortcuts', async ({ context, page }) => {
   await page.getByText('RU', {exact:true}).click()
   await page.goto(manifest.start_url)
   await expect(page.locator('html')).toHaveAttribute('lang', 'ru')
+
+  await page.goto('/?lang=en&v=1&item=history/acasta#history')
+  await expect(page.locator('.detail-dialog .art-credit')).toContainText('Pedroalexandrade')
+  await page.goto('/?lang=en#history')
+  await page.locator('.menu').click()
+  await page.locator('.view-dialog button').filter({hasText:'Earth’s poles'}).click()
+  await expect(page.locator('.ancient-path')).toBeVisible()
 })
 
 test('cache loss and recovery after reconnecting', async ({ context, page }) => {

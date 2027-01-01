@@ -78,7 +78,7 @@ type HistoryProps = {
   conditions: string; target?: string; activePeriod: Period; periods: Period[]; jump: (period: Period) => void
   items: HistoryEvent[]; current: HistoryEvent[]; filtered: boolean; region: Bounds | null; blocked: boolean; saved: string[]
   open: (id: 'filters' | 'map' | 'list' | 'period' | 'periods' | 'plates' | 'scale' | 'go') => void
-  detail: (event: HistoryEvent, order: string[]) => void; clear: () => void
+  detail: (event: HistoryEvent) => void; clear: () => void
   pageStart?: number
   turnCards?: (delta: number) => void
   clearArea: () => void; missingPlaces: number
@@ -107,7 +107,7 @@ export function History({ tree, pair, width, view: f, today, change, activePerio
   const { before, after } = !current.length && (filtered || region) ? neighbors(items, f) : {}
   const goToMatch = (point: { item: HistoryEvent; at: number }) => {
     visit({ focus: point.at, span: f.span }, point.item)
-    detail(point.item, items.map(keyFor))
+    detail(point.item)
   }
   return <main className={expanded ? 'history expanded' : 'history'} {...nav}>
     <section className={'hero scene-' + scene + (period.humanity ? ' human-era' : '')}>
@@ -170,7 +170,7 @@ export function History({ tree, pair, width, view: f, today, change, activePerio
               <line x1={gap / 2 + x - center} x2={gap / 2} y2="100%" />
             </svg>}
             <div className="pin" style={{ left: gap / 2 + x - center }} />
-            <button className="event-card" onClick={() => detail(e, filtered ? current.map(keyFor) : cards.map(c => keyFor(c.e)))} title={e.title + ' · ' + eventTime(e, lang)}>
+            <button className="event-card" onClick={() => detail(e)} title={e.title + ' · ' + eventTime(e, lang)}>
               <div className="photo">
                 <EventImage event={e} />
                 {saved.includes(keyFor(e)) && <Bookmark className="marked" fill="currentColor" />}

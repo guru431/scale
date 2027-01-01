@@ -23,15 +23,15 @@ export function Arrows({ back, forward }: { back?: () => void; forward?: () => v
   </div>
 }
 
-export type CardPages = { position: number; count: number; turn: (delta: number) => void }
+export type CardPages = { position: number; count: number; turn: (delta: number) => void; wrap?: boolean }
 
 export function CardNav({ page, previous, next }: { page: CardPages; previous: string; next: string }) {
   return <div className="result-nav">
     <button className="icon" aria-label={previous} title={previous} aria-keyshortcuts="ArrowLeft"
-      disabled={!page.position} onClick={() => page.turn(-1)}><ChevronLeft /></button>
+      disabled={!page.wrap && !page.position} onClick={() => page.turn(-1)}><ChevronLeft /></button>
     <span>{page.position + 1}/{page.count}</span>
     <button className="icon" aria-label={next} title={next} aria-keyshortcuts="ArrowRight"
-      disabled={page.position + 1 >= page.count} onClick={() => page.turn(1)}><ChevronRight /></button>
+      disabled={!page.wrap && page.position + 1 >= page.count} onClick={() => page.turn(1)}><ChevronRight /></button>
   </div>
 }
 

@@ -24,7 +24,7 @@ test('Cell starts without unrelated indexes or installing the atlas and can retr
   console.log('Cell, 5 Mbit/s, 80 ms, first heading (ms)',Math.round(elapsed))
   expect(elapsed).toBeLessThan(15000)
   await cdp.detach()
-  expect(requests.filter(u=>/\/(stars-|timeline-|humanity-|sw\.js)/.test(u))).toEqual([])
+  expect(requests.filter(u=>/\/(stars-|timeline-|humanity-|EventPhoto-|PoleTrack-|sw\.js)/.test(u))).toEqual([])
   await button(page,'Space').click()
   await expect(page.getByRole('alert')).toContainText('Could not load')
   await page.unroute(route)
@@ -33,7 +33,7 @@ test('Cell starts without unrelated indexes or installing the atlas and can retr
 })
 
 test('startup provides a recovery path for failed entry scripts and index files', async ({page}) => {
-  for (const route of ['**/index-*.js','**/catalog-*.js','**/events-*.js','**/timeline-*.json','**/humanity-*.json']) {
+  for (const route of ['**/index-*.js','**/catalog-*.js','**/events-*.js','**/solar-data-*.js','**/timeline-*.json','**/humanity-*.json']) {
     await page.route(route,r=>r.abort())
     await page.goto('/?lang=ru&file='+encodeURIComponent(route)+'#humanity')
     await expect(page.locator('#startup button')).toBeVisible()
