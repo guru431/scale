@@ -63,14 +63,14 @@ main:active { cursor: grabbing }
 .history { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(265px, 1fr) max-content var(--bottom); background: var(--bg) }
 .hero { position: relative; display: flex; align-items: center; padding: 20px calc(var(--edge) + 1vw) 24px; isolation: isolate }
 .panorama, .hero::after {
-  content: ''; position: absolute; top: 0; height: calc(100% + var(--tools) + 6px); width: 100%;
+  position: absolute; top: 0; height: calc(100% + var(--tools) + 6px); width: 100%;
   left: 0; z-index: -2; object-fit: cover; object-position: 55% 18%; pointer-events: none;
 }
 .panorama { animation: reveal .4s ease-out }
 .human-era .panorama { object-position: 64% center }
 .human-era h1 { max-width: 13em }
 .hero::after {
-  z-index: -1;
+  content: ''; z-index: -1;
   background: linear-gradient(90deg, #040d15a8, #06101a52 33%, transparent 58%),
     linear-gradient(0deg, var(--bg) 1%, #080f15e8 8%, #080f1570 18%, transparent 38%);
 }

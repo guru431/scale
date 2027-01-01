@@ -13,8 +13,10 @@ import type { Bounds } from './map/bounds'
 import { useNavigation } from './navigation'
 import { subdivisions, bandView } from './bands'
 
+const minCards = 4
+
 export function cardSlots(width: number) {
-  return Math.max(2, Math.round(width / (width < 700 ? 173 : 237)))
+  return Math.max(minCards, Math.round(width / 237))
 }
 
 // For an empty window, compare the nearest edges of processes as well as dated points.
@@ -28,6 +30,15 @@ export function neighbors(items: HistoryEvent[], f: Frame) {
   return { before, after }
 }
 
+function alignCards(items: { e: HistoryEvent; x: number }[], width: number, gap: number) {
+  let left = gap / 2
+  return items.map(({ e, x }, i) => {
+    const center = clamp(x, left, width - (items.length - i - .5) * gap)
+    left = center + gap
+    return { e, x, center }
+  })
+}
+
 export function arrange(items: HistoryEvent[], f: Frame, width: number, target?: string, pageStart?: number) {
   const slots = cardSlots(width)
   const gap = width / slots
@@ -38,14 +49,8 @@ export function arrange(items: HistoryEvent[], f: Frame, width: number, target?:
   }
   // An explicit topic selection gets consecutive pages, even if every date lands in the same slot.
   if (pageStart !== undefined) {
-    let left = gap / 2
-    const cards = items.slice(pageStart, pageStart + slots).map((e, i, page) => {
-      const x = pin(e)
-      const center = clamp(x, left, width - (page.length - i - .5) * gap)
-      left = center + gap
-      return { e, x, center }
-    })
-    return { cards, gap }
+    const page = items.slice(pageStart, pageStart + slots).map(e => ({ e, x: pin(e) }))
+    return { cards: alignCards(page, width, gap), gap }
   }
   const rankLimit = f.span > 680 * MA ? 1 : f.span > 100 * MA ? 2 : f.span > 15 * MA ? 3 : 4
   const visible = rankLimit === 4 ? items : items.filter(e => e.rank <= rankLimit || -e.age === f.focus || e.endAge === -f.focus || target && keyFor(e) === target)
@@ -66,6 +71,17 @@ export function arrange(items: HistoryEvent[], f: Frame, width: number, target?:
     const target = clamp(x, Math.min(center, left), Math.max(center, right))
     return [{ e, x, center: target }]
   })
+  // Crowded dates can share one slot. Keep its featured event and fill the row with other matches.
+  const missing = Math.min(minCards, pool.length) - cards.length
+  if (missing > 0) {
+    const selected = new Set(cards.map(({ e }) => e))
+    const focus = position(f.focus, f) * width
+    const extra = pool.filter(e => !selected.has(e)).map(e => ({ e, x: pin(e) }))
+      .sort((a, b) => a.e.rank - b.e.rank || Math.abs(a.x - focus) - Math.abs(b.x - focus))
+      .slice(0, missing)
+    const row = [...cards, ...extra].sort((a, b) => a.x - b.x)
+    return { cards: alignCards(row, width, gap), gap }
+  }
   return { cards, gap }
 }
 
@@ -166,7 +182,7 @@ export function History({ tree, pair, width, view: f, today, change, activePerio
               style={{ left: gap / 2 + left * width - center, width: (right - left) * width }}>
               {-e.age < f.start && <b className="earlier">‹</b>}{-e.endAge > f.end && <b className="later">›</b>}
             </div>}
-            {filtered && <svg className="card-leader" aria-hidden="true">
+            {(filtered || Math.abs(x - center) > gap * .35) && <svg className="card-leader" aria-hidden="true">
               <line x1={gap / 2 + x - center} x2={gap / 2} y2="100%" />
             </svg>}
             <div className="pin" style={{ left: gap / 2 + x - center }} />

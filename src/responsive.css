@@ -165,6 +165,13 @@
   .left-tools, .right-tools { gap: 5px }
   .system-head .note { font-size: 11px }
 }
+@media (max-width: 520px) {
+  .events .event-wrap { padding-inline: 3px }
+  .events .event-card { border-radius: 9px }
+  .events .caption { padding: 6px }
+  .events .caption h2 { font-size: clamp(12px, 3.2vw, 14px) }
+  .events .when { margin-bottom: 3px; overflow-wrap: anywhere }
+}
 @media (max-width: 700px) and (max-height: 740px) {
   :root { --nav: calc(84px + env(safe-area-inset-top)); --card: 143px; --ticks: 45px; --band: 29px; --bottom: 48px; --lead: 20px; --tools: 36px }
   .top { grid-template-rows: 45px 1fr }

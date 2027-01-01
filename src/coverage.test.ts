@@ -70,6 +70,16 @@ it('lists every filtered match in time order at full span, even with multiple da
   expect(timeWindow(frame(yearView(2000,false,today),historyDomain),today,'en',false)).toMatch(/Jan 1, 2000.*Dec 31, 2000/)
 })
 
+it('fills four cards when several events share a timeline slot', () => {
+  const view = frame({focus: -ORIGIN / 2, span: ORIGIN}, historyDomain)
+  const recent = earth.filter(e => e.age < MA).slice(0, 5)
+  const target = keyFor(recent[4]!)
+  const {cards, gap} = arrange(recent, view, 390, target)
+  expect(new Set(cards.map(({e}) => keyFor(e))).size).toBe(4)
+  expect(cards.map(({e}) => keyFor(e))).toContain(target)
+  expect(cards.map(({center}) => center)).toEqual([.5, 1.5, 2.5, 3.5].map(slot => slot * gap))
+})
+
 it('keeps estimates at source resolution and reports data gaps for deep time', () => {
   expect(climateSlices).toHaveLength(85)
   expect(climateSlices.every(([end,m,l,h,c,a,b],i) =>

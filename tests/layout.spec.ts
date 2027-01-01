@@ -40,6 +40,35 @@ async function audit(page: Page) {
   expect.soft(issues, JSON.stringify(page.viewportSize())).toEqual([])
 }
 
+for (const lang of ['ru','en']) test('Jurassic panorama and four event cards fit a phone · ' + lang, async ({page}) => {
+  await page.clock.setFixedTime(new Date('2026-12-29T12:00:00Z'))
+  await page.setViewportSize({width:390,height:844})
+  await page.goto('/?lang=' + lang + '#history')
+  const panorama = page.locator('.scene-jurassic .panorama')
+  await expect(panorama).toBeInViewport()
+  await expect(panorama).toHaveCSS('content', 'normal')
+  await panorama.evaluate((img: HTMLImageElement) => img.decode())
+  const cards = page.locator('.event-card')
+  for (const [width, height] of sizes.slice(0, 2)) {
+    await resize(page, width, height)
+    await expect(cards).toHaveCount(4)
+    await expect(async () => {
+      const boxes = await cards.evaluateAll(elements => elements.map(el => {
+        const {top, left, right, bottom} = el.getBoundingClientRect()
+        return {top, left, right, bottom}
+      }))
+      for (const [i, box] of boxes.entries()) {
+        expect(box.top).toBe(boxes[0]!.top)
+        expect(box.right).toBeLessThanOrEqual(width)
+        expect(box.bottom).toBeLessThanOrEqual(height)
+        expect(box.left).toBeGreaterThanOrEqual(i ? boxes[i - 1]!.right : 0)
+      }
+    }).toPass({timeout:5000})
+  }
+  await cards.nth(1).click()
+  await expect(page.locator('.detail-dialog h2')).toBeVisible()
+})
+
 for (const lang of ['ru','en']) test('timeline buttons and labels · ' + lang, async ({page}) => {
   await page.clock.setFixedTime(new Date('2026-12-29T12:00:00Z'))
   await page.goto('/?lang=' + lang)
