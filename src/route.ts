@@ -45,7 +45,7 @@ export function transition(nested:boolean,overlay:boolean,leavingScene:boolean,c
 }
 
 import type { Snapshot } from './library'
-const fields=['section','target','focus','span','filters','region','day','parent','km','spread','model','study','table']
+const fields=['section','target','focus','span','filters','region','day','parent','km','spread','model','study','table','reference']
 export function encodeView(view:Snapshot) {
   return JSON.stringify(Object.fromEntries(Object.entries(view).map(([k,v])=>[fields.indexOf(k),v])))
 }

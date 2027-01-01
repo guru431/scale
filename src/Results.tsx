@@ -109,7 +109,7 @@ export function Results({ loading, library, items, select, title, mode, jump, co
   context?: Context; system?: Item[]; current: Item[]; shown?: number; children?: ReactNode; tour: (index: number) => void
   loading?:boolean; filter: (key?: string) => void
 }) {
-  const { lang, t, kinds, categories, humanFilters } = useLocale()
+  const { lang, t, kinds, categories, humanFilters, bodies } = useLocale()
   const terms = lang === 'ru' ? ['Пангея', 'Люси', 'Пирамиды', 'Юпитер', 'Оорта', 'ДНК'] : ['Pangaea', 'Lucy', 'Pyramids', 'Jupiter', 'Oort', 'DNA']
   const [value, set] = useState('')
   const [scope,setScope] = useState(system && wholeList ? 'inSystem' : 'everywhere')
@@ -134,10 +134,12 @@ export function Results({ loading, library, items, select, title, mode, jump, co
   useLayoutEffect(() => { setGroup(undefined) }, [value,scope])
   useLayoutEffect(() => { if (!value && mode === 'search') toggle(false) },[value,mode])
   useLayoutEffect(() => { if (mode === 'saved') set('') },[savedName])
-  const source = useMemo(() => scope === 'window' ? current : scope === 'inSystem' ? system! :
+  const byDesignation = mode === 'search' && (scope === 'everywhere' || scope === 'distances') &&
+    /^(?:(?:hip|hd|hr|ngc|ic)\s*\d|s\/\d{4}\s|\(\d+\))/i.test(value.trim())
+  const source = useMemo(() => byDesignation ? bodies : scope === 'window' ? current : scope === 'inSystem' ? system! :
     scope === 'everywhere' ? clock ? ordered : items : items.filter(item => 'chapter' in item ? scope === 'micro' : 'age' in item ?
       scope === 'history' ? !item.humanOnly : scope === 'humanity' && inHumanity(item) : scope === 'distances'),
-  [scope, items, current, system, ordered, !!clock])
+  [scope, items, current, system, ordered, !!clock, byDesignation, bodies])
   const term=useDeferredValue(value)
   const {hits,pending}=useSearch(source,loading?'':term,lang,mode==='search' && ['history','everywhere'].includes(scope),
     mode==='search' && ['humanity','everywhere'].includes(scope),today)

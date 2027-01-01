@@ -4,6 +4,7 @@ import { Atom, Bird, BookOpen, CloudRain, Dna, Earth, Eclipse, Fish, Footprints,
 import type { HistoryEvent } from './data/history'
 import { artwork, type Item } from './catalog'
 import { photos } from './data/photos'
+import { illustrations } from './data/illustrations'
 import { hubble } from './data/universe'
 import { Portrait } from './space/Portrait'
 import files from './data/media.json?raw'
@@ -73,6 +74,15 @@ export function EventImage({ event, onReady }: { event: HistoryEvent; onReady?: 
   </>
 }
 
+export function ImageCredit({ id, src }: { id: string; src: string }) {
+  const { t } = useLocale()
+  const credit = illustrations[id]
+  return <div className="art-credit">
+    {credit ? <><a target="_blank" rel="noreferrer" href={credit[1]}>{t.mediaPage}</a> · {credit[2]} · <a target="_blank" rel="noreferrer" href={credit[4]}>{credit[3]}</a></>
+      : <>ImageGen · {t.brand}</>} · <a target="_blank" rel="noreferrer" href={src}>{t.artFile}</a>
+  </div>
+}
+
 export function Artwork({ item, large, enlarge }: { item: Item; large?: boolean; enlarge: () => void }) {
   const { t, lang } = useLocale()
   const [image, setImage] = useState<Picture>()
@@ -81,7 +91,7 @@ export function Artwork({ item, large, enlarge }: { item: Item; large?: boolean;
       <img src={item.image} alt={item.title} />
       <span className="image-type">{t.microArt}</span>
     </button>
-    {large && <div className="art-credit">ImageGen · {t.brand} · <a target="_blank" rel="noreferrer" href={item.image}>{t.artFile}</a></div>}
+    {(large || illustrations[item.id]) && <ImageCredit id={item.id} src={item.image} />}
   </>
   const event = 'age' in item
   const photo = event ? undefined : photos[item.id]
@@ -107,7 +117,7 @@ export function Artwork({ item, large, enlarge }: { item: Item; large?: boolean;
       {image[1] && <> · {image[1]}</>}
       {' · '}<a target="_blank" rel="noreferrer" href={image[3]}>{image[2]}</a>
     </div>}
-    {large && !file && <div className="art-credit">
+    {scene && illustrations[item.id] ? <ImageCredit id={item.id} src={scene} /> : large && !file && <div className="art-credit">
       {photo ? <>{t.processing} {photo[0] === 'PIA19968' && t.enhanced + ' · '}<a href={'https://images.nasa.gov/details/' + photo[0]} target="_blank" rel="noreferrer">{photo[0]} · {photo[1]}</a></>
         : messier ? <a href={item.source} target="_blank" rel="noreferrer">{telescope} · {hubble[messier]}</a>
         : reconstruction ? <>{t.illustration} · ImageGen · {t.brand} · <a target="_blank" rel="noreferrer" href={event ? '/events/' + item.image + '.webp' : scene || undefined}>{t.artFile}</a></>

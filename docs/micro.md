@@ -30,9 +30,9 @@ In **Cell to proton**, a logarithmic slider changes the field width. Magnificati
 
 ## ImageGen
 
-Все 45 иллюстраций созданы встроенным ImageGen для «Шкалы мира». Клетка сгенерирована отдельно. Остальные 44 кадра собраны из 11 листов по четыре рисунка. Имена в заголовках идут слева направо, сначала верхний ряд. Для повторной генерации листа соедините общий промпт с его описанием. Проверьте границы кадров, отступите от шва на четыре пикселя, сохраните в WebP с качеством 89 и сверьте метки в [Micro.tsx](../src/Micro.tsx).
+45 иллюстраций созданы встроенным ImageGen для «Шкалы мира». Клетка сгенерирована отдельно. Остальные 44 кадра собраны из 11 листов по четыре рисунка. Имена в заголовках идут слева направо, сначала верхний ряд. Для повторной генерации листа соедините общий промпт с его описанием. Проверьте границы кадров, отступите от шва на четыре пикселя, сохраните в WebP с качеством 89 и сверьте метки в [Micro.tsx](../src/Micro.tsx). Для 16 дополнительных тем использованы [файлы Викисклада](../src/data/illustrations.ts) с указанием авторов и лицензий.
 
-All 45 illustrations were created with the built-in ImageGen tool for World Scale. The cell is a single image. The other 44 plates come from 11 sheets, four per sheet in reading order. To recreate a sheet, combine the common prompt with its description. Check seam positions, crop four pixels inside each edge, encode as WebP at quality 89 and verify the marker positions in [Micro.tsx](../src/Micro.tsx).
+45 illustrations were created with the built-in ImageGen tool for World Scale. The cell is a single image. The other 44 plates come from 11 sheets, four per sheet in reading order. To recreate a sheet, combine the common prompt with its description. Check seam positions, crop four pixels inside each edge, encode as WebP at quality 89 and verify the marker positions in [Micro.tsx](../src/Micro.tsx). Another 16 topics use [Wikimedia Commons files](../src/data/illustrations.ts) with credits and licences.
 
 ### cell
 

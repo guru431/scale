@@ -58,9 +58,10 @@ function calendarBands(view: Frame, today: number, lang: Language) {
 }
 
 export function subdivisions(view: Frame, today: number, lang: Language = 'ru', eras?: Period[]) {
-  const periods = periodsFor(lang)
   if (calendarMode(view, today, !!eras)) return calendarBands(view, today, lang)
   if (eras) return eras
+  // Reveal the subdivisions of the unit named in the panorama on the ruler below it.
+  const periods = periodsFor(lang, view.span / 2)
   if (view.span > 90 * MA || -view.end > 251.902 * MA) return periods
   const rows = view.span > 23 * MA ? epochs : [...epochs.slice(0, 3), ...stages, ...epochs.slice(6)]
   const bands = rows.map(([age, ru, en], i) => {

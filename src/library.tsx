@@ -8,6 +8,8 @@ import { startSolar, catalogs, catalogReady, orbitRange, hasSatellites, itemByKe
 import { frame, startHistory, historyDomain, firstCalendar, intersects, normalizeDates, DAY_MS, YEAR, type View } from './scale'
 import { contains, type Bounds } from './map/bounds'
 import { MAP_LIMIT } from './data/periods'
+import { mainBody, mainEvent } from './data/priorities'
+import { aircraft } from './data/edition'
 import { includesEvent, validTopics, inHumanity, humanTopic } from './topics'
 import { startHumanity, humanDomain } from './data/humanity'
 import { useLocale } from './locale'
@@ -26,6 +28,7 @@ export type Snapshot = { study?:StudyState; table?:string } & ({ section: 'micro
   km?: boolean
   day?: number
   filters: string[]
+  reference?: boolean
   region?: Bounds | null
   target?: string
   spread?: string
@@ -66,7 +69,8 @@ function only(value:object, fields:string) {
 }
 export function validView(v: Snapshot, today = 0) {
   if (!v || typeof v!=='object' || !only(v,v.section==='micro'?'section target study table':
-    'section target study table focus span parent km day filters region spread model')) return false
+    'section target study table focus span parent km day filters region spread model reference')) return false
+  if ('reference' in v && v.reference !== undefined && typeof v.reference !== 'boolean') return false
   if (v.table!==undefined && (typeof v.table!=='string' || !cellByKey(v.table,'en') || v.study!==undefined)) return false
   if (v.study!==undefined && !validStudy(v.study)) return false
   if (v?.section === 'micro') return v.model === undefined && knownItem(v.target) && v.target.startsWith('micro/')
@@ -92,7 +96,7 @@ export function validView(v: Snapshot, today = 0) {
       || !v.filters.every(k => Object.hasOwn(catalog.kinds, k))) return false
     const { domain, objects } = catalog.system(v.parent)
     const f = frame(v, domain)
-    const legacy = v.filters.length === 8 && ['star','planet','moon','dwarf','asteroid','comet','region','probe'].every(k=>v.filters.includes(k))
+    const legacy = v.reference === undefined && previousCategories(v.filters)
     if (v.focus !== f.focus || (!legacy && v.filters.length !== Object.keys(catalog.kinds).length &&
       !v.filters.every(k => objects.some(b => b.kind === k)))) return false
     if (v.spread !== undefined && !objects.some(b => b.id === v.spread && b.id !== v.parent && orbitRange(b))) return false
@@ -122,11 +126,27 @@ export function validView(v: Snapshot, today = 0) {
       && !(r.west === 180 && r.east === -180)))
 }
 
+function previousCategories(filters: string[]) {
+  return filters.length === 8 && ['star','planet','moon','dwarf','asteroid','comet','region','probe'].every(k=>filters.includes(k)) ||
+    filters.length === 18 && !filters.includes('exoplanet')
+}
+
 // A fixed window can outlive a highlight tied to the device's current date.
 export function resolveView(v: Snapshot, today: number) {
+  if ((v?.section === 'history' || v?.section === 'humanity') && typeof v.target === 'string' && Array.isArray(v.filters)) {
+    const item = catalogs.ru.eventById.get(v.target.slice(8))
+    const old = item?.topic === 'lifeOrigins' ? 'cells' : item?.id === 'brunhes' ? 'formation' :
+      item && aircraft.has(Number(item.id.slice(1))) ? item.id === 'Q1281954' ? 'eclipses' : 'satellites' : undefined
+    if (item && old && v.filters.includes(old) && !includesEvent(v.filters,item)) v = {...v,filters:[...v.filters,item.topic]}
+  }
   if (validView(v, today)) {
-    if (v.section==='distances' && !v.parent && v.filters.length===8 &&
-      ['star','planet','moon','dwarf','asteroid','comet','region','probe'].every(k=>v.filters.includes(k))) return {...v,filters:Object.keys(catalogs.ru.kinds)}
+    if (v.section==='distances' && v.reference === undefined && previousCategories(v.filters)) v = {...v,filters:Object.keys(catalogs.ru.kinds)}
+    if (v.section !== 'micro' && v.target && v.reference === undefined) {
+      const { byId, eventById } = catalogs.ru
+      const detail = v.section === 'distances' ? !v.parent && !mainBody(byId.get(v.target.slice(6))!) :
+        !mainEvent(eventById.get(v.target.slice(8))!)
+      if (detail) return {...v,reference:true}
+    }
     return v
   }
   if ((v?.section === 'history' || v?.section === 'humanity') && typeof v.target === 'string' && v.target.startsWith('history/')) {

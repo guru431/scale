@@ -87,6 +87,7 @@ test('calendar precision, BCE and year-only entries stay distinct on narrow scre
   await page.locator('.year-form button').click()
   await expect(page.locator('.focus-value')).toHaveText(/384.*до н/)
   await button(page,'Поиск').click()
+  await button(page,'Полный справочник').click()
   await page.getByRole('searchbox').fill('12 апреля 1961')
   await page.getByText('Перейти к дате · 1961-04-12',{exact:false}).click()
   await page.locator('.list-tool').click()

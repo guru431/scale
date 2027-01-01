@@ -1,8 +1,8 @@
 import type { HistoryCategory, HistoryEvent } from './data/history'
 
 export const sections = {
-  earth: ['formation', 'tectonics', 'oceans', 'volcanism', 'quakes', 'landslides'],
-  life: ['cells', 'flora', 'invertebrates', 'fish', 'reptiles', 'mammals', 'genetics', 'reserves', 'gardens'],
+  earth: ['formation', 'tectonics', 'earthAxis', 'magneticPoles', 'oceans', 'volcanism', 'quakes', 'landslides'],
+  life: ['lifeOrigins', 'cells', 'flora', 'invertebrates', 'fish', 'reptiles', 'mammals', 'genetics', 'reserves', 'gardens'],
   climate: ['glaciers', 'warming', 'atmospheric', 'floods', 'storms', 'drought'],
   extinction: ['mass', 'ecosystems', 'lostSpecies'],
   human: ['hominins', 'prehistory', 'states', 'society', 'politics', 'diplomacy', 'uprisings', 'wars', 'battles', 'health', 'disasters', 'education', 'art', 'writing', 'buildings', 'engineering', 'transport', 'aviation'],

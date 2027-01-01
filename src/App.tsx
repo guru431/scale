@@ -1,21 +1,24 @@
 import { useSyncExternalStore, useState, useCallback, useEffectEvent, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
-import { Bookmark, Earth, Menu, Microscope, Orbit, Search, UsersRound } from 'lucide-react'
+import { Bookmark, ChevronLeft, ChevronRight, Earth, Menu, Microscope, Orbit, Search, UsersRound } from 'lucide-react'
 import { probeEpoch } from './data/solar'
 import { catalogs, getCatalogs, subscribeCatalog, orbitRange, distance, itemByKey, keyFor, solarDomain, startSolar, compactDistance, type Item, type Section, type Timeline } from './catalog'
 import { applyLanguage, initialLanguage, languageKey, type Language } from './language'
 import { LanguageContext } from './locale'
-import { MAP_LIMIT, MA } from './data/periods'
+import { charts, MAP_LIMIT, MA, periodsFor } from './data/periods'
+import { mainBody, mainEvent } from './data/priorities'
+import { rocks } from './data/rocks'
+import { guideKeys, guides } from './data/guides'
 import { humanDomain, humanPeriods, startHumanity } from './data/humanity'
-import { intervalIndex, yearView, focusDate, frame, historyDomain, startHistory, limit, type View, DAY_MS, YEAR, calendarMode, intersects, nearest, eventTime, absoluteTime } from './scale'
+import { intervalIndex, yearView, focusDate, timeWindow, frame, historyDomain, startHistory, limit, type View, DAY_MS, YEAR, calendarMode, intersects, nearest, eventTime, absoluteTime } from './scale'
 import { eventYear, reignEnd, reignStart } from './data/reigns'
 import { measurable } from './space/stellar'
 import './study.css'
-import { History, arrange } from './History'
+import { History, arrange, cardSlots } from './History'
 import { bandView, subdivisions } from './bands'
 import { Solar, visibleBodies } from './Solar'
 import { Micro, type MicroDialog } from './Micro'
 import { tours } from './data/tours'
-import { Hub, Quiz, Bridge, Gallery, Parallel, MicroZoom, StarLab, Cosmos, PeriodicTable, ParticleTable, preloadStudy } from './lazy'
+import { Hub, Quiz, Bridge, Gallery, Parallel, MicroZoom, StarLab, Cosmos, Tectonics, PeriodicTable, ParticleTable, preloadStudy } from './lazy'
 import { linkScope, needsHumanity, sectionFromHash, pageURL, transition } from './route'
 import { initialScene, initialCamera, sceneFor, type Model } from './space/scene'
 import { IconButton } from './Controls'
@@ -23,7 +26,8 @@ import { contains, type Bounds } from './map/bounds'
 import { MapPanel } from './map/MapPanel'
 import { useWidth } from './navigation'
 import { Info } from './Info'
-import { Results } from './Results'
+import { PoleHistory } from './PoleTrack'
+import { Result, Results } from './Results'
 import { Filters, Help, Modal, PeriodInfo, PeriodList, Scales, Systems } from './Panels'
 import { type Lesson, type StudyState, LibraryTools, SaveView, linkFor, readLink, resolveView, useLibrary, type Snapshot } from './library'
 import { OfflinePanel, useOffline } from './offline'
@@ -33,7 +37,7 @@ import { cellByKey, type Band, type Table } from './search'
 import { catalogReady, loadCatalog } from './catalog'
 import type { Scope } from './data/indexes'
 
-type Panel = 'search' | 'list' | 'filters' | 'saved' | 'period' | 'periods' | 'map' | 'system' | 'scale' | 'go' | 'help' | 'view' | 'offlinePanel' | 'gallery' | 'hub' | 'shortcuts'
+type Panel = 'search' | 'list' | 'filters' | 'saved' | 'period' | 'periods' | 'map' | 'rocks' | 'poles' | 'plates' | 'guide' | 'system' | 'scale' | 'go' | 'help' | 'view' | 'offlinePanel' | 'gallery' | 'hub' | 'shortcuts'
 export type Study = StudyState['key'] | 'quiz'
 const studyScope: Record<Study,Scope> = { bridge:'distances',quiz:'all',parallel:'humanity', microZoom:'micro', starRuler:'distances', lightSphere:'all' }
 type InstallEvent = Event & { prompt: () => Promise<unknown> }
@@ -86,7 +90,9 @@ export function App() {
   const [link] = useState(() => readLink(today))
   const initial = link?.view
   const [lang, setLang] = useState(initialLanguage)
-  const { t, categories, humanFilters, kinds, chronology, periods: earthPeriods, bodies, system, related, byId, micro, microById } = catalogs[lang]
+  const { t, categories, humanFilters, kinds, chronology, bodies: allBodies, system, related, byId, micro, microById } = catalogs[lang]
+  const [reference, setReference] = useState(initial?.section !== 'micro' && !!initial?.reference)
+  const bodies = useMemo(() => reference ? allBodies : allBodies.filter(mainBody), [reference, allBodies])
   const width = useWidth()
   const [section, setSection] = useState<Section>(initial?.section ?? sectionFromHash())
   const [microId, setMicroId] = useState(initial?.section === 'micro' ? initial.target.slice(6) : microFromHash())
@@ -119,6 +125,14 @@ export function App() {
   const [previousSun, rememberSun] = useState({ view: startSolar, types: allKinds })
   const [types, setTypes] = useState(initial?.section === 'distances' ? initial.filters : allKinds)
   const [panel, show] = useState<Panel | null>(null)
+  const [rockIndex, selectRock] = useState(0)
+  const [route, setRoute] = useState('')
+  const paths = guides.filter(p => p.section === section)
+  const guide = paths.find(p => p.id === route) ?? paths[0]!
+  const languageIndex = lang === 'ru' ? 0 : 1
+  const turnRock = (delta: number) => {
+    if (rocks[rockIndex + delta]) selectRock(rockIndex + delta)
+  }
   const [study, setStudy] = useState<Study>()
   const [params,configure]=useState<StudyState>()
   const [example,demo]=useState(false)
@@ -367,6 +381,7 @@ export function App() {
     if (shared) {
       applyView(shared.view)
       setSection(shared.view.section)
+      setSequence([])
       select(shared.item)
     } else {
       if (state?.ruler) applyView(state.ruler)
@@ -453,9 +468,18 @@ export function App() {
       ...(next.span > MAP_LIMIT && { region: null }) }, key)
   }, [today, timeline, times, updateTime])
   const eras = useMemo(() => humanPeriods(today, lang), [today, lang])
-  const periods = isHuman ? eras : earthPeriods
+  const periods = isHuman ? eras : periodsFor(lang, clock.span)
   const period = periods.find(p => -clock.focus > p.end) ?? periods[periods.length - 1]!
-  const events = useMemo(() => chronology(today, true), [chronology, today])
+  const periodIndex = periods.indexOf(period)
+  const periodPage = {
+    position: periodIndex, count: periods.length,
+    turn: (delta: number) => {
+      const next = periods[periodIndex + delta]
+      if (next) changeTime(bandView(next.start, next.end, isHuman), undefined, undefined, true)
+    },
+  }
+  const allEvents = useMemo(() => chronology(today, true), [chronology, today])
+  const events = useMemo(() => reference ? allEvents : allEvents.filter(mainEvent), [allEvents, reference])
   const timelines = useMemo(() => ({ history: events.filter(e => !e.humanOnly), humanity: events.filter(inHumanity) }), [events])
   const history = timelines[timeline]
   const themed = useMemo(() => {
@@ -464,7 +488,10 @@ export function App() {
   }, [history, topics, isHuman])
   const eraEvents = useMemo(() => region ? themed.filter(e => inRegion(e, region)) : themed, [region, themed])
   const inRange = (e: HistoryEvent) => intersects(e, clock.start, clock.end)
-  const spaceSystem = useMemo(() => system(parent), [parent, system])
+  const spaceSystem = useMemo(() => {
+    const all = system(parent)
+    return reference || parent ? all : { ...all, objects: all.objects.filter(mainBody) }
+  }, [parent, system, reference])
   const options = useMemo(() => {
     const present = new Set(spaceSystem.objects.map(b => b.kind))
     return Object.fromEntries(Object.entries(kinds).filter(([key]) => present.has(key as keyof typeof kinds)))
@@ -527,6 +554,7 @@ export function App() {
   }
   function locate(item: Item, whole = false, force?:Timeline) {
     if ('chapter' in item) return navigate('micro', undefined, item.id)
+    if (!reference && !('age' in item ? mainEvent(item) : mainBody(item))) setReference(true)
     const adjustments = []
     if ('age' in item) {
       const key = force??destination(item)
@@ -568,7 +596,7 @@ export function App() {
     const next = limit(clock,domains[other])
     const day = time.day != null && calendarMode({...next,span:1},today,!isHuman) ? time.day : undefined
     const saved = times[other]
-    const before: Snapshot = { section:other, focus:saved.focus, span:saved.span, day:saved.day,
+    const before: Snapshot = { section:other, focus:saved.focus, span:saved.span, day:saved.day, reference,
       filters:saved.filters, region:saved.region, target:saved.target }
     updateTime({ ...next, day, target:undefined, previous:before, region:next.span <= MAP_LIMIT ? saved.region : null },other)
     navigate(other)
@@ -598,9 +626,9 @@ export function App() {
   const hiddenSpread = spreadBody && !types.includes(spreadBody.kind)
   const outsideSpread = spreadRange && (spreadRange[1] < solar.start || spreadRange[0] > solar.end)
   const snapshot: Snapshot = isMicro ? { section, target: keyFor(topic) } : isSolar
-    ? { section, parent, km, filters: types, focus: solar.focus, span: solar.span, target: viewTarget,
+    ? { section, parent, km, filters: types, focus: solar.focus, span: solar.span, target: viewTarget, reference,
       spread: activeSpread, model:model && {...model,camera:{...camera.current}} }
-    : { section, region, filters: topics, day: time.day, focus: clock.focus, span: clock.span, target: viewTarget }
+    : { section, region, filters: topics, day: time.day, focus: clock.focus, span: clock.span, target: viewTarget, reference: reference || undefined }
   useLayoutEffect(() => {
     if (isSolar && !model && window.history.state?.captureRuler) window.history.replaceState({ruler:snapshot},'',location.href)
   },[isSolar,model])
@@ -639,12 +667,13 @@ export function App() {
   useEffect(() => {
     const timer = setTimeout(() => remember(), 450)
     return () => clearTimeout(timer)
-  }, [section, microId, time, space, model, types, km, parent, spread])
+  }, [section, microId, time, space, model, types, km, parent, spread, reference])
   const resumeLabel = resume && (resume.section === 'micro' ? microById.get(resume.target.slice(6))?.title :
     resume.section === 'distances' ? [byId.get(resume.model?.example ?? resume.parent ?? 'sun')?.title ?? resume.model?.example?.toUpperCase(),
       resume.model ? '3D' : compactDistance(resume.focus,!!resume.km,lang)].filter(Boolean).join(' · ') :
       focusDate(-timeFrame(timeState(resume.section,resume),resume.section,today).focus,resume.span,today,lang,resume.section==='humanity'))
   function applyView(v: Snapshot) {
+    if (v.section !== 'micro') setReference(!!v.reference)
     setModel(v.model)
     if (v.section === 'micro') {
       setMicroId(v.target.slice(6))
@@ -668,7 +697,7 @@ export function App() {
   }
   const items = useMemo(() => isMicro ? [...micro, ...events, ...bodies] :
     isSolar ? [...bodies, ...events, ...micro] : [...events, ...bodies, ...micro], [isMicro, isSolar, micro, bodies, events])
-  const dates = useMemo(() => new Map(events.map(item => [item.id, item])), [events])
+  const dates = useMemo(() => new Map(allEvents.map(item => [item.id, item])), [allEvents])
   const getItem = (key: string) => itemByKey(key, dates, byId, microById)
   const item = getItem(selection ?? '')
   const firstItem = first ? getItem(first) : undefined
@@ -685,14 +714,9 @@ export function App() {
     select(keyFor(i))
     setSequence([])
   }
-  const position = sequence.indexOf(selection ?? '')
-  const browse = (i: number) => {
-    const id = sequence[i]
-    window.history.replaceState({...window.history.state, detail: id}, '', location.href)
-    select(id)
-  }
   const lookup = (ids: string[]) => ids.flatMap(id => getItem(id) ?? [])
   function showPair(a: Item,b: Item) {
+    if ([a,b].some(i => 'age' in i ? !mainEvent(i) : 'kind' in i && !mainBody(i))) setReference(true)
     const keys = [keyFor(a),keyFor(b)]
     if ('age' in a && 'age' in b) {
       const key = (a.humanOnly || b.humanOnly || timeline === 'humanity') && inHumanity(a) && inHumanity(b) ? 'humanity' : 'history'
@@ -732,8 +756,53 @@ export function App() {
     }
   }
   const choices: Record<string, { title: string; color: string }> = isSolar ? options : isHuman ? humanFilters : categories
+  const systemCounts = useMemo(() => {
+    const total: Record<string, number> = {}
+    for (const body of spaceSystem.objects) total[body.kind] = (total[body.kind] ?? 0) + 1
+    return total
+  }, [spaceSystem])
+  function showDistances(values: string[]) {
+    let start = Infinity, end = 0
+    for (const b of spaceSystem.objects) {
+      if (!values.includes(b.kind)) continue
+      start = Math.min(start,b.au)
+      end = Math.max(end,b.toAu ?? b.au)
+    }
+    if (start === Infinity) return
+    pinSpace(undefined)
+    changeSpace({ focus: (start + end)/2, span: (end - start)*1.1 || end*.2 || spaceSystem.initial.span })
+  }
   const active = isSolar ? types.filter(key => key in options) : topics
   const narrowed = !isMicro && !model && !Object.keys(choices).every(key => active.includes(key))
+  const slots = cardSlots(width)
+  const [offset, setOffset] = useState(0)
+  useLayoutEffect(() => {
+    const index = narrowed && timeTarget ? inWindow.findIndex(e => keyFor(e) === timeTarget) : 0
+    setOffset(Math.floor(Math.max(0, index) / slots) * slots)
+  }, [inWindow, timeTarget, narrowed, slots])
+  const pageStart = narrowed && !isSolar ? offset : undefined
+  const turnCards = pageStart !== undefined && inWindow.length > slots ? (delta: number) => {
+    const next = offset + slots * delta
+    if (next >= 0 && next < inWindow.length) setOffset(next)
+  } : undefined
+  const order = useMemo(() => sequence.length || !selection ? sequence : current.map(keyFor), [sequence, !!selection, current])
+  const position = selection ? order.indexOf(selection) : -1
+  const cardPage = !tour && position >= 0 && order.length > 1 ? {
+    position, count: order.length,
+    turn: (delta: number) => {
+      const id = order[position + delta]
+      if (!id) return
+      if (nested.current) window.history.replaceState({ ...window.history.state, detail: id }, '', location.href)
+      else if (new URL(location.href).searchParams.has('item')) {
+        window.history.replaceState(window.history.state, '', linkFor(snapshot, id, lang, first))
+      }
+      if (!panel && pageStart !== undefined) {
+        const index = inWindow.findIndex(e => keyFor(e) === id)
+        if (index >= 0) setOffset(Math.floor(index / slots) * slots)
+      }
+      select(id)
+    },
+  } : undefined
   const chips = narrowed ? active.map(k => ({ title: choices[k]?.title ?? t[k as Topic], remove: () => {
     const next = active.length === 1 ? undefined : active.filter(id => id !== k)
     if (isSolar) setTypes(next ?? allKinds)
@@ -769,7 +838,7 @@ export function App() {
   },[place,placeKey,timelines,topics,nearby.start,nearby.end,panel,mapped,lang,t])
   const mapProps = {
     today,points,
-    spanLabel: focusDate(-nearby.start, nearby.span, today, lang, placeKey === 'humanity', calendarMode(nearby,today,placeKey==='humanity')) + ' – ' + focusDate(-nearby.end, nearby.span, today, lang, placeKey === 'humanity', calendarMode(nearby,today,placeKey==='humanity')),
+    spanLabel: timeWindow(nearby, today, lang, placeKey === 'humanity'),
     value: region, onClose: close, onApply: (value: Bounds | null) => {
       if (place) {
         updateTime({ previous: snapshot, filters: placeTopics }, placeKey)
@@ -778,7 +847,7 @@ export function App() {
       } else close()
       updateTime({ region: value }, placeKey)
     },
-    detailItem: (id: string) => detail(dates.get(id)!, [], placeKey),
+    detailItem: (id: string, order: string[]) => detail(dates.get(id)!, order.map(k => 'history/' + k), placeKey),
     locate: (id: string) => locate(dates.get(id)!),
     totalEvents: !place && panel === 'map' ? themed.filter(inRange).length : undefined,
     nearest: mapped.length ? () => startMap({focus: nearest(mapped, clock.focus).at, span: clock.span}) : undefined,
@@ -840,6 +909,11 @@ export function App() {
       <button onClick={()=>teach(undefined)}>{t.lessonEnd}</button>
     </div>
   </aside>
+  const edition = <div className="quick edition">
+    <button aria-pressed={!reference} onClick={() => setReference(false)}>{t.mainEdition}</button>
+    <button aria-pressed={reference} onClick={() => setReference(true)}>{t.fullEdition}</button>
+    <button onClick={() => open('guide')}>{t.guide} ↗</button>
+  </div>
   return <LanguageContext value={lang}>
     <a className="skip" href="#scale" onClick={e=>{e.preventDefault();document.querySelector<HTMLElement>('main h1, .focus-value')?.focus()}}>{t.skipScale}</a>
     <header className="top">
@@ -874,8 +948,14 @@ export function App() {
         if (!catalogReady(section)) window.history.back()
       }}>{t.close}</button>
     </div>}
-    {(conditions || notice || first || pairVisible || (!isSolar && !isMicro && previousTime) || (isSolar && !model && activeSpread)) && <div className="chips">
+    {(conditions || notice || first || pairVisible || !isMicro && (reference || !isSolar && previousTime) || (isSolar && !model && activeSpread)) && <div className="chips">
       {notice && <span role="status">{notice}</span>}
+      {reference && !isMicro && <button onClick={() => setReference(false)}>{t.fullEdition} ×</button>}
+      {turnCards && <div className="card-pages">
+        <IconButton label={t.previousCards} disabled={!offset} action={() => turnCards(-1)}><ChevronLeft /></IconButton>
+        <span aria-live="polite">{offset + 1}–{Math.min(offset + slots, inWindow.length)} / {inWindow.length}</span>
+        <IconButton label={t.nextCards} disabled={offset + slots >= inWindow.length} action={() => turnCards(1)}><ChevronRight /></IconButton>
+      </div>}
       {chips.map(c => <button key={c.title} onClick={c.remove}>{c.title} ×</button>)}
       {conditions && <button onClick={isSolar ? () => setTypes(allKinds) : clearHistory}>{t.clearFilters}</button>}
       {pairVisible && <button onClick={() => setPair(undefined)}>{paired[0]!.title} ↔ {paired[1]!.title}
@@ -888,37 +968,67 @@ export function App() {
       }}>{hiddenSpread ? t.hiddenFilter+' · '+kinds[spreadBody.kind].title+' · '+t.restoreBody : t.beyondWindow+' · '+t.fitSpread}</button>}
       {isSolar && !model && activeSpread && <button onClick={() => setSpread(undefined)}>{t.spread} · {byId.get(activeSpread)?.title} ×</button>}
     </div>}
-    {!catalogReady(section) ? null : isMicro ? <Micro dialog={microDialog} show={showMicro} zoom={()=>studyView('microZoom')} topic={topic} change={id => navigate('micro', undefined, id)} blocked={blocked} detail={() => detail(topic)} openTable={openTable}
+    {!catalogReady(section) ? null : isMicro ? <Micro dialog={microDialog} show={showMicro} zoom={()=>studyView('microZoom')} topic={topic} change={id => navigate('micro', undefined, id)} blocked={blocked} detail={() => detail(topic, micro.map(keyFor))} openTable={openTable}
       saved={saved.includes(keyFor(topic))} readable={library.readable}
       bookmark={() => library.merge([keyFor(topic)], saved.includes(keyFor(topic)))} />
     : !isSolar ?
       <History pair={pairVisible ? paired : undefined} key={timeline} view={clock} today={today} width={width} change={changeTime} activePeriod={period} periods={periods} jump={jump} region={region}
         todayCommand={view => changeTime(view, null)}
         visit={(view, event) => changeTime(view, undefined, event)} windowChange={v => changeTime(v, undefined, undefined, true)}
-        items={eraEvents} current={inWindow} filtered={narrowed} blocked={blocked} saved={saved} clear={clearHistory} target={target}
+        items={eraEvents} current={inWindow} filtered={narrowed} pageStart={pageStart} turnCards={turnCards} blocked={blocked} saved={saved} clear={clearHistory} target={target}
         clearArea={() => updateTime({region:null})} missingPlaces={region && !inWindow.length ? themed.filter(e => inRange(e) && e.lat == null).length : 0}
         detail={detail} conditions={conditions} open={open} />
       : model && scene ? <Cosmos key={model.level} model={model} scene={scene} camera={camera} change={enterScene} blocked={blocked} back={exitScene} detail={detail} measure={()=>studyView('starRuler')} />
       : <Solar pair={pairVisible ? paired : undefined} key={parent ?? 'sun'} view={solar} domain={spaceSystem.domain} parent={parent} change={changeSpace} explore={() => enterScene({level:initialScene(solar)})}
         preset={preset} exit={() => preset(previousSun.view)} reset={() => changeSpace(spaceSystem.initial)}
         visible={visible} filtered={narrowed} clear={() => setTypes(allKinds)} conditions={conditions} target={target}
-        km={km} setKm={value => setUnits({...units, [parent ?? 'sun']: value})} spread={activeSpread}
+        km={km} setKm={value => setUnits({...units, [parent ?? 'sun']: value})} spread={activeSpread} fit={() => showDistances(types)}
         width={width} blocked={blocked} open={open} list={members => { open('list'); setGroup(members.map(keyFor)) }}
-        detail={b => detail(byId.get(b.id)!)} />}
+        detail={(b, order) => detail(byId.get(b.id)!, order)} />}
     {!blocked && lessonBar}
     {isMicro && !blocked && error}
-    {panel && <Modal key={panel === 'search' ? panel + searchId : panel} label={panel === 'list' && isSolar ? group ? t.nearby : t.objects : panel === 'periods' && isHuman ? t.humanPeriods : t[panel]} close={close} variant={panel + '-dialog'}>
+    {panel && <Modal key={panel === 'search' ? panel + searchId : panel === 'period' ? period.title : panel}
+      turn={panel === 'period' ? periodPage.turn : panel === 'rocks' ? turnRock : undefined}
+      label={panel === 'list' && isSolar ? group ? t.nearby : t.objects : panel === 'periods' && isHuman ? t.humanPeriods : t[panel]} close={close} variant={panel + '-dialog'}>
       {!item && error}
+      {panel === 'plates' && <Tectonics initial={-clock.focus} openRocks={() => open('rocks')} visit={age => {
+        changeTime({ focus: -age, span: Math.min(clock.span, 200*MA) })
+        close()
+      }}/>}
+      {panel === 'poles' && <PoleHistory age={-clock.focus} visit={age => {
+        changeTime({ focus: -age, span: Math.max(MA, age * .25) })
+        close()
+      }} />}
+      {panel === 'guide' && <div className="pad catalog guide">
+        <h2>{t.guide} · {t[section]}</h2>
+        <div className="quick">{paths.map(p => <button key={p.id} aria-pressed={p === guide}
+          onClick={() => setRoute(p.id)}>{p.label[languageIndex]}</button>)}</div>
+        <div className="results" key={guide.id}>
+          {guide.id === 'poles' && <button className="row" onClick={() => open('poles')}>{t.poles} · 320 {t.millionAgo} ↗</button>}
+          {guide.id === 'continents' && <button className="row" onClick={() => open('plates')}>{t.plates} ↗</button>}
+          <p>{guide.about[languageIndex]} {guide.source && <a href={guide.source} target="_blank" rel="noreferrer">{t.source} ↗</a>}</p>
+          {lookup(guideKeys(guide)).map(entry => <Result key={keyFor(entry)} item={entry}
+            select={it => detail(it, guideKeys(guide), isHuman ? 'humanity' : 'history')} />)}
+        </div>
+      </div>}
       {panel==='hub' && <Hub launch={launch} start={playLesson}/>}
       {panel==='shortcuts' && <div className="pad">
         <h2>{t.shortcuts} · {t[section]}</h2>
         <p>/ · Ctrl K — {t.search}</p>
-        <p>Esc — {t.close}</p>
+          <p>Esc — {t.close}</p>
+          <p>{t.detail} · ← → · {t.previousCard} / {t.nextCard}</p>
         {!isMicro && <><p>← → · Shift ← → — {model?t.rotate:t.pan}</p>
           <p>+ / − — {t.zoomIn} / {t.zoomOut}</p><p>Home {model?'· '+t.resetView:' / End'}</p></>}
       </div>}
       {panel === 'view' && <div className="pad">
         <h2>{t.view}</h2>
+        {section === 'history' && <div className="quick">
+          <button onClick={() => open('plates')}>{t.plates} ↗</button>
+          <button onClick={() => open('rocks')}>{t.rocks} ↗</button>
+          <button onClick={() => open('poles')}>{t.poles} ↗</button>
+        </div>}
+        {edition}
+        <p>{t.editionHelp}</p>
         <div className="quick"><button onClick={()=>open('hub')}>{t.hub} ↗</button><button onClick={()=>open('shortcuts')}>? · {t.shortcuts}</button></div>
         <div className="quick study-launch">
           <button onPointerEnter={preloadStudy.gallery} onClick={()=>open('gallery')}>{t.gallery}</button>
@@ -966,22 +1076,33 @@ export function App() {
       </div>}
       {panel === 'offlinePanel' && <div className="pad"><h2>{t.offlinePanel}</h2><OfflinePanel offline={offline} /></div>}
       {panel === 'filters' && <Filters history={section === 'history'} options={choices} counts={counts} active={active}
+        systemCounts={isSolar ? systemCounts : undefined}
+        interval={isSolar ? distance(solar.start, km, lang) + ' – ' + distance(solar.end, km, lang) : timeWindow(clock, today, lang, isHuman)}
+        region={!isSolar && region ? t[region.label] : null}
         timeline={isSolar ? undefined : history} focus={clock.focus} jump={(event,values) => {
           locate(event)
           setTopics(values)
-        }} apply={values => {
-        if (isSolar) setTypes(values.length === Object.keys(options).length ? allKinds : values)
+        }} apply={(values, allTime) => {
+        if (isSolar) {
+          setTypes(values.length === Object.keys(options).length ? allKinds : values)
+          if (allTime) showDistances(values)
+        }
+          else if (allTime) updateTime({ filters: values, region: null, target: undefined, day: undefined, focus: domain.min / 2, span: -domain.min })
         else setTopics(values)
         close()
       }} />}
+      {panel === 'rocks' && <MapPanel rockIndex={rockIndex} selectRock={selectRock} turn={turnRock}
+        visit={age => { changeTime({ focus: -age, span: 120 * MA }); close() }} onClose={close} />}
       {panel === 'map' && (clock.span > MAP_LIMIT ? <div className="pad">
         <h2>{t.map}</h2>
+        {!isHuman && <button className="row" onClick={() => open('rocks')}>{t.rocks} ↗</button>}
+        {!isHuman && <button className="row" onClick={() => open('plates')}>{t.plates} ↗</button>}
         <button className="row" onClick={() => startMap(closeUp)}>{t.mapZoom} · {mapped.filter(e => intersects(e, closeUp.start, closeUp.end)).length}</button>
         <button className="row" onClick={() => startMap({focus: 0, span: 150})}>{t.today}</button>
         <button className="row" onClick={close}>{t.mapClose}</button>
-      </div> : <MapPanel example={example} {...mapProps} />)}
-      {panel === 'periods' && <PeriodList periods={periods} current={period} jump={jump} bands={subdivisions(clock,today,lang,isHuman ? eras : undefined).filter(p => -p.start < clock.end && -p.end > clock.start)} />}
-      {panel === 'period' && <PeriodInfo period={period} history={history} filtered={eraEvents} clock={clock} today={today} select={detail} />}
+      </div> : <MapPanel example={example} {...mapProps} openRocks={isHuman ? undefined : () => open('rocks')} />)}
+      {panel === 'periods' && <PeriodList periods={isHuman ? eras : charts[lang].menu} current={period} jump={jump} bands={subdivisions(clock,today,lang,isHuman ? eras : undefined).filter(p => -p.start < clock.end && -p.end > clock.start)} />}
+      {panel === 'period' && <PeriodInfo period={period} history={history} filtered={eraEvents} clock={clock} today={today} select={detail} page={periodPage} />}
       {panel === 'system' && <Systems select={openSystem} />}
       {(panel === 'scale' || panel === 'go') && <Scales estimate={!isSolar ? inWindow.find(e => keyFor(e) === viewTarget && !e.date && e.age > 0) ??
         (clock.span < 1 ? inWindow.find(e => e.uncertain) : undefined) : undefined} space={isSolar} view={isSolar ? solar : clock} parent={parent} today={today}
@@ -1002,7 +1123,7 @@ export function App() {
         }}
         context={isSolar ? { parent, km } : undefined}
         system={panel === 'list' && isSolar && !group ? filtered.slice().sort((a,b) => a.au - b.au) : undefined}
-        shown={panel === 'list' && !isSolar ? arrange(inWindow, clock, width, target).cards.length : undefined}
+        shown={panel === 'list' && !isSolar ? arrange(inWindow, clock, width, target, pageStart).cards.length : undefined}
         filter={key => {
           if (isSolar) setTypes(key ? [key] : allKinds)
           else if (key) setTopics([key])
@@ -1010,6 +1131,7 @@ export function App() {
           close()
         }}
         items={panel === 'list' ? group ? lookup(group) : current : panel === 'saved' ? lookup(saved) : items}>
+        {panel === 'search' && edition}
         {panel === 'saved' && notice === t.localSaved && <small role="status">{notice}</small>}
         {loader && (loader.failed ? <div role="alert">{t.partialCatalog} <button className="text-button" onClick={loader.retry}>{t.retry}</button></div>
           : <small>{t.loadingCatalog}</small>)}
@@ -1017,7 +1139,10 @@ export function App() {
       </Results>}
       {panel === 'help' && <Help offline={offline} install={installer ? () => { void installer.prompt(); setInstaller(undefined) } : undefined} />}
     </Modal>}
-    {item && <Modal key={selection} label={t.detail} close={close} variant="detail-dialog">
+    {item && <Modal key={selection} label={t.detail} close={close} variant="detail-dialog"
+      turn={tour ? delta => {
+        if (tours[tour.index]![tour.step + delta]) step(tour.index, tour.step + delta)
+      } : cardPage?.turn}>
       {error}
       {lessonBar}
       {tour && <div className="tour">
@@ -1028,7 +1153,7 @@ export function App() {
         {tour.step < 2 && <button className="text-button" onClick={() => step(tour.index, tour.step + 1)}>{t.next} →</button>}
       </div>}
       <Info study={studyView} explore={exploreFromCard} both={showPair} openRelated={id=>detail(dates.get(id)!)} item={item} connections={related(item, timelines.history)} locate={locate} close={close} collection={library.name || '★ ' + t.defaultCollection + ' · ' + t.builtin} readable={library.readable}
-        page={(results || panel==='gallery') && position >= 0 ? { position, count: sequence.length, browse } : undefined}
+        page={cardPage}
         back={panel && !tour ? () => window.history.back() : undefined}
         bookmark={() => library.merge([selection!], saved.includes(selection!))} saved={saved.includes(selection!)} system={openSystem}
         place={() => openPlace(item.id)}
@@ -1043,7 +1168,7 @@ export function App() {
     </Modal>}
     {spot && <Modal label={t.place} close={() => window.history.back()} variant="map-dialog">
       <MapPanel {...mapProps} place={spot} value={null} onClose={() => window.history.back()}
-        detailItem={id => { if (id === spot) window.history.back(); else { window.history.replaceState({...window.history.state,spot:undefined},'',location.href); setSpot(undefined); detail(dates.get(id)!, [], placeKey) } }} />
+        detailItem={(id,order) => { if (id === spot) window.history.back(); else { window.history.replaceState({...window.history.state,spot:undefined},'',location.href); setSpot(undefined); mapProps.detailItem(id, order) } }} />
     </Modal>}
     {study && <Modal label={t[study]} variant="study-dialog" close={()=>window.history.back()}>
       {loader && <div className="pad">

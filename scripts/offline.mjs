@@ -9,7 +9,22 @@ Dates, place coordinates and article titles · Wikidata contributors · https://
 Local article extracts · Russian and English Wikipedia contributors · https://ru.wikipedia.org/ · https://en.wikipedia.org/
 Abridged, formatting removed. Individual credits and revision links appear in the event cards.
 CC BY-SA 4.0 · https://creativecommons.org/licenses/by-sa/4.0/`)
+notices.push(`World Scale — Earth reconstructions
+Cao, Collins, Pisarevsky, Flament, Li, Hasterok and Müller (2024). https://doi.org/10.5281/zenodo.13628813
+Reconstructed with pyGPlates at 10 Myr steps, simplified, quantised and projected for this atlas.
+PhanDA by Judd et al. (2024), selected and rounded temperature and CO2 percentiles. https://github.com/EJJudd/PhanDA
+CC BY 4.0 · https://creativecommons.org/licenses/by/4.0/
+Atmospheric oxygen, Mills et al. (2023), block averages. https://github.com/bjwmills/AREPS_2023_O2_estimate
+HadCRUT5, Met Office and University of East Anglia, global annual anomalies, 1850–2025. Contains public sector information licensed under the Open Government Licence v3.0.
+https://hadleyserver.metoffice.gov.uk/hadobs/hadcrut5/ · https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
+CO2, NOAA Global Monitoring Laboratory and EPA via Our World in Data. https://ourworldindata.org/grapher/co2-long-term-concentration
+NOAA/NCEI magnetic dip poles. https://www.ncei.noaa.gov/products/wandering-geomagnetic-poles
+Apparent polar wander, Vaes et al. (2023), Table S3, rounded. https://github.com/bramvaes/GlobalAPWP
+Polarity boundaries, IODP Expedition 342, Table T7. https://publications.iodp.org/proceedings/342/102/102_t7.htm
+Local Wikimedia Commons thumbnails retain individual attribution, original links and licences in the atlas.`)
 notices.push(`World Scale — astronomy data
+Planetary Systems Composite Parameters, NASA Exoplanet Archive (Caltech under contract with NASA, Exoplanet Exploration Program), accessed 2026-12-31.
+https://exoplanetarchive.ipac.caltech.edu/ · Christiansen et al. (2025)
 HYG v4.1 by David Nash / Astronexus · https://github.com/astronexus/HYG-Database
 OpenNGC by Mattia Verga · https://github.com/mattiaverga/OpenNGC
 Adapted catalogues (selected entries and columns, rounded and converted coordinates, matched names)

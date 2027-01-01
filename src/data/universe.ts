@@ -3,6 +3,7 @@ import { LY, PC } from '../scale'
 import type { SolarKind, SolarObject } from './solar'
 import { skyNames, wikiTitles } from './spaceWiki'
 import { comoving, landmarks } from './landmarks'
+import { exoplanets } from './exoplanets'
 import { indexRows, ready } from './indexes'
 import credits from './hubble.json'
 
@@ -189,6 +190,6 @@ export function additionalBodies(lang: Language): SolarObject[] {
   const minorRows = indexRows<Minor>('asteroids')
   const deepRows = indexRows<Deep>('deep')
   const i = lang === 'ru' ? 0 : 1
-  return [...landmarks(lang), ...deepRows.map(row => deepBody(row,i)),
+  return [...landmarks(lang), ...exoplanets(lang), ...deepRows.map(row => deepBody(row,i)),
     ...starRows.map(row => new CatalogStar(row,i)), ...minorRows.map(row => new CatalogMinor(row,i))]
 }

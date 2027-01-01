@@ -7,6 +7,20 @@ import { indexRows } from './indexes'
 type Occurrence = [older: number, younger: number, id: number, country: string, name: string]
 type Row = [number, Topic, NonNullable<HistoryEvent['action']>, string | Occurrence, string, string, number?, number?]
 const highlights = new Set([243, 361, 362, 486, 899, 6534, 7350, 8676, 12551, 42005, 42976, 130754, 178275, 8094772])
+// These maiden flights were classified as satellites or eclipses by the source index.
+export const aircraft = new Set([6499, 81651, 118964, 155360, 221269, 223365, 249954, 482600, 484768, 610835, 635990, 704025, 794582, 794586, 952417, 1273823, 1281954, 1336692, 1469439, 1495634, 2296502, 2419137, 6133784, 7429738, 12257149])
+const flights: Record<number, [date: string, end: string | undefined, ru: string, en: string, source: string]> = {
+  887098: ['1909-07-25', undefined, 'Перелёт Блерио через Ла-Манш', 'Blériot flies across the English Channel',
+    'https://www.si.edu/object/bleriot-xi%3Anasm_A19500095000'],
+  855385: ['1919-06-14', '1919-06-15', 'Первый беспосадочный перелёт через Атлантику', 'First nonstop transatlantic flight',
+    'https://www.rafmuseum.org.uk/blog/a-transatlantic-tale/'],
+  939784: ['1927-05-20', '1927-05-21', 'Одиночный перелёт Линдберга через Атлантику', 'Lindbergh flies solo across the Atlantic',
+    'https://pioneersofflight.si.edu/content/ryan-nyp-spirit-st-louis'],
+  223365: ['1947-10-14', undefined, 'Bell X-1 преодолевает звуковой барьер', 'Bell X-1 breaks the sound barrier',
+    'https://www.nasa.gov/aeronautics/first-generation-x-1/'],
+  1431796: ['1986-12-14', '1986-12-23', 'Вокруг Земли без посадки и дозаправки', 'Around the world without landing or refuelling',
+    'https://www.si.edu/object/rutan-voyager%3Anasm_A19880548000'],
+}
 
 // Keep the event ID, the dates of the process and its editorial context together.
 const context: Record<number, [string, string, string]> = {
@@ -39,13 +53,31 @@ export function article(event: HistoryEvent, lang: Language) {
 export function additionalEvents(lang: Language, humanOnly = false): HistoryEvent[] {
   const countries = new Intl.DisplayNames(lang, { type: 'region' })
   return indexRows<Row>(humanOnly ? 'humanity' : 'timeline').map(([qid, topic, action, when, ru, en, lat, lon]) => {
-    const title = lang === 'ru' ? ru : en
+    if (aircraft.has(qid)) topic = 'aviation'
+    const flight = flights[qid]
+    const title = flight ? flight[lang === 'ru' ? 2 : 3] : lang === 'ru' ? ru : en
     const source = 'https://www.wikidata.org/wiki/Q' + qid
     const event: HistoryEvent = {
       id: 'Q' + qid, topic, category: parentOf[topic], action, title, source, wiki: [ru, en],
       rank: highlights.has(qid) ? 2 : 4, age: 0,
     }
     if (humanOnly) event.humanOnly = true
+    // The first announcement for TRAPPIST-1 covered only three planets. Date the later discoveries separately.
+    if (qid >= 28822659 && qid <= 28822662 && topic === 'astronomy') {
+      when = '2017-02'
+      event.source = 'https://www.eso.org/public/news/eso1706/'
+    }
+    if (qid === 81306020) {
+      when = '2020-01'
+      event.source = 'https://www.nasa.gov/universe/nasa-planet-hunter-finds-its-1st-earth-size-habitable-zone-world/'
+    }
+    if (flight) {
+      when = flight[0]
+      event.endDate = flight[1]
+      event.action = 'datedEvent'
+      event.source = flight[4]
+      event.rank = 2
+    }
     if (qid === 174044) event.wiki[0] = 'Александр Ярославич Невский'
     if (qid === 361 || qid === 362) {
       event.endDate = qid === 361 ? '1918-11-11' : '1945-09-02'

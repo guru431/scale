@@ -35,11 +35,25 @@ dialog .icon.save:hover, dialog .icon.close:hover { background: #384752 }
 .check svg.lucide { width: 16px; height: 16px; stroke-width: 2.5 }
 .check-list button:hover, .row:hover, .result:hover, .quick button:hover, .scale-grid button:hover { background: #ffffff0d }
 .catalog { display: flex; flex-direction: column; max-height: 86dvh; padding-bottom: 20px }
+.guide-dialog { width: min(94vw, 660px) }
+.guide .results p { margin: 0 0 10px; padding: 12px 14px; background: #193139; border-radius: 12px; font-size: 14px; line-height: 1.45 }
+.guide .results a { white-space: nowrap }
+@media (max-width: 470px) {
+  .guide .quick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px }
+  .guide .quick button { padding: 5px; border-radius: 10px; white-space: normal; min-height: 36px; overflow-wrap: anywhere }
+  .guide .results p { padding: 8px; line-height: 1.4 }
+}
+.edition { margin-bottom: 8px }
+.edition button { padding: 5px 9px }
 .results { overflow-y: auto; min-height: 90px; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #ffffff33 transparent }
 .result { width: 100%; padding: 10px 8px; border-radius: 12px; gap: 14px; justify-content: start; text-align: left; line-height: 1.35 }
 .result > span:nth-child(2) { flex: 1 }
 .result > svg.lucide, .row svg.lucide { width: 17px; color: #98adb9 }
 .result.chosen { background: #5ce4c812; color: var(--mint) }
+.periods-dialog .result[data-level=eon] { margin-top: 6px; border-top: 1px solid var(--line) }
+.periods-dialog .result[data-level=era] { padding-left: 22px }
+.periods-dialog .result[data-level=period] { padding-left: 36px }
+.periods-dialog .result[data-level=period] .thumb { width: 42px; height: 38px }
 .result b { font-size: 15px; display: block; font-weight: 560 }
 .result small, .row small { display: block; font-size: 13px; font-weight: 400; color: var(--muted); margin-top: 4px }
 .row small { margin: 0 0 0 auto; white-space: nowrap }
@@ -101,8 +115,12 @@ kbd:nth-child(3), kbd:nth-child(5) { margin-left: 9px }
 @keyframes enter { from { opacity: 0; transform: translateY(9px) scale(.99) } }
 
 dialog { background: var(--panel) }
-.result-nav { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 12px; font-size: 13px }
-.result-nav button { font-size: inherit; white-space: normal }
+.result-nav { display: flex; align-items: center; gap: 4px; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--mint); flex: none }
+.result-nav span { color: #e5eef2 }
+.result-nav .icon { width: 40px; height: 40px; background: #ffffff09; border-radius: 50% }
+.result-nav .icon:hover:enabled { background: #ffffff1a }
+.period-dialog .result-nav { margin: -12px 0 12px }
+.detail-dialog, .period-dialog { touch-action: pan-y pinch-zoom; overscroll-behavior: contain }
 .detail-dialog { scroll-padding-block: 74px 14px }
 .library form, .panel-actions { flex-wrap: wrap }
 .library option, .library select { white-space: pre }
@@ -111,15 +129,46 @@ dialog { background: var(--panel) }
 dialog .detail-bar .icon { position: static }
 .detail-bar small { margin-left: auto; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; max-width: 24% }
 .detail-bar .text-button { font-size: 13px }
+@media (max-width: 500px) {
+  .detail-bar { padding-inline: 8px; gap: 4px }
+  .detail-bar:has(.result-nav) .text-button { min-width: 32px; height: 40px; font-size: 19px }
+  .detail-bar:has(.result-nav) .text-button span { display: none }
+  .detail-bar:has(.result-nav) small { min-width: 0 }
+  .result-nav { font-size: 12px }
+  .result-nav .icon { width: 36px }
+}
 .detail-art { width: 100%; overflow: hidden }
 .detail-art.large { height: min(60dvh, 500px); background: #040a12 }
 .detail-art.large img:not(.globe) { object-fit: contain }
+.detail-art img.commons[src$=".png"], .photo img.commons[src$=".png"], .body-thumb img.commons[src$=".png"],
+.micro-plate img[src$=".png"], .micro-dialog img[src$=".png"], .micro-strip img[src$=".png"],
+.detail-art.micro-art img[src$=".png"], .body-thumb img[src^="/micro/"][src$=".png"] {
+  background-color: #edf2f2; object-fit: contain
+}
 .detail-art.large .globe { width: 92%; height: 90% }
 .detail-dialog:has(.large) { width: min(94vw, 840px) }
 .image-type { position: absolute; bottom: 10px; left: 14px; color: white; background: #06121ee6; font-size: 12px; padding: 5px 10px; border-radius: 10px }
 .art-credit { padding: 10px 24px; font-size: 13px; line-height: 1.5 }
 .copy, .art-credit, .library { overflow-wrap: anywhere }
 .detail small { color: var(--muted) }
+.climate-data { padding: 14px; margin: 16px 0; border-radius: 14px; background: #193139; font-size: 14px }
+.climate-data p { color: #a9f6e8; font-variant-numeric: tabular-nums; margin: 4px 0 }
+.climate-data small { display: block; color: #c1d3d9; font-size: 13px; line-height: 1.5; margin: 5px 0 }
+.climate-data a { display: inline-block; font-size: 12px; margin-right: 10px }
+.pole-track { margin-block: 12px; padding: 14px; border-radius: 12px; background: #0c202a; font-size: 14px }
+.pole-charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; text-align: center; margin: 12px 0; font-size: 12px }
+.pole-charts svg { display: block; width: 100%; max-height: 165px }
+.pole-charts span { font-size: 11px; color: var(--mint); font-variant-numeric: tabular-nums }
+.pole-track label { display: flex; align-items: center; gap: 12px; font-variant-numeric: tabular-nums }
+.pole-track input { min-width: 0; width: 100%; height: 34px; accent-color: var(--mint) }
+.pole-track small { display: block; line-height: 1.45 }
+.ancient-path { display: block; width: min(100%, 34dvh, 360px); margin: 8px auto }
+.pole-slider { display: block; width: 100%; height: 34px; accent-color: var(--mint) }
+.poles-dialog small { line-height: 1.5; color: #bacece }
+.poles-dialog select { color: white; background: var(--panel); font-size: 13px; border-radius: 8px }
+.chron-strip { display: flex; position: relative; height: 58px; background: #223b52; margin: 20px 2px }
+.chron-strip .normal { background: var(--mint) }
+.chron-strip b { position: absolute; width: 3px; inset-block: -10px; background: #ffba68; box-shadow: 0 0 0 1px #111 }
 .place { color: var(--mint); text-align: left; min-height: 34px }
 .comparison, .tour { background: #152f38; padding: 12px 16px; border-radius: 10px; margin-top: 10px; font-size: 14px }
 .comparison p, .tour p { margin: 4px 0 10px; font-size: 14px }
@@ -144,8 +193,17 @@ dialog .detail-bar .icon { position: static }
 .filters-dialog .pad { padding-bottom: 8px }
 .coverage { display: flex; flex-wrap: wrap; flex-basis: 100%; gap: 4px 10px; align-items: baseline; font-size: 14px }
 .coverage button { width: 100%; text-align: left; justify-content: flex-start; font-size: 13px; overflow-wrap: anywhere }
-.filters-dialog .check-list { scroll-margin-block-end: 155px }
-.filters-dialog .check-list button { scroll-margin-block-end: 155px }
+.filter-interval { margin: -8px 0 10px; font-size: 13px; line-height: 1.45; color: #b7c8d3 }
+.filter-interval strong { display: block; color: var(--mint); font-weight: 500 }
+.filters-dialog .all-time { width: 100%; min-height: 40px; border-radius: 12px; color: var(--mint); background: #193438; font-variant-numeric: tabular-nums }
+.filters-dialog .all-time:hover:enabled { background: #25504e }
+.filters-dialog .all-time:disabled { opacity: .4 }
+.filters-dialog .panel-actions > small { color: var(--muted) }
+.filter-choice small { white-space: nowrap }
+.filters-dialog .check-list, .filters-dialog .check-list button { scroll-margin-block-end: 210px }
+@media (max-height: 510px) {
+  .filters-dialog .panel-actions { position: static }
+}
 .filters-dialog .primary { margin-left: auto }
 .filters-dialog .check-list .only { min-width: 46px; justify-content: center }
 @media (max-width: 400px) {

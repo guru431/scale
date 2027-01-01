@@ -14,7 +14,7 @@ test('Earth and Humanity keep independent periods, filters, map and search targe
   await tab(page, 'Человек').click()
   await expect(page).toHaveURL(/#humanity$/)
   await expect(page.locator('.hero h1')).toHaveText('Ранние человекообразные')
-  await expect(page.locator('.list-tool')).toHaveAttribute('aria-description', 'Всего 50010')
+  await expect(page.locator('.list-tool')).toHaveAttribute('aria-description', 'Всего 452')
   await page.locator('.hero .eyebrow').click()
   await expect(page.locator('.periods-dialog .result')).toHaveCount(12)
   await page.locator('.periods-dialog .result').filter({ hasText: 'Средние века' }).click()

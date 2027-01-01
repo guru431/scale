@@ -9,7 +9,7 @@ const included = file => {
 }
 const files = allFiles.filter(included)
 const total = files.reduce((n,f)=>n+sizes[f],0)
-const shared = file => /^\/(history|humanity|micro|photos|events|planets|hubble)\//.test(file) || /^\/assets\/.*\.json$/.test(file)
+const shared = file => /^\/(history|humanity|micro|photos|events|planets|hubble|exoplanets)\//.test(file) || /^\/assets\/.*\.json$/.test(file)
 const key = file => shared(file) ? '/.objects/'+hashes[file]+'.'+file.split('.').pop() : file
 const verified = new Set()
 function report(job,state,problem) {

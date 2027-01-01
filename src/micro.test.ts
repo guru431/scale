@@ -10,9 +10,9 @@ const { ru, en } = catalogs
 
 it('matches every stop with one local illustration, two readings and two article URLs', () => {
   expect([...new Set(ru.micro.map(p => p.chapter))]).toEqual(Object.keys(chapters))
-  expect(ru.microById.size).toBe(45)
+  expect(ru.microById.size).toBe(61)
   expect(en.micro.map(keyFor)).toEqual(ru.micro.map(keyFor))
-  expect(readdirSync('public/micro').sort()).toEqual(ru.micro.map(p => p.id + '.webp').sort())
+  expect(readdirSync('public/micro').sort()).toEqual(ru.micro.map(p => p.image.slice('/micro/'.length)).sort())
   for (const [i, topic] of ru.micro.entries()) {
     const english = en.micro[i]!
     expect(english.title + english.fact + english.description).not.toMatch(/\p{Script=Cyrillic}/u)

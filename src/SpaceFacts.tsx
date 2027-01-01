@@ -18,6 +18,7 @@ export function SpaceFacts({ body: b }: { body: SolarObject }) {
   const ids = star ? [star[0] > 0 && 'HIP ' + star[0],star[12] && 'HD ' + star[12],star[13] && 'HR ' + star[13],star[14]].filter(Boolean) :
     deep ? [deep[1] && 'M' + deep[1],deep[0]].filter(Boolean) : []
   return <>
+    {b.hostAxis != null && <><dt>{t.hostAxis}</dt><dd>{fmt(b.hostAxis)} {t.au}</dd></>}
     {ids.length > 0 && <><dt>{t.catalogNumbers}</dt><dd>{ids.join(' · ')}</dd></>}
     {pos && <><dt>{t.coordinate} · J2000</dt><dd>{number(pos[0],5,lang)}° · {number(pos[1],5,lang)}°</dd></>}
     {star && <>

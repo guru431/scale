@@ -17,7 +17,7 @@ const loaded = new Map<Index,unknown>()
 const pending = new Map<Index,Promise<void>>()
 
 // Counts belong to this edition. A truncated, but valid JSON document is not a catalogue.
-const counts = { timeline:23067, humanity:27633, stars:45429, asteroids:9961, deep:3986, wiki:17501 }
+const counts = { timeline:23067, humanity:27633, stars:45429, asteroids:9961, deep:3986, wiki:17511 }
 function validated(id: Index, data: unknown) {
   if (!data || typeof data !== 'object' || Array.isArray(data) === (id === 'wiki')) throw Error(id)
   const rows = Array.isArray(data) ? data : Object.values(data)

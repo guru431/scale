@@ -28,6 +28,7 @@ test('repeated dismissals leave no empty Back steps, pair links round trip', asy
   await button(page,'Космос').click()
   for (const key of ['Escape','click','Escape']) {
     await find(page,'Ганимед')
+    await expect(page.locator('.detail-dialog .detail h2')).toHaveText('Ганимед')
     if (key === 'click') await page.locator('.detail-dialog .close').click()
     else await page.keyboard.press(key)
     await page.waitForFunction(() => !window.history.state?.detail)

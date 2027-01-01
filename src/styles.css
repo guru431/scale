@@ -147,6 +147,8 @@ h1.long { font-size: clamp(34px, 3.85vw, 78px) }
 .event-wrap { position: absolute; height: 100%; transform: translateX(-50%); padding: var(--lead) clamp(6px, .7vw, 15px) 0 }
 .event-wrap:first-child { padding-left: 1.35vw }
 .event-wrap:last-child { padding-right: 1.35vw }
+.card-leader { position: absolute; inset: 0; width: 100%; height: var(--lead); overflow: visible; pointer-events: none; stroke: var(--tone); opacity: .7 }
+.card-leader + .pin { background: none }
 .pin { height: var(--lead); position: absolute; top: 0; width: 1px; background: color-mix(in srgb, var(--tone) 60%, var(--bg)); transition: opacity .2s }
 .pin::before { content: ''; position: absolute; left: 50%; top: -1px; transform: translate(-50%, -50%); width: 8px; height: 8px; border-radius: 100%; background: var(--tone); box-shadow: 0 0 0 4px #0e171c, 0 0 14px 2px color-mix(in srgb, var(--tone) 45%, transparent) }
 .event-card {
@@ -169,6 +171,14 @@ h1.long { font-size: clamp(34px, 3.85vw, 78px) }
 .caption h2 { font-weight: 570; font-size: clamp(14px, 1.13vw, 19px); letter-spacing: -.023em; text-wrap: balance; overflow-wrap: anywhere;
   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden }
 .empty-band, .space-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 14px; height: 100%; color: var(--muted); font-size: 15px; padding: 16px }
+.empty-band { gap: 6px; padding: 5px 12px; font-size: 14px }
+.match-nav { display: flex; align-items: center; gap: 6px }
+.match-nav .icon { width: 36px; height: 36px; background: #193438; color: var(--mint); border-radius: 50% }
+.match-nav .text-button { min-height: 36px }
+@media (max-height: 500px) and (orientation: landscape) {
+  .empty-band { flex-direction: row; font-size: 12px; gap: 12px }
+  .empty-band button { font-size: 12px }
+}
 .overview { display: flex; align-items: center; padding-inline: var(--edge); gap: 26px; cursor: default }
 .overview button { color: #b3bfc9; font-size: 13px; white-space: nowrap }
 .overview button:hover { color: var(--mint) }
@@ -192,6 +202,8 @@ h1.long { font-size: clamp(34px, 3.85vw, 78px) }
 .hero-text:before { content: ''; position: absolute; z-index: -1; inset: -10px -14px; background: #04111dcc; border-radius: 20px; filter: blur(12px); pointer-events: none }
 .hero .eyebrow { border-radius: 10px; padding: 5px 9px; background: #07131ded }
 .hero-text small { margin-top: 6px }
+.climate-line { color: #b6f1e7; font-size: clamp(12px, 1vw, 15px); font-variant-numeric: tabular-nums }
+.climate-line ~ .about { margin-top: 14px }
 .periods .current { box-shadow: inset 0 -3px currentColor }
 .time-range { position: absolute; top: 3px; min-width: 3px; height: 6px; background: var(--tone); color: var(--tone); border-radius: 2px; pointer-events: none }
 .time-range.uncertain { background: repeating-linear-gradient(120deg, var(--tone) 0 3px, transparent 3px 6px); border-block: 1px solid var(--tone) }
@@ -199,6 +211,11 @@ h1.long { font-size: clamp(34px, 3.85vw, 78px) }
 .time-range b.earlier { left: 0 }
 .time-range b.later { right: 0 }
 .expand-scene { display: none }
+.plate-launch { position: absolute; top: 16px; right: var(--edge); border: 1px solid #a2dcf24f; border-radius: 20px; background: #061521c9; font-size: 13px; padding: 8px 12px; color: var(--mint); gap: 6px }
+.plate-launch:hover { background: #193745 }
+@media (max-height: 500px) and (orientation: landscape), (max-width: 700px) and (max-height: 730px) {
+  .history:not(.expanded) .plate-launch { display: none }
+}
 .axis-unit { position: absolute; inset: 0 auto auto 8px; line-height: 14px; background: var(--bg); color: #b6c8d6; font-size: 11px; z-index: 1 }
 .tick span { bottom: calc(100% + 3px) }
 .tools .list-tool { width: auto; gap: 6px; padding-inline: 11px; font-size: 13px; font-variant-numeric: tabular-nums }
@@ -217,6 +234,9 @@ h1.long { font-size: clamp(34px, 3.85vw, 78px) }
 .chips { display: flex; padding: 3px var(--edge); height: 37px; gap: 7px; align-items: center; overflow-x: auto; white-space: nowrap; scrollbar-width: thin }
 .chips button { padding: 5px 10px; font-size: 12px; flex-shrink: 0; background: #163639; color: var(--mint); border-radius: 20px }
 .chips span { font-size: 12px }
+.card-pages { display: flex; align-items: center; gap: 6px; flex: none; font-variant-numeric: tabular-nums }
+.card-pages .icon { width: 31px; height: 31px; padding: 0 }
+.card-pages .icon:hover:enabled { background: #25504e }
 .chips + main { min-height: calc(100dvh - var(--nav) - 37px) }
 .overview { position: relative; padding-top: 26px }
 .overview-actions { position: absolute; inset: 2px var(--edge) auto; display: flex; gap: 6px; align-items: center }

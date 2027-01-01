@@ -43,7 +43,7 @@ test('microworld routes, markers, keyboard, bookmarks and bilingual search', asy
   await expect(page.locator('.table-selection [hreflang=en]')).toHaveAttribute('href', 'https://en.wikipedia.org/wiki/Higgs_boson')
   await page.keyboard.press('Escape')
   await page.locator('.micro-step button').click()
-  await expect(page.locator('.allTopics section button')).toHaveCount(45)
+  await expect(page.locator('.allTopics section button')).toHaveCount(61)
   await page.locator('.allTopics').getByRole('button', { name: 'Electron', exact:true }).click()
   await expect(title).toHaveText('Electron')
   await page.locator('.utilities').getByLabel('Bookmarks').click()
@@ -58,8 +58,8 @@ test('complete journey on a narrow phone, element lookup and saved chapter', asy
   await page.setViewportSize({width:320,height:640})
   await page.goto('/?lang=ru#micro')
   await page.locator('.micro-plate').waitFor()
-  for (let i=0; i<45; i++) {
-    await expect(page.locator('.micro-step span')).toHaveText(String(i+1).padStart(2,'0') + ' / 45')
+  for (let i=0; i<61; i++) {
+    await expect(page.locator('.micro-step span')).toHaveText(String(i+1).padStart(2,'0') + ' / 61')
     const result = await page.evaluate(async () => {
       const img = document.querySelector<HTMLImageElement>('.micro-figure img')!
       await img.decode()
@@ -73,7 +73,7 @@ test('complete journey on a narrow phone, element lookup and saved chapter', asy
       }
     })
     expect.soft(result, 'step ' + (i+1)).toEqual({width:320,clipped:[]})
-    if (i<44) await page.keyboard.press('ArrowRight')
+    if (i<60) await page.keyboard.press('ArrowRight')
   }
   await page.locator('.micro-tabs').getByText('Атомы').click()
   await page.locator('figcaption button').click()

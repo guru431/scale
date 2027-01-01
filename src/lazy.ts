@@ -3,6 +3,7 @@ import { lazy } from 'react'
 export const Gallery = lazy(() => import('./Gallery').then(m=>({default:m.Gallery})))
 export const Parallel = lazy(() => import('./Parallel').then(m=>({default:m.Parallel})))
 export const MicroZoom = lazy(() => import('./MicroZoom').then(m=>({default:m.MicroZoom})))
+export const Tectonics = lazy(() => import('./Tectonics').then(m=>({default:m.Tectonics})))
 export const StarLab = lazy(() => import('./space/StarLab').then(m=>({default:m.StarLab})))
 export const Cosmos = lazy(() => import('./space/Cosmos').then(m=>({default:m.Cosmos})))
 export const PeriodicTable = lazy(() => import('./MicroTables').then(m=>({default:m.PeriodicTable})))

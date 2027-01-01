@@ -6,6 +6,8 @@ import { chapters, type Chapter, type MicroTopic } from './data/micro'
 import { colorVar, IconButton } from './Controls'
 import { Modal } from './Panels'
 import { WikiLinks } from './Reading'
+import { ImageCredit } from './Artwork'
+import { illustrations } from './data/illustrations'
 import { useLocale } from './locale'
 import type { Table } from './search'
 import './micro.css'
@@ -109,6 +111,7 @@ export function Micro({ dialog, show, zoom, topic, blocked, change, detail, book
         <div className="micro-links">
           <WikiLinks titles={topic.wiki} />
           <a href={topic.source} target="_blank" rel="noreferrer">{t.source} <ArrowUpRight /></a>
+          {illustrations[id] && <a href={illustrations[id][1]} target="_blank" rel="noreferrer">{t.mediaPage} <ArrowUpRight /></a>}
         </div>
         <div className="micro-actions">
           <IconButton label={t.previousTopic} disabled={!index} action={() => change(micro[index - 1]!.id)}><ArrowLeft /></IconButton>
@@ -170,7 +173,7 @@ export function Micro({ dialog, show, zoom, topic, blocked, change, detail, book
     {dialog && <Modal label={dialog === 'art' ? topic.title : t[dialog]} close={() => show(undefined)} variant={'micro-dialog ' + dialog}>
       {dialog === 'art' ? <>
         <ZoomArt topic={topic} />
-        <div className="art-credit">{topic.title} · {t.microArt} · ImageGen · {t.brand}</div>
+        <ImageCredit id={topic.id} src={topic.image} />
       </> : <div className="pad">
         <h2>{t.allTopics} · {micro.length}</h2>
         {chapterIds.map(group => <section key={group} style={colorVar(chapters[group])}>

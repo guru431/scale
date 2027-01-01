@@ -13,8 +13,8 @@ const blocks = Array.from({length: 64}, (_, i) => String(i))
 const today = Date.UTC(2026, 11, 29)
 
 it('covers every event in both editions with direct links and local readings', () => {
-  expect(all.length).toBeGreaterThanOrEqual(23300)
-  expect(events).toHaveLength(233)
+  expect(all.length).toBeGreaterThanOrEqual(23405)
+  expect(events).toHaveLength(338)
   for (const lang of ['ru', 'en'] as const) {
     const pages = new Map([...blocks, 'original'].map(b => [b, read('public/history/' + lang + '/' + b + '.json')]))
     const human = blocks.map(b => read('public/humanity/' + lang + '/' + b + '.json'))

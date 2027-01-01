@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react'
-import { ArrowRight, ChevronDown, Globe2, CalendarRange, ArrowUpRight, Bookmark, LocateFixed } from 'lucide-react'
+import { ArrowRight, ChevronDown, ChevronLeft, ChevronRight, Globe2, CalendarRange, ArrowUpRight, Bookmark, LocateFixed } from 'lucide-react'
 import type { HistoryEvent } from './data/history'
-import { sceneFor, type Period, MA } from './data/periods'
+import { charts, sceneFor, type Period, MA } from './data/periods'
 import { humanDomain, startHumanity } from './data/humanity'
 import { YEAR, intersects, nearest, calendarMode, eventTime, focusDate, historyDomain, number, periodDates, position, ruler, startHistory, years, type Frame, type View, clamp } from './scale'
 import { EventImage } from './Artwork'
+import { Climate } from './Climate'
 import { keyFor } from './catalog'
 import { useLocale } from './locale'
 import { Arrows, colorVar, Overview, Ruler, Toolbar, type PairMarks } from './Controls'
@@ -12,19 +13,46 @@ import type { Bounds } from './map/bounds'
 import { useNavigation } from './navigation'
 import { subdivisions, bandView } from './bands'
 
-// Each card occupies one slot. Its pin stays on the precise date even when a title is long.
-// Priority matters at a distance, proximity to the middle of a slot matters up close.
-export function arrange(items: HistoryEvent[], f: Frame, width: number, target?: string) {
-  const slots = Math.max(2, Math.round(width / (width < 700 ? 173 : 237)))
+export function cardSlots(width: number) {
+  return Math.max(2, Math.round(width / (width < 700 ? 173 : 237)))
+}
+
+// For an empty window, compare the nearest edges of processes as well as dated points.
+export function neighbors(items: HistoryEvent[], f: Frame) {
+  let before, after
+  for (const item of items) {
+    const end = -(item.endAge ?? item.age)
+    if (end < f.start && (!before || end > before.at)) before = { item, at: end }
+    if (-item.age > f.end && (!after || -item.age < after.at)) after = { item, at: -item.age }
+  }
+  return { before, after }
+}
+
+export function arrange(items: HistoryEvent[], f: Frame, width: number, target?: string, pageStart?: number) {
+  const slots = cardSlots(width)
   const gap = width / slots
+  const pin = (e: HistoryEvent) => {
+    const start = clamp(-e.age, f.start, f.end)
+    const end = clamp(-(e.endAge ?? e.age), f.start, f.end)
+    return position((start + end) / 2, f) * width
+  }
+  // An explicit topic selection gets consecutive pages, even if every date lands in the same slot.
+  if (pageStart !== undefined) {
+    let left = gap / 2
+    const cards = items.slice(pageStart, pageStart + slots).map((e, i, page) => {
+      const x = pin(e)
+      const center = clamp(x, left, width - (page.length - i - .5) * gap)
+      left = center + gap
+      return { e, x, center }
+    })
+    return { cards, gap }
+  }
   const rankLimit = f.span > 680 * MA ? 1 : f.span > 100 * MA ? 2 : f.span > 15 * MA ? 3 : 4
   const visible = rankLimit === 4 ? items : items.filter(e => e.rank <= rankLimit || -e.age === f.focus || e.endAge === -f.focus || target && keyFor(e) === target)
   const pool = visible.length < slots ? items : visible
   const cells = Array.from({length:slots},():{ e:HistoryEvent; center:number; score:number; x:number } | undefined=>undefined)
   for (const e of pool) {
-    const start = clamp(-e.age, f.start, f.end)
-    const end = clamp(-(e.endAge ?? e.age), f.start, f.end)
-    const x = position((start + end) / 2, f) * width
+    const x = pin(e)
     const i = clamp(Math.floor(x / gap), 0, slots - 1)
     const center = gap * (i + 0.5)
     const score = target && keyFor(e) === target ? -2 : -e.age === f.focus || e.endAge === -f.focus ? -1 : Math.abs(center - x) / gap + (e.rank - 1) * 0.21
@@ -48,20 +76,22 @@ type HistoryProps = {
   visit: (view: View, e: HistoryEvent) => void; windowChange: (view: View) => void
   conditions: string; target?: string; activePeriod: Period; periods: Period[]; jump: (period: Period) => void
   items: HistoryEvent[]; current: HistoryEvent[]; filtered: boolean; region: Bounds | null; blocked: boolean; saved: string[]
-  open: (id: 'filters' | 'map' | 'list' | 'period' | 'periods' | 'scale' | 'go') => void
-  detail: (event: HistoryEvent) => void; clear: () => void
+  open: (id: 'filters' | 'map' | 'list' | 'period' | 'periods' | 'plates' | 'scale' | 'go') => void
+  detail: (event: HistoryEvent, order: string[]) => void; clear: () => void
+  pageStart?: number
+  turnCards?: (delta: number) => void
   clearArea: () => void; missingPlaces: number
 }
 
-export function History({ pair, width, view: f, today, change, activePeriod: period, periods, jump, items, current, conditions, target, filtered, region, blocked, open, saved, detail, clear, clearArea, missingPlaces, visit, todayCommand, windowChange }: HistoryProps) {
+export function History({ pair, width, view: f, today, change, activePeriod: period, periods, jump, items, current, conditions, target, filtered, region, blocked, open, saved, detail, clear, clearArea, missingPlaces, visit, todayCommand, windowChange, pageStart, turnCards }: HistoryProps) {
   const { t, lang, categories } = useLocale()
   const domain = period.humanity ? humanDomain : historyDomain
   const now = -f.focus
   const [expanded, setExpanded] = useState(false)
-  const nav = useNavigation(f, domain, change, blocked)
+  const nav = useNavigation(f, domain, change, blocked, turnCards)
   const selected = periods.indexOf(period)
   const divisions = ruler(f, width, today, undefined, lang, period.humanity)
-  const { cards, gap } = useMemo(()=>arrange(current,f,width,target),[current,f.start,f.span,f.focus,width,target])
+  const { cards, gap } = useMemo(()=>arrange(current,f,width,target,pageStart),[current,f.start,f.span,f.focus,width,target,pageStart])
   const anchored = target ? current.find(e => keyFor(e) === target && intersects(e, f.focus - .5/YEAR, f.focus + .5/YEAR)) : undefined
   const focus = anchored && !anchored.date && (anchored.year || !anchored.endAge) ? eventTime(anchored, lang) :
     (now >= MA && f.span < 1 && !Number.isInteger(now) ? t.pointer + ' · ' : '') + focusDate(now, f.span, today, lang, period.humanity)
@@ -73,6 +103,11 @@ export function History({ pair, width, view: f, today, change, activePeriod: per
     ? number(days, 2, lang) + (lang === 'ru' ? ' дн.' : Math.abs(days - 1) < 1e-8 ? ' day' : ' days')
     : years(divisions.step, lang)
   const mapTitle = region ? t.box + ' · ' + t[region.label] : t.selectRegion
+  const { before, after } = !current.length && (filtered || region) ? neighbors(items, f) : {}
+  const goToMatch = (point: { item: HistoryEvent; at: number }) => {
+    visit({ focus: point.at, span: f.span }, point.item)
+    detail(point.item, items.map(keyFor))
+  }
   return <main className={expanded ? 'history expanded' : 'history'} {...nav}>
     <section className={'hero scene-' + scene + (period.humanity ? ' human-era' : '')}>
       <img className="panorama" src={'/scenes/' + scene + '.webp'} key={scene} draggable={false} alt="" />
@@ -82,9 +117,11 @@ export function History({ pair, width, view: f, today, change, activePeriod: per
         </button>
         <h1 tabIndex={-1} className={period.title.length >= 20 ? 'long' : ''}>{period.title}</h1>
         <div className="dates"><CalendarRange />{periodDates(period, lang)}</div>
+        {!period.humanity && <Climate age={now} today={today} compact />}
         {scene === 'triassic' && <small>{t.lateTriassic}</small>}
         <button className="about" onClick={() => open('period')}>{t.period} <ArrowRight /></button>
       </div>
+      {!period.humanity && <button className="plate-launch" aria-label={t.plates} title={t.plates} onClick={() => open('plates')}><Globe2/>3D</button>}
       <button className="expand-scene" data-controls aria-label={expanded ? t.collapseScene : t.expandScene}
         onClick={() => setExpanded(!expanded)} aria-expanded={expanded}><ChevronDown /></button>
       <Arrows back={goTo(selected - 1)} forward={goTo(selected + 1)} />
@@ -125,8 +162,11 @@ export function History({ pair, width, view: f, today, change, activePeriod: per
               style={{ left: gap / 2 + left * width - center, width: (right - left) * width }}>
               {-e.age < f.start && <b className="earlier">‹</b>}{-e.endAge > f.end && <b className="later">›</b>}
             </div>}
+            {filtered && <svg className="card-leader" aria-hidden="true">
+              <line x1={gap / 2 + x - center} x2={gap / 2} y2="100%" />
+            </svg>}
             <div className="pin" style={{ left: gap / 2 + x - center }} />
-            <button className="event-card" onClick={() => detail(e)} title={e.title + ' · ' + eventTime(e, lang)}>
+            <button className="event-card" onClick={() => detail(e, filtered ? current.map(keyFor) : cards.map(c => keyFor(c.e)))} title={e.title + ' · ' + eventTime(e, lang)}>
               <div className="photo">
                 <EventImage event={e} />
                 {saved.includes(keyFor(e)) && <Bookmark className="marked" fill="currentColor" />}
@@ -141,17 +181,19 @@ export function History({ pair, width, view: f, today, change, activePeriod: per
         })}
         {!cards.length && <div className="empty-band">
           <p>{t.noEvents}{region && missingPlaces > 0 && ' · ' + t.noLocation + ' ' + missingPlaces}</p>
-          {region ? <button className="text-button" onClick={clearArea}>{t.clearArea}</button> :
-            filtered ? <button className="text-button" onClick={clear}>{t.clearFilters}</button> :
-            <button className="text-button" onClick={() => {
-              const closest = nearest(items, f.focus)
-              visit({ focus: closest.at, span: f.span }, closest.item)
-              detail(closest.item)
-            }}><LocateFixed /> {t.nearest}</button>}
+            {!!items.length && <div className="match-nav" data-controls>
+              {(filtered || region) && <button className="icon" disabled={!before} aria-label={t.previousEvent}
+                title={before?.item.title} onClick={() => before && goToMatch(before)}><ChevronLeft /></button>}
+              <button className="text-button" onClick={() => goToMatch(nearest(items, f.focus))}><LocateFixed /> {t.nearest}</button>
+              {(filtered || region) && <button className="icon" disabled={!after} aria-label={t.nextEvent}
+                title={after?.item.title} onClick={() => after && goToMatch(after)}><ChevronRight /></button>}
+            </div>}
+            {region && <button className="text-button" onClick={clearArea}>{t.clearArea}</button>}
+            {filtered && <button className="text-button" onClick={clear}>{t.clearFilters}</button>}
         </div>}
       </div>
     </section>
-    <Overview periods={periods} period={period} visit={visit} target={target} windowChange={windowChange} items={items} focus={focus} select={detail} view={f} domain={domain} change={change}
+    <Overview periods={period.humanity ? periods : charts[lang].overview} period={period} visit={visit} target={target} windowChange={windowChange} items={items} focus={focus} select={detail} view={f} domain={domain} change={change}
       onStart={() => change({ focus: domain.min, span: Math.max(f.span, (period.humanity ? 10 : 90) * MA) })}
       onEnd={() => todayCommand({ focus: 0, span: Math.min(f.span, 150) })} />
   </main>

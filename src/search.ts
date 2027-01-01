@@ -2,6 +2,7 @@ import { catalogs, hasSatellites, keyFor, type Item } from './catalog'
 import { families } from './data/particles'
 import { elements } from './data/elements'
 import { namedBands } from './bands'
+import { charts } from './data/periods'
 import { humanPeriods } from './data/humanity'
 import type { Language } from './language'
 import { isPresent, periodDates } from './scale'
@@ -94,6 +95,21 @@ function score(text: string, query: string) {
 
 type SearchEntry = { local: string; foreign: string; alias: string; fields: string; terms: string; description: string }
 const cache = { ru: new Map<string, SearchEntry>(), en: new Map<string, SearchEntry>() }
+const geologyNames: Record<string, string> = {
+  luca: 'ЛУКА последний универсальный общий предок last universal common ancestor',
+  'earth-accretion': 'образование Земли формирование планеты formation of Earth',
+  planetesimals: 'планетезималь планетезимали планетезималей planetesimal planetesimals',
+  'planetary-embryos': 'протопланеты protoplanets',
+  'axial-tilt': 'движение оси земли циклы Миланковича Milankovitch cycles',
+  'polar-motion': 'движение полюсов движение оси земли polar motion',
+  'pole-acceleration': 'дрейф магнитных полюсов движение магнитных полюсов magnetic pole drift',
+  nuna: 'суперконтиненты supercontinents Нуна Колумбия',
+  rodinia: 'суперконтиненты supercontinents Родиния',
+  pangaea: 'суперконтиненты supercontinents Пангея Pangea',
+  'pangaea-breakup': 'Pangea',
+  gondwana: 'Гондваны Гондвану Гондвана и Лавразия Gondwanaland',
+  laurasia: 'Лавразии Лавразию Гондвана и Лавразия',
+}
 
 function index(item: Item, lang: Language) {
   const cached = cache[lang].get(keyFor(item))
@@ -107,7 +123,8 @@ function index(item: Item, lang: Language) {
     e ? [item.location !== item.title && item.location, item.date, item.endDate, item.year, item.endYear,
     item.month && item.year + '-' + String(item.month).padStart(2, '0'), categories[item.category].title,
     item.action === 'birth' && item.wiki[0].split(', ').reverse().join(' '),
-    t[item.topic], item.action && t[item.action], ...(!item.action ? item.wiki : [])] : [kinds[item.kind].title]
+    t[item.topic], item.action && t[item.action], ...(!item.action || item.topic === 'aviation' ? item.wiki : [])] : [kinds[item.kind].title]
+  if (e && geologyNames[item.id]) values.push(geologyNames[item.id])
   if ('kind' in item) {
     const { star, deep, minor } = item
     const con = star?.[2] ?? deep?.[4]
@@ -146,7 +163,7 @@ export function yearRange(input:string) {
 }
 
 export function search(items: Item[], value: string, lang: Language, includeBands = false, humanToday?: number, today = humanToday) {
-  const query = simplify(value).replace(/^пангея$/, 'панге')
+  const query = simplify(value).replace(/^пангея$/, 'панге').replace(/^лука$/, 'luca')
   const { t } = catalogs[lang]
   const other = catalogs[lang === 'ru' ? 'en' : 'ru']
   const rows: Hit[] = []
@@ -163,7 +180,7 @@ export function search(items: Item[], value: string, lang: Language, includeBand
   const moons = /^(спутники |луны |moons of |satellites of )| moons$/.test(query)
   if ((includeBands || humanToday !== undefined) && query) {
     const bands = (code: Language) => [
-      ...(includeBands ? [...catalogs[code].periods, ...namedBands(code)] : []),
+      ...(includeBands ? [...charts[code].menu, ...namedBands(code)] : []),
       ...(humanToday === undefined ? [] : humanPeriods(humanToday, code)),
     ]
     const alternate = bands(other.lang)

@@ -8,7 +8,7 @@ import { eventYear, reignStart, reignEnd } from './data/reigns'
 import type { Study } from './App'
 import { catalogReady, readingConnections, measure, orbitRange, distance, hasSatellites, keyFor, lightTime, orbit, type Item } from './catalog'
 import { useLocale } from './locale'
-import { IconButton, colorVar } from './Controls'
+import { CardNav, IconButton, colorVar, type CardPages } from './Controls'
 import { periodFor } from './data/periods'
 import { datePrecision, YEAR, eventTime, number, years } from './scale'
 import { inHumanity } from './topics'
@@ -22,6 +22,7 @@ import { hubble, openNGC } from './data/universe'
 import { SpaceFacts } from './SpaceFacts'
 import { LY } from './scale'
 import { Result, topicLabel } from './Results'
+import { PoleTrack } from './PoleTrack'
 
 function Comparison({ a, b, both }: { a: Item; b: Item; both: () => void }) {
   const { t, lang, byId } = useLocale()
@@ -92,7 +93,7 @@ export function Info({ study, explore, both, openRelated, item: it, connections,
   explore: (m:Model) => void; both: (a:Item,b:Item) => void; openRelated: (id:string) => void
   item: Item; connections: Item[]; locate: (item: Item, whole?: boolean) => void; bookmark: () => void; saved: boolean; system: (id: string) => void
   back?: () => void; close: () => void; place: () => void; compare: () => void; first?: Item; link: string; collection: string
-  readable: boolean; pair?: string; page?: { position: number; count: number; browse: (i: number) => void }
+  readable: boolean; pair?: string; page?: CardPages
   spread: boolean; toggle: () => void
 }) {
   const { lang, t, categories, kinds, byId, periods, eventById } = useLocale()
@@ -116,18 +117,14 @@ export function Info({ study, explore, both, openRelated, item: it, connections,
   return <>
     <div className="detail-bar">
       {copy && <p className="copy" role="status">{copy}</p>}
-      {back && <button className="text-button" aria-label={t.backResults} onClick={back}>← {t.backResults}</button>}
+      {back && <button className="text-button" aria-label={t.backResults} title={t.backResults} onClick={back}>← <span>{t.backResults}</span></button>}
+      {page && <CardNav page={page} previous={back ? t.previousResult : t.previousCard} next={back ? t.nextResult : t.nextCard} />}
       <small title={collection}>{collection}</small>
       <IconButton label={saved ? t.removeBookmark : t.addBookmark} action={bookmark} disabled={!readable} active={saved} className="save">
         <Bookmark fill={saved ? 'currentColor' : 'none'} />
       </IconButton>
       <IconButton label={t.close} className="close" action={close}><X /></IconButton>
     </div>
-    {page && page.count > 1 && <div className="result-nav">
-      <button className="text-button" disabled={!page.position} onClick={() => page.browse(page.position - 1)}>← {t.previousResult}</button>
-      <span>{page.position + 1}/{page.count}</span>
-      <button className="text-button" disabled={page.position + 1 >= page.count} onClick={() => page.browse(page.position + 1)}>{t.nextResult} →</button>
-    </div>}
     <div onClick={e => {
         const link = (e.target as Element).closest('a')
         if (online || !link || link.origin === location.origin) return
@@ -141,10 +138,11 @@ export function Info({ study, explore, both, openRelated, item: it, connections,
       {!online && <small>{t.localReading}</small>}
       <div className="detail-time">{micro ? it.fact : event ? (it.action && it.action !== 'datedEvent' ? t[it.action] + ' · ' : '') + eventTime(it, lang) : (parent ? parent.title + ' · ' : '') + orbit(it, lang)}</div>
       {event ? <small>{datePrecision(it,t)}</small> :
-        space && <small>{t[measure(it)]}</small>}
+        space && <small>{it.kind === 'exoplanet' ? t.stellarDistance : t[measure(it)]}</small>}
       {event && boundary && <p>{t.boundary} · {boundary.short} / {periodFor(it.age, lang).short}</p>}
       {event && it.action === 'cityDate' && <p>{t.cityNote}</p>}
       {event && it.location && <button className="place" onClick={place}><MapPin />{it.location} · {t.place}</button>}
+      {event && it.topic === 'magneticPoles' && it.year && <PoleTrack year={it.year} />}
       {first && keyFor(first) !== keyFor(it) && <Comparison a={first} b={it} both={()=>both(first,it)} />}
       <div className="quick study-launch">
         {year && year>=reignStart && year<=reignEnd && <button onClick={()=>study('parallel')}>{t.parallel} · {year}</button>}

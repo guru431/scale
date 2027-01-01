@@ -3,15 +3,38 @@ import { existsSync } from 'node:fs'
 import { historyDomain, frame, position, zoom, ruler, startHistory, DAY_MS, YEAR, absoluteTime, eventTime, AU_KM } from './scale'
 import { catalogs, links, solarDomain, artwork } from './catalog'
 import { photos } from './data/photos'
-import { ORIGIN, periods, periodFor, sceneFor } from './data/periods'
+import { charts, MA, ORIGIN, periods, periodFor, periodsFor, sceneFor } from './data/periods'
 import { arrange } from './History'
-import { subdivisions } from './bands'
+import { bandView, subdivisions } from './bands'
 
 const { chronology, satellites, byId, bodies, system, solarViews, related } = catalogs.ru
 const today = Date.UTC(2026, 11, 29)
 const records = chronology(today)
 
 describe('Линейная шкала', () => {
+  it('показывает каждый эон, эру и период при переходе и делит шкалу без разрывов', () => {
+    for (const lang of ['ru', 'en'] as const) {
+      const { menu } = charts[lang]
+      expect(menu.filter(p => p.level === 'eon')).toHaveLength(4)
+      expect(menu.filter(p => p.level === 'era')).toHaveLength(10)
+      expect(menu.filter(p => p.level === 'period')).toHaveLength(22)
+      for (const p of menu) {
+        const f = frame(bandView(p.start, p.end), historyDomain)
+        const scale = periodsFor(lang, f.span)
+        expect(scale.find(row => -f.focus > row.end), p.title).toBe(p)
+        for (const bands of [scale, subdivisions(f, today, lang)]) {
+          expect(bands[0]!.start).toBe(ORIGIN)
+          expect(bands.at(-1)!.end).toBe(0)
+          expect(bands.every((b, i) => b.start > b.end && (!i || bands[i - 1]!.end === b.start))).toBe(true)
+        }
+        expect(existsSync('public/scenes/' + p.image + '.webp')).toBe(true)
+        if (lang === 'en') expect([p.title,p.story,p.era].join(' ')).not.toMatch(/[а-яё]/i)
+      }
+    }
+    expect(periodFor(3200 * MA)).toMatchObject({ title: 'Мезоархей', era: 'Архей', end: 2800 * MA })
+    expect(periodFor(2800 * MA).title).toBe('Неоархей')
+    expect(periodFor(635 * MA, 'en')).toMatchObject({ title: 'Ediacaran Period', era: 'Neoproterozoic Era', end: 538.8 * MA })
+  })
   it('ограничивает число делений при максимальном увеличении за облаком Оорта', () => {
     const f = frame({ focus: solarDomain.max, span: solarDomain.minSpan }, solarDomain)
     for (const width of [3840, 8192]) for (const unit of [1, 1 / AU_KM]) {

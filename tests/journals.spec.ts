@@ -99,6 +99,9 @@ test('unavailable worker and estimated remaining space are explicit', async ({pa
 test('calendar year selection, validation, date transfer, view-only link and subdivisions', async ({page,context}) => {
   await context.grantPermissions(['clipboard-write','clipboard-read'])
   await page.goto('/?lang=ru#humanity')
+  await page.locator('.menu').click()
+  await button(page,'Полный справочник').click()
+  await page.keyboard.press('Escape')
   await page.locator('.focus-value').click()
   await page.locator('.year-form input').fill('2000')
   await page.locator('.year-form button').click()
@@ -363,6 +366,7 @@ test('density subintervals, destination topics, stellar designations and explici
   await button(page,'Поиск').click()
   await page.locator('.search-field input').fill('HIP44248')
   await expect(page.locator('.star-link').first()).toContainText('HD 76943')
+  await button(page,'Полный справочник').click()
   await page.locator('.search-field input').fill('15 декабря 1942')
   await page.getByText('Перейти к дате · 1942-12-15',{exact:false}).click()
   await page.locator('.step-label').click()

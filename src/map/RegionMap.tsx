@@ -7,18 +7,20 @@ import { intersects, yearView } from '../scale'
 import { simplify } from '../search'
 import { Frame, Geography, mapLabels, groupPoints, geographicIndex, type MapPoint, type Size } from './Geography'
 import { useLocale } from '../locale'
+import { RockMap, type RockMapProps } from './RockMap'
 import './RegionMap.css'
 
 export { contains, type Bounds } from './bounds'
 
 interface RegionMapProps {
+  openRocks?: () => void
   example?:boolean
   points: (MapPoint & {event:HistoryEvent})[]
   today: number
   value: Bounds | null
   place?: string
   spanLabel?: string
-  detailItem: (id: string) => void
+  detailItem: (id: string, order: string[]) => void
   locate: (id: string) => void
   nearest?: () => void
   totalEvents?: number
@@ -53,7 +55,11 @@ function pinch(contacts: Map<number, Position>, size: Size) {
   }
 }
 
-export default function RegionMap({ example, points, today, value, onApply, onClose, place, spanLabel, detailItem, locate, nearest, totalEvents }: RegionMapProps) {
+export default function RegionMap(props: RegionMapProps | RockMapProps) {
+  return 'rockIndex' in props ? <RockMap {...props} /> : <EventMap {...props} />
+}
+
+function EventMap({ example, points, today, value, onApply, onClose, place, spanLabel, detailItem, locate, nearest, totalEvents, openRocks }: RegionMapProps) {
   const { t, lang, eventById } = useLocale()
   const [invalid, setInvalid] = useState(false)
   const [editing, setEditing] = useState(false)
@@ -326,6 +332,7 @@ export default function RegionMap({ example, points, today, value, onApply, onCl
       </div>}
       <small id="box-note">{t.boxNote}</small>
       <div className="region-map-presets" role="group" aria-label={t.mapPresets}>
+        {openRocks && <button type="button" onClick={openRocks}>{t.rocks} ↗</button>}
         <button type="button" aria-pressed={!bounds} onClick={() => choose(null)}><Earth size={16} />{t.world}</button>
         {presets.map(region => (
           <button type="button" key={region.label} aria-describedby="box-note" aria-pressed={bounds?.label === region.label}
@@ -383,7 +390,7 @@ export default function RegionMap({ example, points, today, value, onApply, onCl
             {t.nearbyOutside} · {outsideCount} {nearby ? '−' : '+'}</button>}
           {visible.slice(0, limit).map(p => (
             <div key={p.id} data-outside={!inside(p)}>
-              <button onClick={() => detailItem(p.id)}><MapPin size={14} />{p.title} · {p.caption}{!inside(p) && ' · ' + t.outside}</button>
+              <button onClick={() => detailItem(p.id, visible.map(row => row.id))}><MapPin size={14} />{p.title} · {p.caption}{!inside(p) && ' · ' + t.outside}</button>
               <button className="text-button" onClick={() => locate(p.id)}>{t.onTimeline}</button>
               <small>{p.location} <a href={p.source ?? p.reference} target="_blank" rel="noreferrer">{p.source ? t.coordinateSource : t.placeSource}</a></small>
             </div>
@@ -416,7 +423,7 @@ export default function RegionMap({ example, points, today, value, onApply, onCl
             </select>
           </div>
           <div className="map-current">
-            <button onClick={()=>{play(false);detailItem(current.id)}}>
+            <button onClick={()=>{play(false);detailItem(current.id,track.map(p => p.id))}}>
               <small>{index+1} / {track.length} · {current.event.action==='startEvent' && t.startEvent+' · '}{current.caption}</small>
               <b>{current.title}</b>
             </button>

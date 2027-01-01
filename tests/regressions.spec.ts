@@ -129,6 +129,9 @@ test('map framing, two corners, return from marker and compatible filters', asyn
 
 test('local origin, units, range validation and coincident moons', async ({page}) => {
   await open(page)
+  await page.locator('.menu').click()
+  await button(page,'Полный справочник').click()
+  await page.keyboard.press('Escape')
   await find(page, 'Калипсо')
   await button(page,'На шкалу').click()
   await expect(page.locator('.planet b').getByText('Калипсо')).toBeVisible()

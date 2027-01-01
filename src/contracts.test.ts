@@ -23,7 +23,8 @@ it('selects one period at the boundary, includes ongoing events and finds the cl
     expect(periods.filter(p => intersects(event, -p.start, -p.end, true))).toHaveLength(1)
   }
   const dec = (Date.parse('1796-12-05') - today) / DAY_MS / YEAR
-  const closest = nearest(entries.filter(e => !e.action), dec)
+  expect(nearest(entries.filter(e => e.topic === 'glaciers'), dec).item.id).toBe('little-ice')
+  const closest = nearest(entries.filter(e => !e.action && e.category === 'human'), dec)
   expect(closest.item.id).toBe('catherine')
   expect(closest.at).toBe(-closest.item.endAge!)
   expect(nearest([closest.item], -400).at).toBe(-closest.item.age)
@@ -32,7 +33,7 @@ it('selects one period at the boundary, includes ongoing events and finds the cl
 it('matches short names, ages, epochs and both JPL spellings in both languages', () => {
   for (const lang of ['ru', 'en'] as const) {
     const items = [...catalogs[lang].chronology(today), ...catalogs[lang].bodies]
-    for (const q of ['Триас','Юра','Пермь','Карбон','Кембрий','Байосский','Jurassic','Holocene']) {
+    for (const q of ['Архей','Мезоархей','Proterozoic','Неопротерозой','Cryogenian','Триас','Юра','Пермь','Карбон','Кембрий','Байосский','Jurassic','Holocene']) {
       const row = search(items, q, lang, true)[0]!
       expect(row.band, q).toBeDefined()
       expect(row.rank).toBe(0)
@@ -82,7 +83,7 @@ describe('release documentation', () => {
     expect(ru).toContain(approximate + ' указана приблизительная')
     expect(solar).toContain('В каталоге ' + bodies.length)
     const kinds = ['star','planet','dwarf','asteroid','comet','moon','region','probe','galaxy','nebula','starCluster',
-      'group','cluster','filament','void','cosmos','quasar','blackHole']
+      'group','cluster','filament','void','cosmos','quasar','blackHole','exoplanet']
     expect(new Set(kinds)).toEqual(new Set(Object.keys(catalogs.en.kinds)))
     const counts = kinds.map(k => bodies.filter(b => b.kind === k).length)
     expect([...solar.matchAll(/^\| [^|]+ \| (\d+) \|/gm)].map(m => Number(m[1]))).toEqual(counts)

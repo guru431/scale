@@ -125,6 +125,17 @@ export function absoluteTime(age: number, today: number) {
   return today - Math.round(age * YEAR) * DAY_MS
 }
 
+export function timeWindow(view: Frame, today: number, lang: Language, human: boolean) {
+  if (calendarMode(view, today, human)) {
+    // The filter includes event days whose centres fall inside the window.
+    const first = today + Math.ceil(view.start * YEAR - 1e-6) * DAY_MS
+    const last = today + Math.floor(view.end * YEAR + 1e-6) * DAY_MS
+    return calendarDate(first, lang) + ' – ' + calendarDate(last, lang)
+  }
+  return focusDate(-view.start, view.span, today, lang, human, false) + ' – ' +
+    focusDate(-view.end, view.span, today, lang, human, false)
+}
+
 export function yearView(year: number, bce: boolean, today: number) {
   const y = bce ? 1 - year : year
   const d = new Date(0)

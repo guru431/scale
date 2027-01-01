@@ -1,23 +1,27 @@
 import { Suspense, useState, useRef, useEffect, useLayoutEffect, useMemo, type ReactNode } from 'react'
 import { ArrowRight, ArrowUpRight, Check, ChevronRight, Download, Globe2, Minus, X } from 'lucide-react'
-import { solarDomain, distance, scaleDistance, hasSatellites, type Item } from './catalog'
+import { solarDomain, distance, scaleDistance, hasSatellites, keyFor, type Item } from './catalog'
 import { useLocale } from './locale'
-import { IconButton, colorVar } from './Controls'
+import { CardNav, IconButton, colorVar, type CardPages } from './Controls'
 import { MA, ORIGIN, chart, type Period } from './data/periods'
 import { calendarMode,firstCalendar, DAY_MS, YEAR, eventTime, number, periodDates, years, absoluteTime, focusDate, frame, intersects, ruler, wholeSystem, type Domain, type Frame, type View } from './scale'
 import type { HistoryCategory, HistoryEvent } from './data/history'
 import { expandTopics, packTopics, parentOf, sections, humanTopic, type Topic } from './topics'
 import { Boundary } from './Boundary'
+import { Climate } from './Climate'
 import { type Band } from './search'
 import { OfflinePanel, type useOffline } from './offline'
 import { hyg, openNGC } from './data/universe'
 import { distanceUnit, unitName, yearView, LY } from './scale'
 import { Thumb, Result, useEventOrder } from './Results'
 
-export function Modal({ label, close, children, variant = '' }: { label: string; close: () => void; children: ReactNode; variant?: string }) {
+export function Modal({ label, close, children, variant = '', turn }: {
+  label: string; close: () => void; children: ReactNode; variant?: string; turn?: (delta: number) => void
+}) {
   const { t } = useLocale()
   const ref = useRef<HTMLDialogElement>(null)
   const backdrop = useRef(false)
+  const swipe = useRef<{ x: number; y: number } | null>(null)
   useLayoutEffect(() => {
     const node = ref.current!
     const previous = document.activeElement
@@ -28,7 +32,29 @@ export function Modal({ label, close, children, variant = '' }: { label: string;
       if (previous instanceof HTMLElement && previous.isConnected) previous.focus({preventScroll:true})
     }
   }, [])
-  return <dialog className={variant} ref={ref} aria-label={label} onCancel={e => { e.preventDefault(); close() }} onPointerDown={e=>{backdrop.current=e.target===e.currentTarget}} onClick={e => {
+  return <dialog className={variant} ref={ref} aria-label={label} onCancel={e => { e.preventDefault(); close() }}
+    onKeyDown={e => {
+      if (!turn || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.nativeEvent.isComposing ||
+        (e.target as Element).closest('input,textarea,select,[contenteditable=true],[role=slider]')) return
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+      e.preventDefault()
+      turn(e.key === 'ArrowLeft' ? -1 : 1)
+    }}
+    onTouchStart={e => {
+      const finger = e.touches[0]
+      swipe.current = turn && finger && e.touches.length === 1 && e.target !== e.currentTarget &&
+        !(e.target as Element).closest('input,textarea,select,[contenteditable=true],[role=slider]') ?
+        { x: finger.clientX, y: finger.clientY } : null
+    }}
+    onTouchCancel={() => { swipe.current = null }}
+    onTouchEnd={e => {
+      const start = swipe.current, finger = e.changedTouches[0]
+      swipe.current = null
+      if (!turn || !start || !finger || e.touches.length || window.getSelection()?.isCollapsed === false) return
+      const dx = start.x - finger.clientX
+      if (Math.abs(dx) > Math.max(50, Math.abs(start.y - finger.clientY) * 1.5)) turn(Math.sign(dx))
+    }}
+    onPointerDown={e=>{backdrop.current=e.target===e.currentTarget}} onClick={e => {
     if (backdrop.current && e.target === e.currentTarget) close()
   }}>
     <div className="inside">
@@ -38,19 +64,31 @@ export function Modal({ label, close, children, variant = '' }: { label: string;
   </dialog>
 }
 
-export function Filters({ history, options, active, apply, counts, timeline, focus, jump }: {
+export function Filters({ history, options, active, apply, counts, timeline, focus, jump, region, interval, systemCounts }: {
   history: boolean
-  timeline?: HistoryEvent[]; focus: number; jump: (event: HistoryEvent, values: string[]) => void
-  options: Record<string, { title: string; color: string }>; counts: Record<string, number>; active: string[]; apply: (next: string[]) => void
+  timeline?: HistoryEvent[]; focus: number; jump: (event: HistoryEvent, values: string[]) => void; region: string | null; interval: string
+  systemCounts?: Record<string, number>
+  options: Record<string, { title: string; color: string }>; counts: Record<string, number>; active: string[]; apply: (next: string[], allTime: boolean) => void
 }) {
   const { t, lang } = useLocale()
+  const global = useMemo(() => {
+    if (systemCounts) return systemCounts
+    const counts: Record<string, number> = {}
+    for (const e of timeline ?? []) {
+      const key = history ? e.topic : humanTopic(e)
+      counts[key] = (counts[key] ?? 0) + 1
+      if (history) counts[e.category] = (counts[e.category] ?? 0) + 1
+    }
+    return counts
+  }, [timeline, history, systemCounts])
   const [values, set] = useState(() => history ? expandTopics(active) : active)
   const [expanded, expand] = useState(() => new Set<string>(history ? active.filter(k => !Object.hasOwn(options, k))
     .map(k => parentOf[k as Topic]) : []))
   const names = Object.keys(options)
   const leaves = history ? expandTopics(names) : names
   const all = values.length === leaves.length
-  const total = values.reduce((n, k) => n + (counts[k] ?? 0), 0)
+  const sum = (rows: Record<string, number>) => values.reduce((n, k) => n + (rows[k] ?? 0), 0)
+  const total = sum(counts)
   const plural = new Intl.PluralRules(lang).select(total)
   const events = history || names.includes('hominins')
   const noun = lang === 'en' ? (events ? 'event' : 'object') + (plural === 'one' ? '' : 's') :
@@ -79,7 +117,7 @@ export function Filters({ history, options, active, apply, counts, timeline, foc
         }}><ChevronRight /></button>}
       <button className="filter-choice" aria-pressed={partial ? 'mixed' : checked}
         onClick={() => set(checked ? rest : [...rest, ...keys])}>
-        <i /><span>{title}</span> <small>{counts[id] ?? 0}</small>
+        <i /><span>{title}</span> <small>{counts[id] ?? 0} / {global[id] ?? 0}</small>
         <span className="check">{checked ? <Check /> : partial && <Minus />}</span>
       </button>
       <button className="only" onClick={() => set([...keys])} aria-label={t.only + ' · ' + title}>{t.only}</button>
@@ -87,6 +125,10 @@ export function Filters({ history, options, active, apply, counts, timeline, foc
   }
   return <div className="pad">
     <h2>{t.filters}</h2>
+    <div className="filter-interval">
+      <strong>{interval}{region && ' · ' + region}</strong>
+      <span>{t.window} / {timeline ? t.allTime : t.inSystem}</span>
+    </div>
     <div className="check-list">
       <button onClick={() => set(all ? [] : leaves)} aria-pressed={all} className="all">
         {t.all} <span className="check">{all && <Check />}</span>
@@ -103,8 +145,8 @@ export function Filters({ history, options, active, apply, counts, timeline, foc
         </div>
       })}
     </div>
-    {!total && <p>{alternative ? t.show + ' · ' + options[alternative]!.title : t.noItems}</p>}
-    <p>{t.legend}</p>
+    {!total && <p>{timeline && sum(global) ? t.outsideInterval : alternative ? t.show + ' · ' + options[alternative]!.title : t.noItems}</p>}
+    {!timeline && <p>{t.legend}</p>}
     <div className="panel-actions">
       {coverage && <section className="coverage">
         <strong>{t[values[0] as Topic]}</strong>
@@ -112,7 +154,12 @@ export function Filters({ history, options, active, apply, counts, timeline, foc
         <button className="text-button" onClick={() => jump(coverage.target,selection)}>{t.nearest} · {coverage.target.title}</button>
       </section>}
       <button className="text-button" onClick={() => set(leaves)}>{t.reset}</button>
-      <button className="primary" onClick={() => apply(selection)} disabled={!values.length} aria-description={t.apply}>{t.show} {total} {noun}</button>
+      <button className="primary" onClick={() => apply(selection, false)} disabled={!values.length} aria-description={t.apply}>{t.show} {total} {noun}</button>
+      <button className="all-time" onClick={() => apply(selection, true)} disabled={!sum(global)}
+        aria-label={timeline ? t.showAllTime : t.fitSelection} aria-description={t.total + ' ' + sum(global)}>
+        {timeline ? t.showAllTime : t.fitSelection} · {sum(global)}
+      </button>
+      {region && <small>{t.fullTimeRegion}</small>}
     </div>
   </div>
 }
@@ -124,15 +171,17 @@ export function PeriodList({ current, jump, bands, periods }: { current: Period;
   return <div className="pad catalog">
     <h2>{current.humanity ? t.humanPeriods : t.periods}</h2>
     <div className="results">{bands.filter(b => !('era' in b)).map(b => <button className="row" key={b.title} onClick={() => jump(b)}>{b.title}</button>)}{periods.map(p => <button className={'result ' + (p === current ? 'chosen' : '')}
-      ref={p === current ? active : null} key={p.title} onClick={() => jump(p)}>
+      ref={p === current ? active : null} key={p.title} onClick={() => jump(p)} data-level={p.level}
+      aria-current={p === current || undefined}>
       <img className="thumb" alt="" src={'/scenes/' + p.image + '.webp'} />
-      <span><b>{p.title}</b><small>{periodDates(p, lang)}</small></span>{p === current ? <Check /> : <ChevronRight />}
+      <span><b>{p.title}</b><small>{p.level && t[p.level === 'period' ? 'geologicPeriod' : p.level] + ' · '}{periodDates(p, lang)}</small></span>{p === current ? <Check /> : <ChevronRight />}
     </button>)}</div>
   </div>
 }
 
-export function PeriodInfo({ period, history, filtered, clock, today, select }: {
-  period: Period; history: HistoryEvent[]; filtered: HistoryEvent[]; clock: Frame; today: number; select: (item: Item) => void
+export function PeriodInfo({ period, history, filtered, clock, today, select, page }: {
+  period: Period; history: HistoryEvent[]; filtered: HistoryEvent[]; clock: Frame; today: number
+  select: (item: Item, order: string[]) => void; page: CardPages
 }) {
   const { t, lang } = useLocale()
   const [start, setStart] = useState(0)
@@ -144,10 +193,12 @@ export function PeriodInfo({ period, history, filtered, clock, today, select }: 
   return <>
     <img className="scene-top" alt="" src={'/scenes/' + period.image + '.webp'} />
     <div className="pad detail">
+      <CardNav page={page} previous={t.previousPeriod} next={t.nextPeriod} />
       <div className="section-name">{period.era}</div>
       <h2>{period.title}</h2>
       <div className="detail-time">{periodDates(period, lang)}</div>
       <p>{period.story}</p>
+      {!period.humanity && <Climate age={-clock.focus} today={today} />}
       {period.humanity ? <small>{t.humanHelp}</small> : <a href={chart} target="_blank" rel="noreferrer">{t.chart} <ArrowUpRight /></a>}
       <h3>{t.periodEvents} · {items.length}</h3>
       <div className="quick">
@@ -156,7 +207,7 @@ export function PeriodInfo({ period, history, filtered, clock, today, select }: 
       </div>
       {controls}
       {!!start && <button className="text-button" onClick={() => setStart(start-50)}>← {t.previousResult} · {start}</button>}
-      {items.slice(start,start+50).map(e => <Result key={e.id} item={e} select={select} extra={e.age > period.start ? t.earlier : undefined} />)}
+      {items.slice(start,start+50).map(e => <Result key={e.id} item={e} select={item => select(item, items.map(keyFor))} extra={e.age > period.start ? t.earlier : undefined} />)}
       {start+50 < items.length && <button className="text-button more" onClick={e => {
         setStart(start+50)
         e.currentTarget.parentElement?.querySelector('h3')?.scrollIntoView()

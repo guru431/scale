@@ -23,6 +23,18 @@ export function Arrows({ back, forward }: { back?: () => void; forward?: () => v
   </div>
 }
 
+export type CardPages = { position: number; count: number; turn: (delta: number) => void }
+
+export function CardNav({ page, previous, next }: { page: CardPages; previous: string; next: string }) {
+  return <div className="result-nav">
+    <button className="icon" aria-label={previous} title={previous} aria-keyshortcuts="ArrowLeft"
+      disabled={!page.position} onClick={() => page.turn(-1)}><ChevronLeft /></button>
+    <span>{page.position + 1}/{page.count}</span>
+    <button className="icon" aria-label={next} title={next} aria-keyshortcuts="ArrowRight"
+      disabled={page.position + 1 >= page.count} onClick={() => page.turn(1)}><ChevronRight /></button>
+  </div>
+}
+
 type ToolProps = {
   view: Frame
   domain: Domain
@@ -109,7 +121,7 @@ type OverviewProps = {
   period: Period; periods: Period[]
   view: Frame; domain: Domain; change: (view: View) => void; onStart: () => void; onEnd: () => void
   visit: (view: View, e: HistoryEvent) => void; windowChange: (view: View) => void; target?: string
-  focus: string; items: HistoryEvent[]; select: (event: HistoryEvent) => void
+  focus: string; items: HistoryEvent[]; select: (event: HistoryEvent, order: string[]) => void
 }
 export function Overview({ period, periods, view, domain: full, change, onStart, onEnd, focus, items, select, target, visit: moveTo, windowChange }: OverviewProps) {
   const { t, lang } = useLocale()
@@ -155,7 +167,7 @@ export function Overview({ period, periods, view, domain: full, change, onStart,
   const visit = (point: typeof prev | undefined) => {
     if (!point) return
     moveTo({ focus: point.at, span: Math.min(view.span, range) }, point.item)
-    select(point.item)
+    select(point.item, points.map(p => keyFor(p.item)))
   }
   const visibleWidth = (p: Period) => Math.max(0, fraction(Math.min(domain.max,-p.end))-fraction(Math.max(domain.min,-p.start))) * 100
   const seek = (e: PointerEvent<HTMLDivElement>) => {

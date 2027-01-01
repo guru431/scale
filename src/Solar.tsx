@@ -3,7 +3,7 @@ import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from '
 import { ArrowLeft, Box, ChevronDown, ChevronRight, CircleDashed, Info, Orbit, Satellite, Sparkles } from 'lucide-react'
 import type { SolarObject } from './data/solar'
 import { photos } from './data/photos'
-import { catalogs, compactDistance, scaleDistance, keyFor, orbitRange } from './catalog'
+import { artwork, catalogs, compactDistance, scaleDistance, keyFor, orbitRange } from './catalog'
 import { useLocale } from './locale'
 import { colorVar, Ruler, Toolbar, type PairMarks } from './Controls'
 import { useNavigation } from './navigation'
@@ -19,6 +19,7 @@ const diameters: Record<string, number> = {
 export const photoGlobe = (body: SolarObject) => !!photos[body.id] && !['ariel', 'miranda', 'deimos', 'phobos'].includes(body.id)
 
 export function Globe({ body }: { body: SolarObject }) {
+  if (body.kind === 'exoplanet') return <img className="globe hubble" src={artwork(body)} draggable={false} loading="lazy" alt="" />
   if (body.deep?.[1]) return <img className="globe hubble" src={'/hubble/' + body.id + '.webp'} draggable={false} loading="lazy" alt="" />
   if (photoGlobe(body))
     return <img className="globe photo-body" src={'/photos/' + body.id + '.webp'} draggable={false} alt="" />
@@ -138,11 +139,11 @@ type SolarProps = {
   width: number; view: Frame; domain: Domain; parent?: string; filtered: boolean; blocked: boolean
   visible: SolarObject[]; change: (v: View) => void; preset: (v: View) => void; reset: () => void
   conditions: string; km: boolean; setKm: (km: boolean) => void; target?: string; spread?: string
-  open: (id: 'filters' | 'scale' | 'system' | 'help' | 'go' | 'list') => void; detail: (b: SolarObject) => void
-  list: (members: SolarObject[], title: string) => void; clear: () => void; exit: () => void; explore: () => void
+  open: (id: 'filters' | 'scale' | 'system' | 'help' | 'go' | 'list') => void; detail: (b: SolarObject, order: string[]) => void
+  list: (members: SolarObject[], title: string) => void; clear: () => void; exit: () => void; explore: () => void; fit: () => void
 }
 
-export function Solar({ pair, width, view: f, domain, change, preset, reset, parent, filtered, blocked, open, visible, detail, list, clear, exit, target, spread, km, setKm, conditions, explore }: SolarProps) {
+export function Solar({ pair, width, view: f, domain, change, preset, reset, parent, filtered, blocked, open, visible, detail, list, clear, exit, target, spread, km, setKm, conditions, explore, fit }: SolarProps) {
   const { t, lang, byId, kinds, solarViews } = useLocale()
   const nav = useNavigation(f, domain, change, blocked)
   const center = byId.get(parent ?? 'sun')!
@@ -190,6 +191,12 @@ export function Solar({ pair, width, view: f, domain, change, preset, reset, par
   const range = rangeBody && orbitRange(rangeBody)
   const regions = visible.filter(b => b.kind === 'region')
   const labels = zoneLabels(regions, f, width, target)
+  const showRegion = (r: SolarObject) => labels.has(r.id) && !(allPlanets && (!strip || height < 215) && r.au < 4)
+  function showBody(body: SolarObject) {
+    const markers = groups.map(g => g.members[0]!)
+    const rows = [...markers, ...regions.filter(showRegion)].sort((a,b) => a.au - b.au)
+    detail(body, rows.map(keyFor))
+  }
   const base = distanceUnit(f, km)
   const divisions = ruler(f, width, 0, base, lang)
   const far = stellar(f)
@@ -231,7 +238,7 @@ export function Solar({ pair, width, view: f, domain, change, preset, reset, par
           onPointerDown={e => { tap.current = e.pointerType === 'touch' && highlight !== b.id ? b.id : undefined }}
           onClick={e => {
             if (e.detail && tap.current === b.id) { setHighlight(b.id); tap.current = undefined }
-            else detail(b)
+            else detail(b, planets.map(keyFor))
           }}><Globe body={b}/><b>{b.title}</b></button>)}</div>}
       <div className="diagram" ref={diagram} aria-label={t.linearScale}>
         {active && <>
@@ -247,7 +254,7 @@ export function Solar({ pair, width, view: f, domain, change, preset, reset, par
           const isBelt = /belt|ring|oort/.test(r.id)
           return <div key={r.id} className={'zone ' + (isBelt ? 'belt' : '')} style={{ left: left * width, width: w }}>
             {isBelt && w > 15 && <div className="dust">{dust.map((s, j) => <i key={j} style={s} />)}</div>}
-            {labels.has(r.id) && !(allPlanets && (!strip || height < 215) && r.au < 4) && <button className="zone-name" style={{ left: labels.get(r.id) }} onClick={() => detail(r)}>{r.title}<ChevronRight /></button>}
+            {showRegion(r) && <button className="zone-name" style={{ left: labels.get(r.id) }} onClick={() => showBody(r)}>{r.title}<ChevronRight /></button>}
           </div>
         })}
         <div className="beam" />
@@ -264,7 +271,7 @@ export function Solar({ pair, width, view: f, domain, change, preset, reset, par
           const label = b.au === 0 ? t.reference : compactDistance(b.au, km, lang)
           const style = { left: x, top: y, width: d, height: d, '--offset': offset + 'px' } as CSSProperties
           return <div key={b.id} className={'marker' + (compact ? ' compact' : '')} style={style}>
-            <button className="planet" title={[b.title, label, photoGlobe(b) || b.deep?.[1] ? t.nasaPhoto : t.diagram].join(' · ')} onClick={() => detail(exact)}>
+            <button className="planet" title={[b.title, label, photoGlobe(b) || b.deep?.[1] ? t.nasaPhoto : t.diagram].join(' · ')} onClick={() => showBody(exact)}>
               <Globe body={b} />
               <span className="body-title"><b>{b.title}</b><small>{label}</small></span>
             </button>
@@ -274,6 +281,7 @@ export function Solar({ pair, width, view: f, domain, change, preset, reset, par
         })}
         {!visible.length && <div className="space-empty">
           <span>{t.emptySpace}</span>
+          {filtered && <button className="text-button" onClick={fit}>{t.fitSelection}</button>}
           {filtered ? <button onClick={clear}>{t.clearFilters}</button> : <button onClick={() => open('scale')}>{t.changeScale}</button>}
         </div>}
       </div>

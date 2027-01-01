@@ -5,7 +5,7 @@ import type { Star, Minor, Deep } from './universe'
 export const probeEpoch = '2026-12-29 00:00'
 
 export type SolarKind = 'star' | 'planet' | 'dwarf' | 'moon' | 'asteroid' | 'comet' | 'region' | 'probe'
-  | 'nebula' | 'starCluster' | 'galaxy' | 'group' | 'cluster' | 'filament' | 'void' | 'cosmos' | 'quasar' | 'blackHole'
+  | 'nebula' | 'starCluster' | 'galaxy' | 'group' | 'cluster' | 'filament' | 'void' | 'cosmos' | 'quasar' | 'blackHole' | 'exoplanet'
 
 export interface SolarObject {
   id: string
@@ -18,6 +18,7 @@ export interface SolarObject {
   parent?: string
   radiusKm?: number
   periodDays?: number
+  hostAxis?: number
   eccentricity?: number
   discoveryYear?: number
   horizons?: number

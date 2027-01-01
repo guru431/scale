@@ -13,10 +13,10 @@ const humans = all.filter(inHumanity)
 describe('Human history', () => {
   it('covers the entire timeline exactly once and preserves the Earth catalogue', () => {
     const view = frame(startHumanity, humanDomain)
-    expect(humans).toHaveLength(50_010)
+    expect(humans).toHaveLength(50_030)
     expect(humans[0]!.id).toBe('apes')
     expect(humans.at(-1)?.title).toBe('Человечество сегодня')
-    expect(all.filter(e => !e.humanOnly)).toHaveLength(23_300)
+    expect(all.filter(e => !e.humanOnly)).toHaveLength(23_405)
     expect(new Set(all.map(keyFor)).size).toBe(all.length)
     expect(new Set(humans.map(humanTopic))).toEqual(new Set(humanTopics))
     const invalid = humans.filter(e => !intersects(e, view.start, view.end) || !e.source.startsWith('https://') ||

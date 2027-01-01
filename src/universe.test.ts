@@ -23,7 +23,7 @@ it('preserves older satellite views and accepts only known 3D scenes', () => {
 
 it('covers the entire hundredfold catalogue with stable bilingual Wikipedia destinations', () => {
   for (const cat of [en,ru]) {
-    expect(cat.byId.size).toBe(60_000)
+    expect(cat.byId.size).toBe(60_010)
     const bad = cat.bodies.filter(b=>{
       const wiki=spaceWiki(b,cat.lang)
       return !wiki.href.startsWith('https://' + cat.lang + '.wikipedia.org/wiki/')

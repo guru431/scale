@@ -93,6 +93,29 @@
 .region-map-surface[data-mode=move] { cursor: grab; }
 .region-map-surface[data-mode=move]:active { cursor: grabbing; }
 .region-map-surface > svg { display: block; pointer-events: none; }
+.rocks-dialog { width: min(96vw, 1060px) }
+.rock-layout { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 20px }
+.rock-map { cursor: auto; touch-action: pan-y pinch-zoom }
+.rock-atlas [data-kind=rock] { --ink: #72e6d3 }
+.rock-atlas [data-kind=mineral] { --ink: #ffcd80 }
+.rock-atlas [data-kind=disputed] { --ink: #ecb3ff }
+.rock-point { position: absolute; transform: translate(-50%,-50%); background: #071b2a; color: var(--ink); width: 25px; height: 25px; border: 2px solid currentColor; border-radius: 50%; font-weight: 650 }
+.rock-point[aria-pressed=true] { color: #05131e; background: var(--ink); border-color: white; z-index: 1; box-shadow: 0 0 0 4px #0e1a23b8 }
+.rock-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-block: 10px; font-size: 12px }
+.rock-legend span { color: var(--ink) }
+.rock-legend span::before { content: '● '; }
+.rock-legend button { font-size: 13px; margin-left: auto }
+.rock-atlas select { width: 100%; color: white; font: inherit; font-size: 14px; padding: 10px; border: 1px solid var(--line); background: #101f2a; border-radius: 10px }
+.rock-description h3 { margin: 10px 0 6px }
+.rock-description strong { color: var(--mint); font-weight: 550; font-size: 14px }
+.rock-description small { display: block; color: #b6c8d6 }
+.rock-description a, .rock-description .text-button { display: inline-flex; min-height: 36px; align-items: center; margin-right: 12px; font-size: 14px }
+.rock-atlas > p { font-size: 13px; margin: 14px 0 0; color: #a7bdc8 }
+@media (max-width: 760px) {
+  .rock-layout { grid-template-columns: minmax(0,1fr); gap: 8px }
+  .rock-atlas .rock-map { aspect-ratio: 1.8 }
+  .rock-atlas .rock-description p { margin-block: 8px; line-height: 1.4 }
+}
 .region-map-label, .region-map-frame, .region-map-point {
   position: absolute;
   transform: translate(-50%, -50%);

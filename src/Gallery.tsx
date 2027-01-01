@@ -6,6 +6,7 @@ import { humanTopic } from './topics'
 import { catalogReady, artwork, keyFor, type Item } from './catalog'
 import { media, EventImage } from './Artwork'
 import { photos } from './data/photos'
+import { illustrations } from './data/illustrations'
 import { modelFor } from './space/scene'
 import { hasDirectArticle } from './data/spaceWiki'
 import { Globe } from './Solar'
@@ -18,6 +19,7 @@ const filters = ['galleryArticle','galleryBoth','galleryReading','gallery3d','ga
 type Filter = typeof filters[number]
 
 function kind(item:Item, flags:number) {
+  if (!('age' in item) && illustrations[item.id]) return 'galleryCommons'
   if ('chapter' in item) return 'galleryArt'
   if ('kind' in item) return item.deep?.[1] ? 'galleryHubble' : photos[item.id] ? 'galleryPhoto' : artwork(item) ? 'galleryArt' : 'galleryDiagram'
   if (item.image) return 'galleryArt'

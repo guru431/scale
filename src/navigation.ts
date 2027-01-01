@@ -16,12 +16,13 @@ type Point = { x: number; y: number }
 const midpoint = (a: Point, b: Point) => (a.x + b.x) / 2
 const separation = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
 
-export function useNavigation(view: Frame, domain: Domain, change: (v: View) => void, blocked: boolean) {
+export function useNavigation(view: Frame, domain: Domain, change: (v: View) => void, blocked: boolean, turnCards?: (delta: number) => void) {
   const element = useRef<HTMLElement>(null)
   const points = useRef(new Map<number, Point>())
   const dragged = useRef(false)
   const origin = useRef(0)
   const vertical=useRef(false)
+  const cardSwipe = useRef<Point | null>(null)
   const latest = useRef({ view, domain, change })
   const pending = useRef(0)
   latest.current = { view: pending.current ? latest.current.view : view, domain, change }
@@ -88,6 +89,8 @@ export function useNavigation(view: Frame, domain: Domain, change: (v: View) => 
   function down(e: ReactPointerEvent<HTMLElement>) {
     if (e.button !== 0 || (e.target as Element).closest('[data-controls]')) return
     const active = points.current
+    cardSwipe.current = !active.size && turnCards && e.pointerType === 'touch' && (e.target as Element).closest('.event-card') ?
+      {x:e.clientX, y:e.clientY} : null
     if (!active.size) {
       dragged.current = false
       vertical.current=false
@@ -119,6 +122,7 @@ export function useNavigation(view: Frame, domain: Domain, change: (v: View) => 
     const width = e.currentTarget.clientWidth
     const now = { x: e.clientX, y: e.clientY }
     active.set(e.pointerId, now)
+    if (cardSwipe.current) return
     if (other) {
       const factor = Math.max(12, separation(other, prev)) / Math.max(12, separation(other, now))
       const next = zoom(f, domain, factor, midpoint(prev, other) / width)
@@ -129,6 +133,12 @@ export function useNavigation(view: Frame, domain: Domain, change: (v: View) => 
   }
 
   function end(e: ReactPointerEvent) {
+    const swipe = cardSwipe.current
+    cardSwipe.current = null
+    if (swipe && !vertical.current && e.type === 'pointerup') {
+      const dx = swipe.x - e.clientX
+      if (Math.abs(dx) > Math.max(50, Math.abs(swipe.y-e.clientY)*1.5)) turnCards?.(Math.sign(dx))
+    }
     points.current.delete(e.pointerId)
     const rest = points.current.values().next().value
     if (rest) {

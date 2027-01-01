@@ -12,6 +12,7 @@ import { refreshNames } from './data/spaceWiki'
 import { microFor, type MicroTopic } from './data/micro'
 import { LY, horizon, unitName } from './scale'
 import { periodsFor } from './data/periods'
+import { illustrations } from './data/illustrations'
 import { words, type Language } from './language'
 import { normalizeDates, AU_KM, number } from './scale'
 
@@ -35,6 +36,16 @@ export const links: Record<string, string[]> = {
   dart: ['dimorphos', 'didymos'], juice: ['jupiter', 'europa', 'ganymede', 'callisto'],
   bennu: ['bennu'], change6: ['moon'], parker: ['sun'], 'blue-ghost': ['moon'],
   artemis2: ['moon'], eclipse: ['moon', 'sun'],
+  Q26692445: ['proxima-b'],
+  'kepler-binary': ['kepler-16b'],
+  Q28822659: ['trappist-1e'],
+  Q242309: ['51-peg-b'],
+  Q16389397: ['kepler-186f'],
+  Q272085: ['hd209458b'],
+  Q22905924: ['k2-18b'],
+  Q81306020: ['tess-d'],
+  Q47304: ['kepler-22b'],
+  Q50668: ['55cnc-e'],
 }
 const readingLinks = [
   ['Q3335','Q208460','bookAuthor','literaryWork'],
@@ -47,7 +58,13 @@ export function readingConnections(id: string) {
     id === a ? [{id:b,label:right}] : id === b ? [{id:a,label:left}] : [])
 }
 
-const microLinks: Record<string, string[]> = { eukaryotes: ['cell', 'nucleus'], dna: ['dna', 'nucleotide'] }
+const microLinks: Record<string, string[]> = {
+  eukaryotes: ['eukaryote', 'cell', 'nucleus'], dna: ['dna', 'nucleotide', 'replication'],
+  luca: ['rna-world', 'protocell', 'bacteria', 'archaea'], 'prebiotic-water': ['water', 'protocell'],
+  'prebiotic-organics': ['amino-acid', 'nucleotide'], 'oxygen-photosynthesis': ['photosynthesis'],
+  methane: ['archaea'], mitochondria: ['endosymbiosis', 'mitochondrion'], plastids: ['chloroplast', 'plant'],
+  microscope: ['plant', 'cell'], transistor: ['electron'],
+}
 
 export const hasSatellites = new Set(originalBodies.map(b => b.parent).filter(Boolean))
 export const solarDomain = { min: 0, max: horizon, minSpan: 1 / AU_KM }
@@ -103,6 +120,7 @@ function createCatalog(lang: Language) {
     cosmos: { title: t.cosmos, color: '#ffac72' },
     quasar: { title: t.quasar, color: '#f0a3ff' },
     blackHole: { title: t.blackHole, color: '#ffc984' },
+    exoplanet: { title: t.exoplanet, color: '#91d9ef' },
   }
   const solarViews = [
     { title: t.rockyPlanets, ...startSolar },
@@ -134,7 +152,7 @@ function createCatalog(lang: Language) {
   function related(item: Item, history: HistoryEvent[]): Item[] {
     if ('chapter' in item) return history.filter(e => microLinks[e.id]?.includes(item.id))
     if ('age' in item) return [
-      ...(links[item.id] ?? []).map(id => byId.get(id)!),
+      ...(links[item.id] ?? []).flatMap(id => byId.get(id) ?? []),
       ...(microLinks[item.id] ?? []).map(id => microById.get(id)!),
     ]
     return history.filter(e => links[e.id]?.includes(item.id))
@@ -241,6 +259,7 @@ export function lightTime(au: number, lang: Language) {
 }
 
 export function artwork(b: SolarObject) {
+  if (b.kind === 'exoplanet') return '/exoplanets/' + b.id + illustrations[b.id]![0]
   if (b.deep?.[1]) return '/hubble/' + b.id + '.webp'
   if (b.id === 'voyager-1') return '/events/voyager.webp'
   if (b.id === 'asteroid-belt') return '/scenes/asteroids.webp'
