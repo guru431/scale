@@ -9,6 +9,10 @@ Dates, place coordinates and article titles · Wikidata contributors · https://
 Local article extracts · Russian and English Wikipedia contributors · https://ru.wikipedia.org/ · https://en.wikipedia.org/
 Abridged, formatting removed. Individual credits and revision links appear in the event cards.
 CC BY-SA 4.0 · https://creativecommons.org/licenses/by-sa/4.0/`)
+notices.push(`World Scale — Depth
+Global relief, SRTM15+ V2.7 (Tozer et al., 2019, https://doi.org/10.1029/2019EA000658).
+GMT 15 arc minute filtered pixel grid, rounded to integer metres for this atlas.
+https://www.generic-mapping-tools.org/remote-datasets/earth-relief.html`)
 notices.push(`World Scale — Earth reconstructions
 Cao, Collins, Pisarevsky, Flament, Li, Hasterok and Müller (2024). https://doi.org/10.5281/zenodo.13628813
 Reconstructed with pyGPlates at 10 Myr steps, simplified, quantised and projected for this atlas.

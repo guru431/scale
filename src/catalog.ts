@@ -10,21 +10,23 @@ import { additionalBodies } from './data/universe'
 import { discardUnpublished, fetchIndexes, ready, type Scope } from './data/indexes'
 import { refreshNames } from './data/spaceWiki'
 import { microFor, type MicroTopic } from './data/micro'
+import { depthPoints, type DepthPoint } from './data/depth'
 import { LY, horizon, unitName } from './scale'
 import { periodsFor } from './data/periods'
 import { illustrations } from './data/illustrations'
 import { words, type Language } from './language'
 import { normalizeDates, AU_KM, number } from './scale'
 
-export type Item = HistoryEvent | SolarObject | MicroTopic
-export const keyFor = (item: Item) => ('kind' in item ? 'solar/' : 'chapter' in item ? 'micro/' : 'history/') + item.id
-export function itemByKey(key: string, history: Map<string,HistoryEvent>, space: Map<string,SolarObject>, micro: Map<string,MicroTopic>) {
+export type Item = HistoryEvent | SolarObject | MicroTopic | DepthPoint
+export const keyFor = (item: Item) => ('height' in item ? 'depth/' : 'kind' in item ? 'solar/' : 'chapter' in item ? 'micro/' : 'history/') + item.id
+export function itemByKey(key: string, history: Map<string,HistoryEvent>, space: Map<string,SolarObject>, micro: Map<string,MicroTopic>, depth?: Map<string,DepthPoint>) {
+  if (key.startsWith('depth/')) return depth?.get(key.slice(6))
   if (key.startsWith('solar/')) return space.get(key.slice(6))
   if (key.startsWith('history/')) return history.get(key.slice(8))
   if (key.startsWith('micro/')) return micro.get(key.slice(6))
 }
 export type Timeline = 'history' | 'humanity'
-export type Section = Timeline | 'distances' | 'micro'
+export type Section = Timeline | 'distances' | 'micro' | 'depth'
 
 // Each pair can be followed in both directions. IDs are local to a section.
 export const links: Record<string, string[]> = {
@@ -85,6 +87,8 @@ function createCatalog(lang: Language) {
   const main = bodies.filter(b => !b.parent).sort((a,b) => a.au - b.au)
   const byId = new Map(bodies.map(b => [b.id, b]))
   const micro = microFor(lang)
+  const depths = depthPoints(lang)
+  const depthById = new Map(depths.map(entry => [entry.id, entry]))
   const microById = new Map(micro.map(entry => [entry.id, entry]))
   const allEvents = [...entries, ...humanMilestones(lang), ...(ready('humanity') ? additionalEvents(lang, true) : [])]
   const eventById = new Map(allEvents.map(e => [e.id, e]))
@@ -150,15 +154,17 @@ function createCatalog(lang: Language) {
   }
 
   function related(item: Item, history: HistoryEvent[]): Item[] {
+    if ('height' in item) return history.filter(e => e.id === item.event)
     if ('chapter' in item) return history.filter(e => microLinks[e.id]?.includes(item.id))
     if ('age' in item) return [
       ...(links[item.id] ?? []).flatMap(id => byId.get(id) ?? []),
       ...(microLinks[item.id] ?? []).map(id => microById.get(id)!),
+      ...depths.filter(d => d.event === item.id),
     ]
     return history.filter(e => links[e.id]?.includes(item.id))
   }
 
-  return { lang, t, categories, humanFilters, kinds, solarViews, periods: periodsFor(lang), chronology, eventById, bodies, byId, micro, microById, satellites, system, related }
+  return { lang, t, categories, humanFilters, kinds, solarViews, periods: periodsFor(lang), chronology, eventById, bodies, byId, micro, microById, depths, depthById, satellites, system, related }
 }
 
 function edition() {
@@ -176,7 +182,7 @@ export function subscribeCatalog(fn: () => void) {
 }
 export const getCatalogs = () => catalogs
 
-const published = new Set<Scope>(['micro'])
+const published = new Set<Scope>(['micro','depth'])
 export function catalogReady(scope: Scope) {
   return published.has(scope)
 }

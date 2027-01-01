@@ -1,7 +1,7 @@
 {
   "name": "World Scale",
   "short_name": "World Scale",
-  "description": "Explore the history of Earth and humanity, the inner workings of a cell and space from the Sun to the observable horizon.",
+  "description": "Explore Earth and human history, the evolution of life, technology, cells, Earth’s interior and space.",
   "lang": "en",
   "id": "/",
   "start_url": "/?launch=en",
@@ -43,6 +43,10 @@
     {
       "name": "Space",
       "url": "/?launch=en#distances"
+    },
+    {
+      "name": "Depth",
+      "url": "/?launch=en#depth"
     }
   ]
 }

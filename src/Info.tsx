@@ -23,6 +23,8 @@ import { SpaceFacts } from './SpaceFacts'
 import { LY } from './scale'
 import { Result, topicLabel } from './Results'
 import { PoleTrack } from './PoleTrack'
+import { elevation } from './data/depth'
+import { life, techById } from './data/trees'
 
 function Comparison({ a, b, both }: { a: Item; b: Item; both: () => void }) {
   const { t, lang, byId } = useLocale()
@@ -30,7 +32,9 @@ function Comparison({ a, b, both }: { a: Item; b: Item; both: () => void }) {
   let numbers:number[]=[]
   let text = t.incomparable
   let compatible = false
-  if ('age' in a && 'age' in b) {
+  if ('height' in a && 'height' in b) {
+    text = t.depthDelta + ' · ' + elevation(Math.abs(a.height-b.height),lang).replace('+','') + '. ' + t.depthReference
+  } else if ('age' in a && 'age' in b) {
     numbers=[a.age,a.endAge??a.age,b.age,b.endAge??b.age]
     compatible = (!a.humanOnly && !b.humanOnly) || (inHumanity(a) && inHumanity(b))
     const gap = Math.max(a.endAge ?? a.age, b.endAge ?? b.age) - Math.min(a.age, b.age)
@@ -72,7 +76,7 @@ function Comparison({ a, b, both }: { a: Item; b: Item; both: () => void }) {
   const transform=(n:number)=>log ? Math.log1p((n-min)/factor) : n-min
   const scale=(n:number)=>transform(n)/(transform(Math.max(...numbers))||1)
   return <section className="comparison">
-    {[a, b].map(item => <p key={keyFor(item)}>{item.title} · {'chapter' in item ? item.fact : 'age' in item ? eventTime(item, lang) :
+    {[a, b].map(item => <p key={keyFor(item)}>{item.title} · {'height' in item ? elevation(item.height,lang) : 'chapter' in item ? item.fact : 'age' in item ? eventTime(item, lang) :
       [byId.get(item.parent ?? 'sun')!.title, t[measure(item)], orbit(item, lang)].join(' · ')}</p>)}
     <strong>{text}</strong>
     {'age' in a && 'age' in b && a.lat!=null && b.lat!=null && <p>{t.directArc} ≈ {number(greatCircle(a.lat,a.lon!,b.lat,b.lon!),1,lang)} {t.km}</p>}
@@ -105,8 +109,10 @@ export function Info({ study, explore, both, openRelated, item: it, connections,
   }
   const event = 'age' in it
   const micro = 'chapter' in it
+  const depth = 'height' in it
   const space = 'kind' in it
-  const theme = micro ? { title: t.micro + ' · ' + t[it.chapter], color: chapters[it.chapter] } : event ? categories[it.category] : kinds[it.kind]
+  const theme = depth ? {title:t.depth+' · '+t[it.realm],color:'#69e0db'} :
+    micro ? { title: t.micro + ' · ' + t[it.chapter], color: chapters[it.chapter] } : event ? categories[it.category] : kinds[it.kind]
   const parent = space && it.parent ? byId.get(it.parent) : undefined
   const photo = space ? photos[it.id] : undefined
   const wiki = space && catalogReady('distances') ? spaceWiki(it, lang) : undefined
@@ -136,7 +142,8 @@ export function Info({ study, explore, both, openRelated, item: it, connections,
       <div className="section-name">◆ {theme.title}{event && ' · ' + topicLabel(it,t)}</div>
       <h2>{it.title}</h2>
       {!online && <small>{t.localReading}</small>}
-      <div className="detail-time">{micro ? it.fact : event ? (it.action && it.action !== 'datedEvent' ? t[it.action] + ' · ' : '') + eventTime(it, lang) : (parent ? parent.title + ' · ' : '') + orbit(it, lang)}</div>
+      <div className="detail-time">{depth ? elevation(it.height,lang) : micro ? it.fact : event ? (it.action && it.action !== 'datedEvent' ? t[it.action] + ' · ' : '') + eventTime(it, lang) : (parent ? parent.title + ' · ' : '') + orbit(it, lang)}</div>
+      {depth && <small>{it.realm==='belowGround' || it.id==='burj' ? t.depthReference : t.seaLevel}</small>}
       {event ? <small>{datePrecision(it,t)}</small> :
         space && <small>{it.kind === 'exoplanet' ? t.stellarDistance : t[measure(it)]}</small>}
       {event && boundary && <p>{t.boundary} · {boundary.short} / {periodFor(it.age, lang).short}</p>}
@@ -145,6 +152,8 @@ export function Info({ study, explore, both, openRelated, item: it, connections,
       {event && it.topic === 'magneticPoles' && it.year && <PoleTrack year={it.year} />}
       {first && keyFor(first) !== keyFor(it) && <Comparison a={first} b={it} both={()=>both(first,it)} />}
       <div className="quick study-launch">
+        {event && life.some(n=>n.event===it.id) && <button onClick={()=>study('lifeTree')}>{t.lifeTree}</button>}
+        {event && techById.has(it.id) && <button onClick={()=>study('techTree')}>{t.techTree}</button>}
         {year && year>=reignStart && year<=reignEnd && <button onClick={()=>study('parallel')}>{t.parallel} · {year}</button>}
         {event && it.date && it.date>='0001' && it.date<'3001' && <button onClick={()=>explore({level:'planets',date:it.date})}>{t.orbitDate} · 3D</button>}
         {space && !!it.redshift && <button onClick={()=>study('lightSphere')}>ΛCDM · {t.lightSphere}</button>}
@@ -210,7 +219,7 @@ export function Info({ study, explore, both, openRelated, item: it, connections,
         {scene && <button className="text-button" onClick={() => explore(scene)}>{t.modelView}</button>}
         {space && hasSatellites.has(it.id) && <button className="text-button" onClick={() => system(it.id)}><Orbit />{t.openSystem}</button>}
         {event && it.endAge !== undefined && <button className="text-button" onClick={() => locate(it, true)}>{t.wholeInterval}</button>}
-        <button className="primary" onClick={() => locate(it)}>{micro ? t.inMicro : event ? t.onTimeline : t.onScale} <ArrowRight /></button>
+        <button className="primary" onClick={() => locate(it)}>{depth ? t.depthGlobe : micro ? t.inMicro : event ? t.onTimeline : t.onScale} <ArrowRight /></button>
       </div>
       <div className="panel-actions">
         <button className="text-button" onClick={compare}>{pair ? t.compareAgain : t.compare}</button>
@@ -221,8 +230,11 @@ export function Info({ study, explore, both, openRelated, item: it, connections,
       {event && readingConnections(it.id).map(({id,label}) => <button key={id} className="row" onClick={() => openRelated(id)}>
         {t[label]} · {eventById.get(id)?.title}</button>)}
       {connections.length > 0 && <>
-        <h3>{'chapter' in connections[0]! ? t.micro : event ? t.inSpace : t.inHistory}</h3>
-        {connections.map(item => <Result key={item.id} item={item} select={locate} />)}
+        {connections.map((entry,i) => <div key={keyFor(entry)}>
+          {(!i || keyFor(entry).split('/')[0]!==keyFor(connections[i-1]!).split('/')[0]) &&
+            <h3>{'height' in entry ? t.depth : 'chapter' in entry ? t.micro : 'kind' in entry ? t.inSpace : t.inHistory}</h3>}
+          <Result item={entry} select={locate} />
+        </div>)}
       </>}
     </div>
     </div>

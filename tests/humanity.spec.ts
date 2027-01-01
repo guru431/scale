@@ -10,7 +10,7 @@ test.beforeEach(async ({ page }) => {
 
 test('Earth and Humanity keep independent periods, filters, map and search targets', async ({page}) => {
   await page.goto('/?lang=ru')
-  await expect(page.locator('.sections button')).toHaveText(['Земля', 'Человек', 'Клетка', 'Космос'])
+  await expect(page.locator('.sections button')).toHaveText(['Земля', 'Человек', 'Клетка', 'Космос', 'Глубина'])
   await tab(page, 'Человек').click()
   await expect(page).toHaveURL(/#humanity$/)
   await expect(page.locator('.hero h1')).toHaveText('Ранние человекообразные')
@@ -29,7 +29,7 @@ test('Earth and Humanity keep independent periods, filters, map and search targe
   await expect(page.locator('h1')).toHaveText('Юрский период')
   await expect(page.locator('.chips')).toHaveCount(0)
   await button(page, 'English').click()
-  await expect(page.locator('.sections button')).toHaveText(['Earth', 'Humanity', 'Cell', 'Space'])
+  await expect(page.locator('.sections button')).toHaveText(['Earth', 'Humanity', 'Cell', 'Space', 'Depth'])
   await tab(page, 'Humanity').click()
   await expect(page.locator('.chips')).toContainText('Battles and sieges')
   await expect(page.locator('.map')).toContainText('Europe')

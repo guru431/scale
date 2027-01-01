@@ -12,13 +12,14 @@ import type { Library } from './library'
 import { ResultTools } from './ResultTools'
 import { Gallery } from './lazy'
 import { cellByKey, queryDate, simplify, tableHits, type Table, type Hit, type Band } from './search'
-import { EventImage, ThumbnailLabel } from './Artwork'
+import { DepthArt, EventImage, ThumbnailLabel } from './Artwork'
+import { elevation } from './data/depth'
 import { spaceWiki } from './data/spaceWiki'
 import { yearView } from './scale'
 
 export function Thumb({ item }: { item: Item }) {
   return <span className="thumb body-thumb">
-    {'chapter' in item ? <img src={item.image} loading="lazy" alt="" /> : 'kind' in item ? <Globe body={item} /> : <EventImage event={item} />}
+    {'height' in item ? <DepthArt point={item}/> : 'chapter' in item ? <img src={item.image} loading="lazy" alt="" /> : 'kind' in item ? <Globe body={item} /> : <EventImage event={item} />}
     <ThumbnailLabel item={item}/>
   </span>
 }
@@ -44,7 +45,8 @@ export function Result({ item, select, context, extra, query='' }: {
   item: Item; select: (item: Item) => void; context?: Context; extra?: string
 }) {
   const { lang, t, kinds, byId } = useLocale()
-  const caption = 'chapter' in item ? [t.micro, t[item.chapter], item.fact].join(' · ') :
+  const caption = 'height' in item ? [t.depth, t[item.realm], elevation(item.height,lang)].join(' · ') :
+    'chapter' in item ? [t.micro, t[item.chapter], item.fact].join(' · ') :
     'age' in item ? [eventTime(item, lang), item.action && item.action !== 'datedEvent' && t[item.action], topicLabel(item,t)].filter(Boolean).join(' · ') :
     context?.parent === item.id ? distance(0, context.km, lang) + ' · ' + t.reference :
       [item.parent ? byId.get(item.parent)?.title : kinds[item.kind].title, orbit(item, lang, context?.km),
@@ -98,7 +100,7 @@ export function useEventOrder(items: HistoryEvent[], today: number, clock?: Fram
 }
 
 function comparisonHint(item: Item) {
-  return 'kind' in item ? 'compareSpace' : 'age' in item ? 'compareDates' : 'compareCell'
+  return 'height' in item ? 'compareDepth' : 'kind' in item ? 'compareSpace' : 'age' in item ? 'compareDates' : 'compareCell'
 }
 
 export function Results({ loading, library, items, select, title, mode, jump, context, system, current, shown, children, tour, filter, returning, humanity, today, clock, openTable, openSystem, wholeList, goDate, first }: {
@@ -137,7 +139,7 @@ export function Results({ loading, library, items, select, title, mode, jump, co
   const byDesignation = mode === 'search' && (scope === 'everywhere' || scope === 'distances') &&
     /^(?:(?:hip|hd|hr|ngc|ic)\s*\d|s\/\d{4}\s|\(\d+\))/i.test(value.trim())
   const source = useMemo(() => byDesignation ? bodies : scope === 'window' ? current : scope === 'inSystem' ? system! :
-    scope === 'everywhere' ? clock ? ordered : items : items.filter(item => 'chapter' in item ? scope === 'micro' : 'age' in item ?
+    scope === 'everywhere' ? clock ? ordered : items : items.filter(item => 'height' in item ? scope === 'depth' : 'chapter' in item ? scope === 'micro' : 'age' in item ?
       scope === 'history' ? !item.humanOnly : scope === 'humanity' && inHumanity(item) : scope === 'distances'),
   [scope, items, current, system, ordered, !!clock, byDesignation, bodies])
   const term=useDeferredValue(value)
@@ -196,7 +198,7 @@ export function Results({ loading, library, items, select, title, mode, jump, co
   useEffect(()=>{
     if (!busy && queued.current===value) { queued.current=undefined; submit() }
   },[busy,value,found])
-  const groups = useMemo(() => new Set<string>(mode === 'list' ? source.map(i => 'chapter' in i ? i.chapter : 'age' in i ? humanity ? humanTopic(i) : i.category : i.kind) : []), [source, mode, humanity])
+  const groups = useMemo(() => new Set<string>(mode === 'list' ? source.map(i => 'height' in i ? i.realm : 'chapter' in i ? i.chapter : 'age' in i ? humanity ? humanTopic(i) : i.category : i.kind) : []), [source, mode, humanity])
   const themes = Object.entries(humanity ? humanFilters : {...kinds, ...categories}).filter(([key]) => groups.has(key))
   return <div className="pad catalog">
     <h2>{title}</h2>
@@ -213,7 +215,7 @@ export function Results({ loading, library, items, select, title, mode, jump, co
         }} />
     </label>}
     {(mode === 'search' || system) && <div className="quick" role="group" aria-label={t.scope}>
-      {(system ? ['window', 'inSystem'] as const : ['everywhere', 'history', 'humanity', 'micro', 'distances', 'window'] as const).map(s =>
+      {(system ? ['window', 'inSystem'] as const : ['everywhere', 'history', 'humanity', 'micro', 'distances', 'depth', 'window'] as const).map(s =>
         <button key={s} aria-pressed={scope === s || !!system && scope === 'everywhere' && s === 'window'}
           onClick={() => setScope(s)}>{t[s]}{system && ' · ' + (s === 'window' ? current : system).length}</button>)}
     </div>}
@@ -233,12 +235,12 @@ export function Results({ loading, library, items, select, title, mode, jump, co
       <button className="text-button" onClick={() => goDate(Date.parse(queryDay),scope === 'humanity' || scope === 'everywhere' && humanity ? 'humanity':'history')}>
         {t.toDate} · {queryDay} · {t.possibleDates} {found.filter(x=>x.rank===3).length}</button>}
     {mode === 'search' && <small role="status">{busy ? t.loadingCatalog : t.total} · {found.length}{!busy && !found.length && ' · ' + t.noResults}</small>}
-    {mode === 'list' && <details className="legend">
+    {mode === 'list' && (items[0] && 'height' in items[0] ? <small>{t.total} · {found.length}</small> : <details className="legend">
       <summary>{shown != null && !value && ordered.length===items.length && scope !== 'inSystem' ? t.showing + ' ' + shown + ' ' + t.of : t.total} {found.length}</summary>
       <p>{t.legend}</p>
       <div className="quick">{themes.map(([k, theme]) => <button key={k} style={{color: theme.color}} onClick={() => filter(k)}>{t.only} · {theme.title}</button>)}
         <button onClick={() => filter()}>{t.clearFilters}</button></div>
-    </details>}
+    </details>)}
     {!first && !multi && (gallery || found.some(h=>h.item)) &&
       <button className="gallery-toggle" aria-pressed={gallery} onClick={()=>{showGallery(!gallery);rows.current!.scrollTop=0}}>
         {gallery ? t.showRows : t.gallery}</button>}

@@ -1,4 +1,4 @@
-import { catalogs, loadCatalog, type Item } from './catalog'
+import { catalogs, itemByKey, loadCatalog, type Item } from './catalog'
 import { catalogueCsv } from './csv'
 import { search, type Hit } from './search'
 import type { Job } from './searchClient'
@@ -16,9 +16,8 @@ self.onmessage = async ({data}:{data:Job & {id:number}})=>{
   }
   try {
     await (pending ??= loadCatalog('all').catch(e=>{pending=undefined;throw e}))
-    const {eventById,byId,microById}=catalogs[lang]
-    const resolve=(key:string)=>key.startsWith('history/') ? eventById.get(key.slice(8)) :
-      key.startsWith('solar/') ? byId.get(key.slice(6)) : microById.get(key.slice(6))
+    const {eventById,byId,microById,depthById}=catalogs[lang]
+    const resolve=(key:string)=>itemByKey(key,eventById,byId,microById,depthById)
     if (data.kind==='csv') {
       const rows=data.keys.map(key=>({key,item:resolve(key)} as Hit))
       const csv=catalogueCsv(rows,lang,today,data.context,data.notes)

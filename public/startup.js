@@ -9,7 +9,7 @@ document.documentElement.lang = language
 document.title = english ? 'World Scale' : 'Шкала мира'
 document.querySelector('meta[name=apple-mobile-web-app-title]').content = document.title
 if (english) {
-  document.querySelector('meta[name=description]').content = "Explore the history of Earth and humanity, the inner workings of a cell and space from the Sun to the observable horizon."
+  document.querySelector('meta[name=description]').content = "Explore Earth and human history, the evolution of life, technology, cells, Earth’s interior and space."
   document.querySelector('link[rel=manifest]').href = '/manifest.en.webmanifest'
 }
 startup.querySelector('button').addEventListener('click', () => location.reload())

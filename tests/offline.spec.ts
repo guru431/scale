@@ -46,7 +46,18 @@ test('localized installed start and shortcuts', async ({ context, page }) => {
   for (const url of [manifest.start_url, ...manifest.shortcuts.map((s: {url: string}) => s.url), '/index.html?lang=en#distances']) {
     await page.goto(url)
     await expect(page.locator('h1')).toHaveText(url.endsWith('#micro') ? 'Animal cell' : url.endsWith('#distances') ? 'Solar System' :
-      url.endsWith('#humanity') ? 'Early apes' : 'Jurassic Period')
+      url.endsWith('#humanity') ? 'Early apes' : url.endsWith('#depth') ? 'Earth in cross section' : 'Jurassic Period')
+    if (url.endsWith('#depth')) {
+      await page.reload()
+      await expect(page.locator('.earth-ball canvas')).toBeVisible()
+      await expect(page.locator('.depth-report h3')).toHaveText('Challenger Deep')
+    }
+    if (url.endsWith('#history') || url.endsWith('#humanity')) {
+      await page.locator('.tree-launch').click()
+      await expect(page.locator('.tree-study h2')).toHaveText(url.endsWith('#history') ? 'Tree of life' : 'Technology')
+      await page.keyboard.press('Escape')
+      await expect(page.locator('.study-dialog')).toHaveCount(0)
+    }
     if (url.endsWith('#micro')) {
       await page.goto('/?launch=en#micro/higgs')
       await page.reload()

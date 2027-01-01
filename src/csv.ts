@@ -1,5 +1,6 @@
 import { catalogs, measure, orbit } from './catalog'
 import { lengths } from './data/micro'
+import { elevation } from './data/depth'
 import { datePrecision, isPresent, AU_KM, LY, eventTime, unitName } from './scale'
 import type { Language } from './language'
 import type { Hit } from './search'
@@ -32,6 +33,9 @@ export function catalogueCsv(rows: Hit[], lang: Language, today: number, context
       const value = (au:number) => Number((au/base).toPrecision(14))
       values.push(orbit(item,lang,km),value(item.au),item.toAu == null ? '' : value(item.toAu),unitName(base,lang),
         origin ? t.reference : t[measure(item)],origin ? item.title : byId.get(item.parent ?? 'sun')?.title)
+    } else if ('height' in item) {
+      values.push(elevation(item.height,lang),item.height,'',lang==='ru'?'м':'m',t[item.realm],
+        item.realm==='aboveGround' && item.id==='burj' || item.realm==='belowGround' ? t.depthReference : t.seaLevel)
     } else {
       const length = lengths[item.id]
       values.push(item.fact,length?.[1],length?.[2],length ? t.nanometre : '',length ? t[length[0]] : t[item.chapter],'')

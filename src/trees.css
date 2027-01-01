@@ -1,0 +1,65 @@
+.tree-study .quick { align-items:center; gap:6px; margin:10px 0 }
+.tree-study h3 { margin:8px 0; line-height:1.24 }
+.tree-study p { color:#bfced9; line-height:1.5 }
+.tree-study small { color:#b3c5d2; font-size:12px; line-height:1.4 }
+.tree-study a { font-size:13px }
+.tree-choices,.tree-layout,.animal-pair { display:grid; gap:14px; grid-template-columns:repeat(2,minmax(0,1fr)) }
+.tree-choices label { display:flex; align-items:center; gap:6px; font-weight:600; color:var(--mint) }
+.tree-choices label+label { color:#ffc27e }
+.tree-choices select { width:100%; min-width:0; padding:9px; font:inherit; font-size:14px; border-radius:9px; background:#0b141d; color:inherit; border:1px solid #516676 }
+.tree-common,.tree-time { display:flex; align-items:center; gap:10px; margin:10px 0; flex-wrap:wrap }
+.tree-common { background:#17363d; color:#91f5de; padding:8px 12px; border-radius:10px }
+.tree-common button { text-align:left; min-height:30px }
+.tree-common button:last-child { margin-left:auto; color:white }
+.tree-time input[type=range] { width:auto; min-width:100px; flex:1; accent-color:var(--mint); margin:0 }
+.tree-time button,.tree-date { color:var(--mint); padding-block:6px }
+.tree-study .crises { font-size:13px; color:#ffb1a2 }
+.crisis { display:flex; gap:10px; flex-wrap:wrap; background:#402527; color:#ffb1a2; padding:12px; border-radius:10px; font-size:13px }
+.tree-layout { grid-template-columns:minmax(0,1.3fr) minmax(0,1fr); align-items:start }
+.tree-study .tree-crumbs { max-height:105px; overflow:auto }
+.tree-study .tree-crumbs button { padding:5px 8px; font-size:12px }
+.cladogram { background:linear-gradient(120deg,#0d2634,#08131c); padding:7px; max-height:min(360px,44dvh); overflow:auto; border-radius:14px; margin-bottom:8px }
+.cladogram>div { position:relative; margin-right:142px }
+.cladogram svg { position:absolute; width:100%; height:100%; fill:none }
+.cladogram path { vector-effect:non-scaling-stroke }
+.cladogram button { position:absolute; transform:translateY(-50%); height:34px; font-size:12px; gap:4px }
+.cladogram .tree-knot { transform:translate(-50%,-50%); width:21px }
+.tree-knot i { width:9px; height:9px; background:currentColor; border-radius:50%; box-shadow:0 0 0 2px #0e2331 }
+.tree-knot:hover i,.tree-knot[aria-pressed=true] i { box-shadow:0 0 0 3px var(--mint) }
+.tree-leaf { width:138px; justify-content:start; text-align:left; border-radius:7px; padding:2px 6px; color:#b0d1df }
+.tree-leaf[aria-pressed=true],.tree-leaf:hover { background:#284754 }
+.tree-card,.tech-focus { background:linear-gradient(145deg,#193442,#14242d); border:1px solid #91c8db40; border-radius:16px; padding:17px }
+.tree-card .row,.tech-focus .row { font-size:14px; min-height:44px }
+.animal-pair { align-items:center; border-block:1px solid #91c8db40; padding:12px 0; margin-top:14px }
+.animal-pair svg { width:100%; background:#081520; border-radius:12px }
+.animal-pair b { font-size:14px }
+.animal-pair small { display:block; margin-bottom:10px }
+.size-bar { height:8px; margin:7px 0; border-radius:10px }
+.tech-strip { display:grid; grid-template-columns:repeat(auto-fit,minmax(145px,1fr)); gap:6px; margin:16px 0 }
+.tech-node { flex-direction:column; gap:4px; background:#0a151d; border:1px solid #a1cde333; border-radius:10px; padding:10px; min-height:62px; width:100% }
+.tech-node[aria-pressed=true],.tech-node:hover { color:var(--mint); border-color:var(--mint); background:#10313b }
+.tech-flow { display:grid; grid-template-columns:1fr 1.4fr 1fr; gap:24px; align-items:center; margin:20px 0 }
+.tech-flow>div:not(.tech-focus) { text-align:center }
+.tech-flow .tech-node { margin:4px 0 }
+.tech-flow h3 { font-size:15px }
+.tech-flow .tech-focus h3 { font-size:21px; color:var(--mint) }
+.tech-focus { position:relative }
+.tech-focus::before,.tech-focus::after { position:absolute; top:48%; left:-22px; color:var(--mint); content:'→' }
+.tech-focus::after { left:auto; right:-22px }
+@media(max-width:680px) {
+  .tree-study .tree-samples { flex-wrap:nowrap; overflow-x:auto; padding-bottom:6px }
+  .tree-samples button { white-space:nowrap; flex-shrink:0 }
+  .tree-layout,.animal-pair,.tech-flow { grid-template-columns:minmax(0,1fr) }
+  .tree-choices { gap:6px }
+  .tree-choices select { padding:7px; font-size:13px }
+  .tree-layout { gap:8px }
+  .tree-study .quick button { font-size:12px }
+  .tree-common { gap:4px }
+  .tree-common svg { display:none }
+  .tree-time input[type=range] { order:3; flex-basis:100% }
+  .tech-strip { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .tech-flow .tech-node { max-width:48%; margin:3px; vertical-align:middle }
+  .tech-focus { grid-row:1 }
+  .tech-focus::before,.tech-focus::after { display:none }
+  .tech-flow { gap:8px }
+}

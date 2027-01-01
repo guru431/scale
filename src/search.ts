@@ -118,8 +118,9 @@ function index(item: Item, lang: Language) {
   const other = catalogs[lang === 'ru' ? 'en' : 'ru']
   const e = 'age' in item
   const micro = 'chapter' in item
-  const alias = (micro ? other.microById : e ? other.eventById : other.byId).get(item.id)!.title
-  const values = micro ? [t[item.chapter], item.fact, ...item.wiki] :
+  const depth = 'height' in item
+  const alias = (depth ? other.depthById : micro ? other.microById : e ? other.eventById : other.byId).get(item.id)!.title
+  const values = depth ? [t.depth,t[item.realm],String(item.height),item.id==='station' && 'МКС ISS',item.id==='challenger' && 'Марианская впадина Mariana Trench'] : micro ? [t[item.chapter], item.fact, ...item.wiki] :
     e ? [item.location !== item.title && item.location, item.date, item.endDate, item.year, item.endYear,
     item.month && item.year + '-' + String(item.month).padStart(2, '0'), categories[item.category].title,
     item.action === 'birth' && item.wiki[0].split(', ').reverse().join(' '),

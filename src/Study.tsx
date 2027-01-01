@@ -14,6 +14,8 @@ import type { SolarObject } from './data/solar'
 export function Hub({launch,start}:{launch:(key:Study|'map'|'gallery')=>void;start:(lesson:Lesson)=>void}) {
   const {lang,t}=useLocale()
   const tools=[
+    ['lifeTree','history','Кит, бегемот и акула','Whale, hippo and shark'],
+    ['techTree','humanity','От счётов до искусственного интеллекта','From the abacus to AI'],
     ['map','humanity','1812 · Время на карте','1812 · Time on the map'],
     ['parallel','humanity','Полтава, 1709','Poltava, 1709'],
     ['gallery','distances','Галактики «Хаббла»','Hubble galaxies'],

@@ -1,0 +1,81 @@
+main.depth {
+  cursor:default; touch-action:pan-y; display:grid; overflow:visible; align-items:center;
+  grid-template-columns:minmax(235px, .75fr) minmax(0, 1.65fr) minmax(300px,1fr);
+  grid-template-rows:auto 1fr; gap:0 1.5vw; padding:0 var(--edge) 18px;
+  background:radial-gradient(ellipse at 42% 42%,#0e3448,transparent 58%),linear-gradient(165deg,#070e19,#081823 56%,#120f13);
+}
+.depth-heading { grid-column:1/-1; display:flex; align-items:center; gap:12px; justify-content:space-between; padding:18px 0; border-bottom:1px solid #ffffff24 }
+.depth h1 { font-size:clamp(20px,2vw,32px); line-height:1.15; margin:0; letter-spacing:-.03em }
+.depth .quick { display:flex; gap:6px; flex-wrap:wrap; margin:0 }
+.depth .quick button,.depth-list { color:#bcd2df; font-size:13px; border:1px solid #abcfff36; background:#0d213099; padding:8px 12px; border-radius:20px; min-height:36px }
+.depth .quick button:hover,.depth-list:hover { background:#234051 }
+.depth .quick button[aria-pressed=true] { border-color:#64e5cd77; background:#63e5d21c; color:var(--mint) }
+.depth-rail { display:flex; gap:10px; height:clamp(480px,calc(100dvh - var(--nav) - 120px),800px); position:relative; touch-action:none }
+.depth-rail input { writing-mode:vertical-lr; direction:rtl; accent-color:var(--mint); width:17px; margin:36px 0 62px; cursor:ns-resize }
+.depth-tape { flex:1; position:relative; overflow:hidden; mask-image:linear-gradient(transparent,black 13%,black 78%,transparent 93%); cursor:grab }
+.depth-tape::before { content:''; position:absolute; left:3px; width:1px; top:0; bottom:0; background:#73a3c6a1 }
+.depth-tape button { position:absolute; width:100%; height:63px; transform:translateY(-50%); flex-direction:column; align-items:start; gap:3px; font-size:13px; text-align:left; color:#b7c9d4; padding-left:22px; border-radius:6px }
+.depth-tape button::before { content:''; position:absolute; left:0; height:7px; width:7px; background:#7398aa; border-radius:50% }
+.depth-tape b { font-size:15px; color:#fff; font-variant-numeric:tabular-nums }
+.depth-tape button:hover { background:#ffffff0b }
+.depth-tape [aria-pressed=true] { background:linear-gradient(90deg,#61e6cc26,transparent); color:var(--mint) }
+.depth-tape [aria-pressed=true]::before { background:var(--mint); box-shadow:0 0 12px var(--mint) }
+.depth-tape [aria-pressed=true] b { color:var(--mint) }
+.depth-pair { display:flex; gap:8px; position:absolute; bottom:4px; left:40px }
+.depth-pair .icon { border:1px solid #ffffff3d; background:#0b1c28 }
+.earth-stage { min-width:0; text-align:center; display:grid; justify-items:center; gap:10px }
+.earth-ball { width:min(100%,68dvh); position:relative; aspect-ratio:1 }
+.earth-ball canvas,.earth-ball>svg { position:absolute; width:83.3333%; height:83.3333%; left:8.3333%; top:8.3333%; border-radius:50% }
+.earth-ball canvas { cursor:crosshair; touch-action:none; box-shadow:0 0 6px #93f4ff,0 0 28px #42c8e766,0 0 75px #128ae544 }
+.earth-ball>svg { pointer-events:none; inset:0; width:100%; height:100% }
+.earth-stage .quick { justify-content:center }
+.depth small,.depth summary,.depth dt { font-size:13px; color:#abc0d0 }
+.depth-report { min-width:0; padding-block:20px }
+.level-context { display:flex; align-items:center; gap:6px; color:var(--mint); font-size:13px }
+.depth .depth-height { font-size:clamp(30px,3.1vw,54px); font-weight:570; letter-spacing:-.05em; margin:8px 0 0; line-height:1.2; text-align:left }
+.depth-height span { font-size:18px; color:var(--mint) }
+.depth h2 { font-size:20px; font-weight:450; color:#bfccda; margin:2px 0 13px }
+.depth dl { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin:16px 0 20px; padding-top:16px; border-top:1px solid #abcfff38 }
+.depth dd { margin:4px 0 0; font-size:17px; font-weight:550 }
+.depth article { border-radius:18px; padding:10px 18px 18px; border:1px solid #b0d7f430; background:#18304477 }
+.depth article .icon { margin-left:auto; margin-right:-9px }
+.depth h3 { font-size:21px; line-height:1.25; margin:4px 0 }
+.depth p { margin:10px 0 14px; color:#cad7e0; font-size:calc(15px * var(--font-scale,1)); line-height:1.45 }
+.depth summary { margin-top:16px; cursor:pointer }
+.local-depth .quick { margin-top:9px }
+.level-entry { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding-block:10px }
+.level-entry input { width:128px; padding:8px; background:#113145; border-radius:8px }
+.level-entry button { padding:5px; color:var(--mint) }
+.level-entry small { flex-basis:100% }
+@media(max-width:1050px) {
+  main.depth { grid-template-columns:210px minmax(0,1fr) 270px }
+  .depth-heading { flex-wrap:wrap; padding-block:12px }
+  .depth-heading .quick { order:3; width:100% }
+  .depth .quick button { font-size:12px; padding:6px 9px }
+}
+@media(max-width:860px) {
+  main.depth { grid-template-columns:minmax(150px,34%) minmax(0,1fr); align-content:start; grid-template-rows:auto auto 1fr }
+  .depth-report { grid-column:1/-1; align-self:start; display:grid; grid-template-columns:1fr 1fr; gap:0 14px; padding-top:6px }
+  .depth-report article { grid-row:1/6; grid-column:2 }
+  .depth-report details, .depth-report .local-depth { grid-column:1/-1 }
+  .depth-report dl,.depth-report h2,.depth-report>div:first-child,.depth-height,.level-entry { grid-column:1; justify-self:start }
+  .depth-report dl { width:100% }
+  .depth-rail { height:clamp(360px,51dvh,500px) }
+  .earth-ball { width:min(100%,39dvh) }
+}
+@media(max-width:570px) {
+  main.depth { grid-template-columns:minmax(116px,38%) minmax(0,1fr); gap:0 6px }
+  .depth-rail { height:352px; gap:3px }
+  .depth-tape { mask-image:linear-gradient(transparent,black 13%,black 73%,transparent 86%) }
+  .depth-tape button { padding-left:13px; font-size:11px; height:60px; line-height:1.1; overflow-wrap:anywhere }
+  .depth-tape b { font-size:12px }
+  .depth-pair { left:19px; gap:4px }
+  .depth-heading .quick { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px }
+  .depth-heading .quick button { padding:5px 1px; min-height:32px }
+  .depth-heading { gap:8px; padding:10px 0 }
+  .earth-stage { gap:4px }
+  .earth-stage small { font-size:11px }
+  .earth-stage .quick button { padding:5px 7px; min-height:30px }
+  .depth-report { display:block }
+  .depth-report dl { gap:10px; margin:10px 0 14px; padding-top:10px }
+}

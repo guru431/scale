@@ -14,16 +14,20 @@ import { includesEvent, validTopics, inHumanity, humanTopic } from './topics'
 import { startHumanity, humanDomain } from './data/humanity'
 import { useLocale } from './locale'
 import { examples, levels, type Model } from './space/scene'
+import { bottom, top, startDepth, type DepthView } from './data/depth'
+import { lifeById, techById } from './data/trees'
 
 export type LessonStep = { target:string|Snapshot; question:string; answer:string }
 export type Lesson = { name:string; steps:LessonStep[] }
 export type StudyState =
+  | { key:'lifeTree'; a:string; b:string; root:string; age:number }
+  | { key:'techTree'; id:string }
   | { key:'parallel'; year:number; countries:string[]; mode?:string }
   | { key:'microZoom'; zoom:number; symbolic:boolean }
   | { key:'starRuler'|'lightSphere'; a:string; b:string; radius:number; cosmic?:string; observer:string; naked:boolean }
   | { key:'bridge'; exponent:number }
-export type Snapshot = { study?:StudyState; table?:string } & ({ section: 'micro'; target: string; model?: never } | View & {
-  section: Exclude<Section, 'micro'>
+export type Snapshot = { study?:StudyState; table?:string } & (DepthView | { section: 'micro'; target: string; model?: never } | View & {
+  section: Exclude<Section, 'micro' | 'depth'>
   parent?: string
   km?: boolean
   day?: number
@@ -39,7 +43,7 @@ export type SavedView = { name: string; view: Snapshot }
 const base = 'scale-bookmarks'
 const views = 'scale-views-v1'
 const key = (name: string) => name ? base + ':' + name : base
-const knownItem = (key: unknown) => typeof key === 'string' && !!itemByKey(key, catalogs.ru.eventById, catalogs.ru.byId, catalogs.ru.microById)
+const knownItem = (key: unknown) => typeof key === 'string' && !!itemByKey(key, catalogs.ru.eventById, catalogs.ru.byId, catalogs.ru.microById, catalogs.ru.depthById)
 const known = (key: string) => knownItem(key) || !!cellByKey(key,'en')
 const pendingKey = (id: string) => id.startsWith('solar/') && !catalogReady('distances') ||
   id.startsWith('history/') && !catalogReady('humanity')
@@ -48,6 +52,9 @@ const keys = (value: unknown): value is string[] => Array.isArray(value) && valu
 function validStudy(s:StudyState) {
   if (!s || typeof s!=='object') return false
   switch(s.key) {
+    case 'lifeTree': return only(s,'key a b root age') && [s.a,s.b,s.root].every(id=>lifeById.has(id)) &&
+      Number.isFinite(s.age) && s.age>=0 && s.age<=lifeById.get('luca')!.ma
+    case 'techTree': return only(s,'key id') && techById.has(s.id)
     case 'bridge': return only(s,'key exponent') && Number.isFinite(s.exponent) && s.exponent>=-15 && s.exponent<=27
     case 'parallel': return only(s,'key year countries mode') && Number.isInteger(s.year) && s.year>=-3999 && s.year<=3000 && keys(s.countries) &&
       s.countries.length>0 && s.countries.length<=countries.length && s.countries.every(name=>countries.some(c=>c.en===name))
@@ -68,6 +75,12 @@ function only(value:object, fields:string) {
   return Object.keys(value).every(k=>allowed.includes(k))
 }
 export function validView(v: Snapshot, today = 0) {
+  if (v?.section==='depth') return only(v,'section target focus lat lon') &&
+    Number.isInteger(v.focus) && v.focus>=bottom && v.focus<=top &&
+    (v.target===undefined || typeof v.target==='string' && v.target.startsWith('depth/') &&
+      catalogs.ru.depthById.get(v.target.slice(6))?.height===v.focus) &&
+    (v.lat===undefined && v.lon===undefined || v.target===undefined && Number.isFinite(v.lat) && Number.isFinite(v.lon) &&
+      Math.abs(v.lat!)<=90 && Math.abs(v.lon!)<=180)
   if (!v || typeof v!=='object' || !only(v,v.section==='micro'?'section target study table':
     'section target study table focus span parent km day filters region spread model reference')) return false
   if ('reference' in v && v.reference !== undefined && typeof v.reference !== 'boolean') return false
@@ -141,7 +154,7 @@ export function resolveView(v: Snapshot, today: number) {
   }
   if (validView(v, today)) {
     if (v.section==='distances' && v.reference === undefined && previousCategories(v.filters)) v = {...v,filters:Object.keys(catalogs.ru.kinds)}
-    if (v.section !== 'micro' && v.target && v.reference === undefined) {
+    if (v.section !== 'micro' && v.section !== 'depth' && v.target && v.reference === undefined) {
       const { byId, eventById } = catalogs.ru
       const detail = v.section === 'distances' ? !v.parent && !mainBody(byId.get(v.target.slice(6))!) :
         !mainEvent(eventById.get(v.target.slice(8))!)
@@ -164,7 +177,7 @@ export function linkFor(view: Snapshot, item: string | undefined, lang: string, 
   const url = new URL('/', location.origin)
   url.searchParams.set('lang', lang)
   url.searchParams.set('v', '2')
-  url.searchParams.set('view', encodeView(item || view.section === 'micro' ? view : {...view,target:undefined}))
+  url.searchParams.set('view', encodeView(item || view.section === 'micro' || view.section === 'depth' ? view : {...view,target:undefined}))
   if (item) url.searchParams.set('item', item)
   if (first && first !== item) url.searchParams.set('compare', first)
   url.hash = view.section==='micro' && view.target!=='micro/cell' ? view.target : view.section
@@ -174,6 +187,7 @@ export function linkFor(view: Snapshot, item: string | undefined, lang: string, 
 function defaultView():Snapshot {
   const section=sectionFromHash()
   const {microById,kinds,categories,humanFilters}=catalogs.ru
+  if (section==='depth') return startDepth
   if (section==='micro') return {section,target:'micro/'+(microById.get(location.hash.slice(7))?.id??'cell')}
   if (section==='distances') return {section,...startSolar,filters:Object.keys(kinds),km:false}
   if (section==='humanity') return {section,...startHumanity,filters:Object.keys(humanFilters)}
@@ -535,7 +549,7 @@ export function LibraryTools({ library, restore, start }: { start:(l:Lesson)=>vo
 }
 
 function LibraryContents({ library, restore }: { library: Library; restore: (view: Snapshot) => void }) {
-  const { t, lang, byId, eventById, microById } = useLocale()
+  const { t, lang, byId, eventById, microById, depthById } = useLocale()
   const { name, collections, setName, saved, readable, merge, snapshots, backup } = library
   const [title, setTitle] = useState('')
   const [file,setFile]=useState<Backup|string[]|null|undefined>(()=>{
@@ -597,7 +611,7 @@ function LibraryContents({ library, restore }: { library: Library; restore: (vie
         {saved.length>shown && <button className="text-button" onClick={()=>more(shown+50)}>{t.more}</button>}
         {saved.slice(0,shown).map(id => <label key={id}><span><input type="checkbox" checked={ids.includes(id)}
           onChange={e => setIds(e.target.checked ? [...ids, id] : ids.filter(k => k !== id))} />
-          {itemByKey(id, eventById, byId, microById)?.title ?? cellByKey(id,lang)?.title ?? id}</span></label>)}
+          {itemByKey(id, eventById, byId, microById, depthById)?.title ?? cellByKey(id,lang)?.title ?? id}</span></label>)}
         <select value={dest === undefined ? '' : key(dest)} aria-label={t.destination} onChange={e => setDest(e.target.value.slice(base.length + 1))}>
           <option value="" disabled>{t.destination}</option>
           {[...collections.keys()].filter(n => n !== name && collections.get(n)).map(n => <option value={key(n)} key={n}>{label(n)}</option>)}
@@ -687,7 +701,7 @@ export function ViewActions({library,view}:{library:Library;view:Snapshot}) {
 }
 
 function LessonEditor({library,start}:{library:Library;start:(l:Lesson)=>void}) {
-  const {t,lang,eventById,byId,microById}=useLocale()
+  const {t,lang,eventById,byId,microById,depthById}=useLocale()
   const {saved,lessons,snapshots}=library
   const [key,choose]=useState('')
   const [note,setNote]=useState('')
@@ -700,7 +714,7 @@ function LessonEditor({library,start}:{library:Library;start:(l:Lesson)=>void}) 
   if(!lessons) return <p role="alert">{t.readError}</p>
   const id=key || saved[0] || ''
   const target=key.startsWith('collection/')?undefined:key.startsWith('view:') ? snapshots[+key.slice(5)]?.view : id
-  const label=(k:string)=>itemByKey(k,eventById,byId,microById)?.title??cellByKey(k,lang)?.title??k
+  const label=(k:string)=>itemByKey(k,eventById,byId,microById,depthById)?.title??cellByKey(k,lang)?.title??k
   return <details className="lesson-editor">
     <summary>{t.lesson} · {t.noteLabel} · {t.shareCollection}</summary>
     {lessons.tours.map(l=><button key={l.name} className="row" onClick={()=>start(l)}>{t.startLesson} · {l.name}</button>)}

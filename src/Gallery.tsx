@@ -4,7 +4,7 @@ import { useLocale } from './locale'
 import galleryURL from 'virtual:gallery'
 import { humanTopic } from './topics'
 import { catalogReady, artwork, keyFor, type Item } from './catalog'
-import { media, EventImage } from './Artwork'
+import { media, EventImage, DepthArt } from './Artwork'
 import { photos } from './data/photos'
 import { illustrations } from './data/illustrations'
 import { modelFor } from './space/scene'
@@ -19,6 +19,7 @@ const filters = ['galleryArticle','galleryBoth','galleryReading','gallery3d','ga
 type Filter = typeof filters[number]
 
 function kind(item:Item, flags:number) {
+  if ('height' in item) return 'galleryDiagram'
   if (!('age' in item) && illustrations[item.id]) return 'galleryCommons'
   if ('chapter' in item) return 'galleryArt'
   if ('kind' in item) return item.deep?.[1] ? 'galleryHubble' : photos[item.id] ? 'galleryPhoto' : artwork(item) ? 'galleryArt' : 'galleryDiagram'
@@ -28,6 +29,7 @@ function kind(item:Item, flags:number) {
 }
 
 function Tile({item}:{item:Item}) {
+  if ('height' in item) return <DepthArt point={item}/>
   if ('chapter' in item) return <img loading="lazy" src={item.image} alt=""/>
   if ('age' in item) return <EventImage event={item}/>
   const src = photos[item.id] ? '/photos/'+item.id+'.webp' : artwork(item)
@@ -64,17 +66,17 @@ export function Gallery({items, windowItems, select, returning, humanity, exampl
     const map = new Map<string,string>()
     const counts:Record<string,number> = {}
     const rows = source.map(i=>{
-      const topic = 'kind' in i ? i.kind : 'age' in i ? humanity ? humanTopic(i) : i.topic : i.chapter
+      const topic = 'height' in i ? i.realm : 'kind' in i ? i.kind : 'age' in i ? humanity ? humanTopic(i) : i.topic : i.chapter
       map.set(topic,'kind' in i ? kinds[i.kind].title : t[topic as keyof typeof t])
       const flags = index?.[i.id] ?? 0
       const image = kind(i,flags)
       const space = 'kind' in i
-      const article = !space || catalogReady('distances') && hasDirectArticle(i,lang)
+      const article = !('height' in i) && (!space || catalogReady('distances') && hasDirectArticle(i,lang))
       const attributes = {
         gallery3d: space && !!modelFor(i),
         galleryArticle: article,
         galleryBoth: article && (!space || hasDirectArticle(i,lang==='ru'?'en':'ru')),
-        galleryLocal: image!=='galleryDiagram' && !('age' in i && (flags&4)),
+        galleryLocal: 'height' in i || image!=='galleryDiagram' && !('age' in i && (flags&4)),
         galleryReading: 'age' in i ? !!(flags & (lang==='ru'?1:2)) :
           ('chapter' in i ? i.lead.length+i.detail.length : i.description?.length??0) >= 300,
       }

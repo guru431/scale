@@ -95,7 +95,7 @@ describe('Каталоги', () => {
   it('переходы между историей и космосом доступны в обе стороны', () => {
     for (const [event, objects] of Object.entries(links)) {
       const source = records.find(e => e.id === event)!
-      expect(related(source, records).map(b => b.id)).toEqual(objects)
+      expect(related(source, records).filter(b => 'kind' in b).map(b => b.id)).toEqual(objects)
       for (const id of objects) expect(related(byId.get(id)!, records)).toContain(source)
     }
   })

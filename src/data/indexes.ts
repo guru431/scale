@@ -8,9 +8,9 @@ import wiki from './space-wiki.json?url'
 
 const urls = {timeline,humanity,stars,asteroids,deep,wiki}
 type Index = keyof typeof urls
-export type Scope = 'micro' | 'history' | 'humanity' | 'distances' | 'all'
+export type Scope = 'micro' | 'depth' | 'history' | 'humanity' | 'distances' | 'all'
 const groups: Record<Scope,Index[]> = {
-  micro: [], history:['timeline'], humanity:['timeline','humanity'],
+  micro: [], depth: [], history:['timeline'], humanity:['timeline','humanity'],
   distances:['stars','asteroids','deep','wiki'], all:Object.keys(urls) as Index[],
 }
 const loaded = new Map<Index,unknown>()

@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react'
 import { Atom, Bird, BookOpen, CloudRain, Dna, Earth, Eclipse, Fish, Footprints, Landmark, Leaf, Mountain, Newspaper, Orbit, Palette, PawPrint, UserRound,
   Plane, Rocket, Satellite, Shell, Snowflake, Telescope, TreePine, Waves, Wind } from 'lucide-react'
 import type { HistoryEvent } from './data/history'
+import type { DepthPoint } from './data/depth'
 import { artwork, type Item } from './catalog'
 import { photos } from './data/photos'
 import { illustrations } from './data/illustrations'
@@ -41,6 +42,7 @@ function Diagram({ event: e }: { event: HistoryEvent }) {
 
 export function ThumbnailLabel({ item }: {item: Item}) {
   const { t } = useLocale()
+  if ('height' in item) return null
   if ('chapter' in item) return <span className="thumb-type" aria-label={t.illustration} title={t.illustration}>✧</span>
   if ('age' in item && !item.image) return null
   const label = 'age' in item ? item.image ? t.reconstruction : t.diagram : photoGlobe(item) || item.deep?.[1] ? t.nasaPhoto : t.diagram
@@ -83,9 +85,26 @@ export function ImageCredit({ id, src }: { id: string; src: string }) {
   </div>
 }
 
+export function DepthArt({point}: {point: DepthPoint}) {
+  const {height, realm, id} = point
+  const Glyph = id==='snailfish' ? Fish : id==='jet' ? Plane : id==='karman' ? Rocket :
+    {interior:Earth,depths:Waves,belowGround:Landmark,aboveGround:Mountain,sky:Wind,orbits:Satellite}[realm]
+  const y = 52 - Math.asinh(height/500)*3.6
+  return <svg className="depth-art" viewBox="0 0 120 100" aria-hidden="true">
+    {['#121f38','#23456b','#437e9d','#107491','#114564','#1a2c41','#714237','#b34926','#f7953d','#ffdc7f'].map((fill,i)=>
+      <rect key={fill} x="-220" y={[0,26,38,52,58,63,69,76,82,87][i]} width="560" height="100" fill={fill}/>)}
+    <path d="M-50 52H38L62 43L68 45L81 35L114 47L135 42L175 52V69H35L17 62L-50 65Z" fill="#354541"/>
+    <path d="M-100 52H230" stroke="#fff9" strokeWidth=".7" strokeDasharray="3 3"/>
+    <path d={'M-100 '+y+'H230'} stroke="#74ffe0" strokeWidth="1.5"/>
+    <circle cx="60" cy={y} r="11" fill="#071624" stroke="#74ffe0"/>
+    <Glyph x="53" y={y-7} size="14" color="#abffec"/>
+  </svg>
+}
+
 export function Artwork({ item, large, enlarge }: { item: Item; large?: boolean; enlarge: () => void }) {
   const { t, lang } = useLocale()
   const [image, setImage] = useState<Picture>()
+  if ('height' in item) return <div className="detail-art"><DepthArt point={item}/><span className="image-type">{t.diagram}</span></div>
   if ('chapter' in item) return <>
     <button className={'detail-art micro-art' + (large ? ' large' : '')} onClick={enlarge} aria-expanded={large} aria-label={t.illustration}>
       <img src={item.image} alt={item.title} />

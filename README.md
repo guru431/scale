@@ -5,7 +5,7 @@
 <h1 align="center">World Scale</h1>
 
 <p align="center">
-  <strong>Explore the history of Earth and humanity, the inner workings of a cell and the scale of space.</strong><br>
+  <strong>Explore Earth and human history, the evolution of life, technology, cells, Earth’s interior and space.</strong><br>
   Follow Galileo’s observations to the orbits of Jupiter’s moons, then take the atlas offline.
 </p>
 
@@ -27,6 +27,10 @@
 
 ## Features
 
+- **Earth → Life** opens the [tree of life](docs/exploration.md#english). Pick “Blue whale ↔ White shark”, then replace the shark with a hippo. Select the shared branch, move the time slider or try one of five extinctions. Follow a branch to Earth history or cell structure.
+- **Humanity → Technology** connects inventions. Start with the microprocessor, trace it back to the transistor or follow it forward to the flight to Pluto. Both diagrams are available in **View** and support saved views and shared links.
+- **[Depth](http://127.0.0.1:4173/?lang=en#depth)** runs from Earth’s centre to geostationary orbit. Rotate the globe, tap a layer, drag the ruler or enter a signed level in metres. Use **Choose a point on the globe** to explore [local relief and model limits](docs/exploration.md#depth).
+
 Start with **View → Key stages**. The 18 reading paths cover planetesimals and Earth, the origin of life, supercontinents, communication, cell division and planets around other stars. Swipe horizontally, use the arrows on a card or press `←` and `→` to follow the selected order.
 
 **Highlights** includes 602 events for Earth, 452 for Humanity, 61 Cell topics and 727 objects in Space. Open a planetary system to see all its moons. **View → Full reference** restores the detailed catalogues. Existing bookmarks work in both modes.
@@ -40,7 +44,7 @@ Start with **View → Key stages**. The 18 reading paths cover planetesimals and
 - **Compare orbits.** In **Space**, switch from **All planets** to **Heliopause** or **Oort Cloud**. Select Jupiter and choose **Open system** to see its rings and moons. Use **Inner orbits**, **Full system** or **List**. A numbered button reveals nearby objects.
 - **Explore deep space.** In **Space**, choose **Universe** or use the scale menu at the bottom on mobile. Search for M31, Sirius, NGC 4486 or the Boötes Void. Select **3D** to explore seven scenes. Drag to rotate, scroll or pinch to zoom and select a label to open a card. Try the Oort Cloud cutaway and compare galaxy shapes in the Milky Way scene.
 - **Dive into the microworld.** Choose **Cell → Cell nucleus → Chromosome** using the labels on the illustrations. Step through topics with `←` and `→` or swipe the picture. Use **All topics** to jump to DNA, RNA or the proton. **Atoms** includes a periodic table of all 118 elements. **Fermions** and **Bosons** include an interactive Standard Model chart.
-- **Keep discoveries together.** Press `/`, `Ctrl+K` or `⌘K` to search all four sections by name in either language. Bookmark a find and switch **RU / EN** without reloading. The selected date, filters and bookmarks stay in place.
+- **Keep discoveries together.** Press `/`, `Ctrl+K` or `⌘K` to search all five sections by name in either language. Bookmark a find and switch **RU / EN** without reloading. The selected date, filters and bookmarks stay in place.
 - **Narrow the timeline.** In **Earth → Filters**, expand a category and select one or more subcategories. Try **Climate → Storms and cyclones** together with **Geology → Volcanoes**. Each event links to Wikipedia in the selected language.
 
 Click the overview strip to move the time window or drag its edges when the frame is wide enough. On each timeline and the space scale, use `←` and `→` to move, hold `Shift` for larger steps and use `+` or `−` to zoom. `Home` and `End` move to the limits. Select the central distance to enter a value.
@@ -163,7 +167,7 @@ Direct links also open [Space in English](http://127.0.0.1:4173/?lang=en#distanc
 
 The first launch loads data for the current section. Global search and the library load any remaining indexes as needed. If one fails, you can still search loaded entries and export the local library. Section links are available while starting up. The offline panel shows estimated free space and the remaining download when the browser provides a quota estimate. Tabs share the same download.
 
-For a full copy, open **View → Offline**, check the size, choose **Download for offline use** and wait for **Available offline** before disconnecting. You can pause and resume. Verified files survive an interrupted transfer. The panel verifies file contents and web resource types. It shows progress, the active and waiting versions and a reason if a download fails. **Copy diagnostics** excludes the page URL and your library. Updates reuse validated cached files. If files are missing, reconnect and select **Retry**. Choose **Update now** to save the view and reload open tabs. All four sections, search, the map, readings in both languages and local illustrations are cached. Additional Commons thumbnails and external sources need a connection. While offline, select an external link in the entry text to copy its address. A location map or topic diagram stands in for an unavailable image. Language and bookmarks use the browser’s `localStorage` for this origin.
+For a full copy, open **View → Offline**, check the size, choose **Download for offline use** and wait for **Available offline** before disconnecting. You can pause and resume. Verified files survive an interrupted transfer. The panel verifies file contents and web resource types. It shows progress, the active and waiting versions and a reason if a download fails. **Copy diagnostics** excludes the page URL and your library. Updates reuse validated cached files. If files are missing, reconnect and select **Retry**. Choose **Update now** to save the view and reload open tabs. All five sections, search, the map, readings in both languages and local illustrations are cached. Additional Commons thumbnails and external sources need a connection. While offline, select an external link in the entry text to copy its address. A location map or topic diagram stands in for an unavailable image. Language and bookmarks use the browser’s `localStorage` for this origin.
 
 Choose the core scales and local illustrations alone or add readings in one or both languages. To change packs, remove the offline copy and download the desired pack. Removal keeps your library and language settings.
 
@@ -202,6 +206,8 @@ npm exec -- playwright install chromium --only-shell
 | [Entry point](src/main.tsx) · [Offline build](scripts/offline.mjs) | Vite packages [local assets](public). The build adds `dist/licenses.txt` and generates `dist/sw.js` from the [worker template](scripts/worker.js). |
 
 ## Data and limits
+
+- The [cross section](src/Depth.tsx) includes 31 [landmarks and sources](src/data/depth.ts). Bookmark keys begin with `depth/`. Locations use a filtered [GMT grid](https://www.generic-mapping-tools.org/remote-datasets/earth-relief.html) at 0.25° spacing. The [diagrams](src/Trees.tsx) include 57 life branches and 33 technology nodes. The two languages share the same [data and links](src/data/trees.ts).
 
 - **Cell** opens at the [cell](http://127.0.0.1:4173/?lang=en#micro) or an individual topic such as the [proton](http://127.0.0.1:4173/?lang=en#micro/proton). The sequence follows connections between ideas. Labels give physical dimensions where applicable. Every topic links to both language editions of Wikipedia.
 - **Humanity** opens [a timeline with 50030 events in the full reference](http://127.0.0.1:4173/?lang=en#humanity) in 12 eras, from the earliest known apes to the present. The 22376 events shared with Earth use the same bookmark keys in both sections. [Catalogue notes in Russian](docs/history.md#человек) explain selection and dating.

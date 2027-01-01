@@ -1,7 +1,7 @@
 {
   "name": "Шкала мира",
   "short_name": "Шкала мира",
-  "description": "Исследуйте историю Земли и человечества, устройство клетки и космос от Солнца до горизонта Вселенной.",
+  "description": "Исследуйте историю Земли и людей, эволюцию жизни, технологии, клетку, недра планеты и космос.",
   "lang": "ru",
   "id": "/",
   "start_url": "/?launch=ru",
@@ -18,6 +18,7 @@
     { "name": "Земля", "url": "/?launch=ru#history" },
     { "name": "Человек", "url": "/?launch=ru#humanity" },
     { "name": "Клетка", "url": "/?launch=ru#micro" },
-    { "name": "Космос", "url": "/?launch=ru#distances" }
+    { "name": "Космос", "url": "/?launch=ru#distances" },
+    { "name": "Глубина", "url": "/?launch=ru#depth" }
   ]
 }

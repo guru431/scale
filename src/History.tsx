@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { ArrowRight, ChevronDown, ChevronLeft, ChevronRight, Globe2, CalendarRange, ArrowUpRight, Bookmark, LocateFixed } from 'lucide-react'
+import { ArrowRight, ChevronDown, ChevronLeft, ChevronRight, Globe2, CalendarRange, ArrowUpRight, Bookmark, LocateFixed, GitFork, Cpu } from 'lucide-react'
 import type { HistoryEvent } from './data/history'
 import { charts, sceneFor, type Period, MA } from './data/periods'
 import { humanDomain, startHumanity } from './data/humanity'
@@ -70,6 +70,7 @@ export function arrange(items: HistoryEvent[], f: Frame, width: number, target?:
 }
 
 type HistoryProps = {
+  tree: () => void
   pair?: PairMarks
   width: number; view: Frame; today: number; change: (view: View) => void
   todayCommand: (view: View) => void
@@ -83,7 +84,7 @@ type HistoryProps = {
   clearArea: () => void; missingPlaces: number
 }
 
-export function History({ pair, width, view: f, today, change, activePeriod: period, periods, jump, items, current, conditions, target, filtered, region, blocked, open, saved, detail, clear, clearArea, missingPlaces, visit, todayCommand, windowChange, pageStart, turnCards }: HistoryProps) {
+export function History({ tree, pair, width, view: f, today, change, activePeriod: period, periods, jump, items, current, conditions, target, filtered, region, blocked, open, saved, detail, clear, clearArea, missingPlaces, visit, todayCommand, windowChange, pageStart, turnCards }: HistoryProps) {
   const { t, lang, categories } = useLocale()
   const domain = period.humanity ? humanDomain : historyDomain
   const now = -f.focus
@@ -121,7 +122,10 @@ export function History({ pair, width, view: f, today, change, activePeriod: per
         {scene === 'triassic' && <small>{t.lateTriassic}</small>}
         <button className="about" onClick={() => open('period')}>{t.period} <ArrowRight /></button>
       </div>
-      {!period.humanity && <button className="plate-launch" aria-label={t.plates} title={t.plates} onClick={() => open('plates')}><Globe2/>3D</button>}
+      <div className="hero-links" data-controls>
+        <button className="tree-launch" onClick={tree}>{period.humanity ? <><Cpu/>{t.techTree}</> : <><GitFork/>{t.lifeButton}</>}</button>
+        {!period.humanity && <button className="plate-launch" aria-label={t.plates} title={t.plates} onClick={() => open('plates')}><Globe2/>3D</button>}
+      </div>
       <button className="expand-scene" data-controls aria-label={expanded ? t.collapseScene : t.expandScene}
         onClick={() => setExpanded(!expanded)} aria-expanded={expanded}><ChevronDown /></button>
       <Arrows back={goTo(selected - 1)} forward={goTo(selected + 1)} />
