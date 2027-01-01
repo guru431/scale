@@ -18,6 +18,7 @@ test('pausing keeps verified files without activating a partial copy', async ({p
   await other.goto('/?lang=en#micro')
   await other.locator('.menu').click()
   await other.locator('.view-dialog .row').filter({hasText:'Offline'}).click()
+  await page.locator('.offline select').selectOption('core')
   await page.locator('.download-offline').click()
   await page.waitForFunction(()=>Number(document.querySelector('progress')?.value)>10)
   await page.getByText('Pause download').click()
@@ -117,11 +118,12 @@ for (const faults of [true,false]) test(faults ? 'resumes incomplete installatio
   const worker = readFileSync('dist/sw.js','utf8')
   const a = html.match(/scale-[0-9a-f]{16}/)![0], b = 'scale-bbbbbbbbbbbbbbbb'
   // The other offline tests install the full build. This server repeats the
-  // install with deliberate faults, so keep the app shell and the fault targets.
+  // install with deliberate faults, so keep the app shell, visible timeline images and fault targets.
   const header = worker.match(/^const cacheName = "[^"]+", hashes = (\{[^\n]+\}), bytes = \d+/)
   if (!header) throw new Error('Missing build manifest in dist/sw.js')
   const hashes: Record<string, string> = JSON.parse(header[1]!)
-  const required = new Set(['/index.html', '/licenses.txt', '/scenes/triassic.webp'])
+  const required = new Set(['/index.html', '/licenses.txt', '/scenes/triassic.webp',
+    '/history/images/triassic-extinction.jpg', '/history/images/toarcian.jpg'])
   const files = Object.keys(hashes).filter(path => required.has(path) || path.startsWith('/assets/') &&
     (!path.endsWith('.json') || path.includes('/timeline-')))
   const fixtureHashes = Object.fromEntries(files.map(path => [path, hashes[path]]))
